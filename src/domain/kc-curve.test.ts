@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { curvePoints, curveSegments, kcGeometry } from "./kc-curve";
+import { curvePoints, curveSegments, kcGeometry, kcText } from "./kc-curve";
 
 /** DB 가 준 값(일부러 드문 숫자 — 화면이 새 값을 만들면 드러난다). */
 const CURVE = {
@@ -74,5 +74,17 @@ describe("월 눈금이 겹치거나 밖으로 나가지 않게", () => {
 
   it("오른쪽 끝에 붙는 달 글자는 뺀다", () => {
     expect(labels("2026-08-21", "2027-04-02").at(-1)).toBe("3월");
+  });
+});
+
+describe("물 계수 글자: 소수 둘째 자리, 표시 함수 하나 (croplib-dp 는 반올림하지 않은 값을 준다, #141)", () => {
+  it.each([
+    [1.17345678, "1.17"],
+    [1.005, "1.01"],
+    [1.175, "1.18"],
+    [1.2, "1.20"],
+    [0.4321, "0.43"],
+  ])("%s → %s", (value, text) => {
+    expect(kcText(value)).toBe(text);
   });
 });
