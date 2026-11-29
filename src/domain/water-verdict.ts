@@ -34,21 +34,26 @@ type VerdictInput = {
   forecast?: boolean;
 };
 
-function dormant(i: VerdictInput): Verdict {
-  const start = (i.date > i.seasonEnd ? "내년 " : "") + monthDay(i.seasonStart);
-  if (i.crop === "apple") {
+/** 휴면기 · 작기 아님의 두 문장. `startText` = "4월 1일" · "내년 4월 1일". 내 농장의 작기 밖 카드도 같이 쓴다. */
+export function dormantCopy(crop: Crop, startText: string, past: boolean) {
+  if (crop === "apple") {
     return {
-      text: i.past ? "이날은 휴면기였어요" : "지금은 휴면기예요",
-      sub: `사과나무가 겨울잠을 자는 중이에요. ${start}부터 다시 물을 계산해요.`,
-      tone: "dormant",
-      extra: null,
+      text: past ? "이날은 휴면기였어요" : "지금은 휴면기예요",
+      sub: `사과나무가 겨울잠을 자는 중이에요. ${startText}부터 다시 물을 계산해요.`,
     };
   }
   return {
-    text: i.past
+    text: past
       ? "이날은 배추 작기가 아니었어요"
       : "지금은 배추 작기가 아니에요",
-    sub: `${start} 정식부터 물을 계산해요.`,
+    sub: `${startText} 정식부터 물을 계산해요.`,
+  };
+}
+
+function dormant(i: VerdictInput): Verdict {
+  const start = (i.date > i.seasonEnd ? "내년 " : "") + monthDay(i.seasonStart);
+  return {
+    ...dormantCopy(i.crop, start, i.past),
     tone: "dormant",
     extra: null,
   };

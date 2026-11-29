@@ -190,19 +190,20 @@ export async function readIrrigationDates(
   }
 }
 
-/** "올해만" 시작일. 거절 이유는 `code` · `message` 그대로 돌려준다(화면 말은 domain 이 정한다). */
-export async function setThisSeasonStart(
+export type SeasonRpcResult =
+  { ok: true } | { ok: false; code: string | null; message: string | null };
+
+/** 거절 이유는 `code` · `message` 그대로 돌려준다(화면 말은 domain 이 정한다). */
+async function seasonRpc(
   client: SupabaseClient,
-  start: string,
-): Promise<
-  { ok: true } | { ok: false; code: string | null; message: string | null }
-> {
+  step: string,
+  name: string,
+  args?: Record<string, string>,
+): Promise<SeasonRpcResult> {
   try {
-    const { error } = await client.rpc("set_this_season_start", {
-      p_start: start,
-    });
+    const { error } = await client.rpc(name, args);
     if (error) {
-      logAuthError("crop/this-year", error.code);
+      logAuthError(step, error.code);
       return {
         ok: false,
         code: error.code ?? null,
@@ -211,7 +212,17 @@ export async function setThisSeasonStart(
     }
     return { ok: true };
   } catch {
-    logAuthError("crop/this-year");
+    logAuthError(step);
     return { ok: false, code: null, message: null };
   }
 }
+
+/** "올해만" 시작일. */
+export const setThisSeasonStart = (client: SupabaseClient, start: string) =>
+  seasonRpc(client, "crop/this-year", "set_this_season_start", {
+    p_start: start,
+  });
+
+/** 확인 줄의 [맞아요] — 확인한 시각만 남긴다 (이슈 #221). */
+export const confirmThisSeasonStart = (client: SupabaseClient) =>
+  seasonRpc(client, "crop/confirm-start", "confirm_this_season_start");

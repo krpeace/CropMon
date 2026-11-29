@@ -1,10 +1,17 @@
 import {
+  advisedWithFarm,
+  farmVerdictText,
+  type ConsumptionRow,
+} from "@/domain/farm-water";
+import {
+  NBSP,
   RAIN_BASIS,
   WATER_BASIS,
   waterNumber,
   waterTons,
 } from "@/domain/display";
 import { koreanClock } from "@/domain/datetime";
+import type { SeasonSpan } from "@/domain/season-axis";
 import {
   DEFAULT_SOIL,
   isSoilCode,
@@ -211,6 +218,10 @@ export type WaterView = {
   problem: string | null;
   /** DB 조회 실패 여부 (실패 미캐시 판단용, 실패 시 true). */
   failed?: boolean;
+  /** 작기 시작 · 끝 (해를 넘는 작기의 돌아보기 축). 작물 공통은 없다. */
+  seasonSpan?: SeasonSpan;
+  /** ① 판정 카드가 기준으로 삼은 날의 관측 줄 (내 농장의 "물 소비량 계산" 카드가 DB 값 그대로 보여 준다). */
+  usedRow?: ConsumptionRow | null;
 };
 
 const NO_DATA = "자료 없음";
@@ -279,6 +290,24 @@ function waterMeta(station: Station, run: RunRow | null): PageMeta {
   };
 }
 
+/** 내 농장 값의 자료 상자: 발표는 3일 전망의 회차, 갱신은 **성공한 농장 계산**이 끝난 시각. */
+export function farmMeta(
+  station: Station,
+  run: RunRow | null,
+  calculatedAt: string | null,
+): PageMeta {
+  const base = waterMeta(station, run);
+  const done = koreanClock(calculatedAt);
+  if (!done) return { ...base, updated: NO_DATA, short: NO_DATA };
+  const time = `${done.hour}:${done.minute}`;
+  const when = `${done.month}월 ${done.day}일 ${time}`;
+  return {
+    ...base,
+    updated: when,
+    short: run ? `${runHour(run)}시 예보 · ${time} 갱신` : `${when} 갱신`,
+  };
+}
+
 function gauge(
   s: WaterStatus,
   dr: number | null,
@@ -319,7 +348,17 @@ function empty(
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-type Deps = { createSource?: () => WaterSource; now?: () => Date };
+/**
+ * 내 농장 보기 (이슈 #221). 오늘 판정 문장이 "오늘 관수 필요" · "오늘은 관수 불필요"가 되고,
+ * `areaM2` 가 있으면(내 농장 값일 때만) 권장 관수량에 내 농장 톤을 붙인다.
+ */
+export type MineOptions = { areaM2: number | null };
+
+type Deps = {
+  createSource?: () => WaterSource;
+  now?: () => Date;
+  mine?: MineOptions;
+};
 
 export async function getWaterView(
   selection: Selection,
@@ -328,10 +367,18 @@ export async function getWaterView(
   {
     createSource = () => createWaterSource(),
     now = () => new Date(),
+    mine,
   }: Deps = {},
 ): Promise<WaterView> {
   try {
-    return await readView(selection, station, query, createSource(), now());
+    return await readView(
+      selection,
+      station,
+      query,
+      createSource(),
+      now(),
+      mine,
+    );
   } catch (error) {
     console.error("[water] DB 읽기 실패:", error);
     return empty(
@@ -526,6 +573,7 @@ async function readView(
   query: WaterQuery,
   db: WaterSource,
   at: Date,
+  mine?: MineOptions,
 ): Promise<WaterView> {
   if (selection.crop === "common") {
     return readCommonView(selection, station, query, db, at);
@@ -563,7 +611,7 @@ async function readView(
       cultivation,
     };
   }
-  const { scenario_id: id, raw_mm: raw, taw_mm: taw } = scenario;
+  const { scenario_id: id } = scenario;
 
   const [balance, outlookRows, summary] = await Promise.all([
     db.balance(id, today),
@@ -571,6 +619,65 @@ async function readView(
     run ? db.summary(run.run_id, id) : Promise.resolve(null),
   ]);
 
+  return buildCropView({
+    selection: { ...selection, crop: selection.crop },
+    today,
+    query,
+    meta,
+    cultivation,
+    scenarioId: id,
+    scenario,
+    balance,
+    outlookRows,
+    summary,
+    run,
+    todays,
+    mine,
+  });
+}
+
+export type CropViewData = {
+  selection: Selection & { crop: "apple" | "cabbage" };
+  today: string;
+  query: WaterQuery;
+  meta: PageMeta;
+  cultivation: Cultivation[];
+  scenarioId: string;
+  scenario: {
+    taw_mm: number;
+    raw_mm: number;
+    season_start: string;
+    season_end: string;
+  };
+  balance: BalanceRow[];
+  outlookRows: OutlookRow[];
+  summary: Awaited<ReturnType<WaterSource["summary"]>>;
+  run: RunRow | null;
+  /** 오늘 받은 발표 회차들. 비우면 회차 고르기를 두지 않는다. */
+  todays: RunRow[];
+  mine?: MineOptions;
+};
+
+/**
+ * 읽은 값으로 작목 물 화면을 만든다. 지역 보기(공개 표)와 내 농장(농장 표, 이슈 #221)이 같이 쓴다 —
+ * 두 표의 열이 같아 판정 · 3일 · 돌아보기를 만드는 규칙도 하나다. 값은 DB 그대로이고 계산하지 않는다.
+ */
+export function buildCropView({
+  selection,
+  today,
+  query,
+  meta,
+  cultivation,
+  scenarioId,
+  scenario,
+  balance,
+  outlookRows,
+  summary,
+  run,
+  todays,
+  mine,
+}: CropViewData): WaterView {
+  const { raw_mm: raw, taw_mm: taw } = scenario;
   const byDate = new Map(balance.map((b) => [b.date, b]));
   const min = balance[0]?.date ?? today;
   const date =
@@ -611,14 +718,22 @@ async function readView(
     balance,
     outlookRows,
     summary,
+    mine,
   };
+  const used = !isToday
+    ? byDate.get(date)
+    : summary && run
+      ? startRowOf(ctx, summary.start_date)
+      : balance.at(-1);
 
   return {
     meta,
     cultivation,
     soils: [],
-    scenarioId: id,
+    scenarioId,
     day,
+    seasonSpan: { start: scenario.season_start, end: scenario.season_end },
+    usedRow: used ? consumptionRow(used) : null,
     now: isToday
       ? nowToday({ ...ctx, crop: selection.crop })
       : nowPast({ ...ctx, crop: selection.crop }),
@@ -629,6 +744,19 @@ async function readView(
     rawMm: raw,
     tawMm: taw,
     problem: null,
+  };
+}
+
+function consumptionRow(b: BalanceRow): ConsumptionRow {
+  return {
+    date: b.date,
+    status: b.status,
+    kc: b.kc,
+    ks: b.ks ?? null,
+    etoMm: b.eto_mm,
+    etcMm: b.etc_mm,
+    etcAdjMm: b.etc_adj_mm ?? null,
+    filled: b.filled,
   };
 }
 
@@ -646,6 +774,7 @@ type Ctx = {
   balance: BalanceRow[];
   outlookRows: OutlookRow[];
   summary: Awaited<ReturnType<WaterSource["summary"]>>;
+  mine?: MineOptions;
 };
 
 function obsOf(row: BalanceRow | undefined, ref: string, past = false) {
@@ -677,7 +806,7 @@ function card(
   filledBadge: string | null = null,
   filledNote: string | null = null,
 ): NowCard {
-  const verdict = waterVerdict({
+  const said = waterVerdict({
     status: s,
     needIn,
     forecast,
@@ -687,6 +816,9 @@ function card(
     seasonEnd: c.scenario.season_end,
     date: c.date,
   });
+  const mineText =
+    c.mine && c.date === c.today ? farmVerdictText(s, needIn) : null;
+  const verdict = mineText ? { ...said, text: mineText } : said;
   const active = dr != null && s !== "dormant";
   return {
     basis,
@@ -862,6 +994,20 @@ function runsSeg(c: Ctx) {
   }));
 }
 
+/** 권장 관수량. 괄호 "(공급 ○톤)"은 한 덩어리로 줄이 바뀐다 (이슈 #221). */
+function adviceText(
+  net: number | null,
+  gross: number | null,
+  mine: MineOptions | undefined,
+): string | null {
+  if (net == null) return null;
+  const text =
+    gross == null
+      ? `1,000㎡당 ${waterTons(net)}`
+      : `1,000㎡당 ${waterTons(net)} (공급${NBSP}${waterTons(gross)})`;
+  return mine ? advisedWithFarm(text, net, mine.areaM2) : text;
+}
+
 function outlookToday(c: Ctx): OutlookCard | null {
   const sm = c.summary;
   if (!c.run || !sm || c.outlookRows.length === 0) return null;
@@ -887,12 +1033,7 @@ function outlookToday(c: Ctx): OutlookCard | null {
     runs: runsSeg(c),
     // 휴면기·작기 아님에는 관수 필요 예상일을 보이지 않는다
     need: dormant ? null : need,
-    advice:
-      net == null
-        ? null
-        : gross == null
-          ? `1,000㎡당 ${waterTons(net)}`
-          : `1,000㎡당 ${waterTons(net)} (공급 ${waterTons(gross)})`,
+    advice: adviceText(net, gross, c.mine),
     days: markOutlookDays(c.outlookRows, horizon).map((o) =>
       fcDay(o, relDay(o.target_date, c.today) ?? dayLabel(o.target_date)),
     ),

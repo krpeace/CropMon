@@ -19,6 +19,7 @@ import {
 import {
   readCropDictionary,
   type CropSeason,
+  type KcSet,
 } from "@/infra/supabase/crop-dictionary";
 import type { SavedFarm } from "@/infra/supabase/farm";
 import { STATIONS } from "@/infra/stations";
@@ -45,6 +46,30 @@ async function statusOf(
   });
 }
 
+/** 농장을 보는 주소 값. 화면에 없는 작목 · 닫힌 지점 · 번호를 모르는 재배 방식은 null. */
+export function selectionOfFarm(
+  farm: CropFarm,
+  soilCode: string,
+  kcSets: readonly KcSet[],
+) {
+  const sets = kcSets.filter((s) => s.cropId === farm.cropId);
+  const ownSet = sets.find((s) => s.kcSetId === farm.kcSetId);
+  // 고른 재배 방식의 번호를 모르면 다른 방식 화면을 내 농장이라고 부르게 된다
+  if (farm.kcSetId !== null && !ownSet) return null;
+  const defaultKc = sets.find((s) => s.isDefault)?.setNo ?? null;
+  const selection = farmSelection(
+    {
+      cropId: farm.cropId,
+      stnId: farm.stnId,
+      soilCode,
+      kcSetNo: ownSet?.setNo ?? null,
+      defaultKc,
+    },
+    ACTIVE_IDS,
+  );
+  return selection ? { selection, defaultKc } : null;
+}
+
 /** 기본값을 잡을 수 없는 농장(화면에 없는 작목 · 닫힌 지점 · 읽기 실패)은 null. */
 export async function readFarmContext(
   client: SupabaseClient,
@@ -57,24 +82,13 @@ export async function readFarmContext(
   ]);
   if (!read.ok || !read.farm) return null;
   const farm = read.farm;
-  const sets = dictionary.ok
-    ? dictionary.dictionary.kcSets.filter((s) => s.cropId === farm.cropId)
-    : [];
-  const ownSet = sets.find((s) => s.kcSetId === farm.kcSetId);
-  // 고른 재배 방식의 번호를 모르면 다른 방식 화면을 내 농장이라고 부르게 된다
-  if (farm.kcSetId !== null && !ownSet) return null;
-  const defaultKc = sets.find((s) => s.isDefault)?.setNo ?? null;
-  const selection = farmSelection(
-    {
-      cropId: farm.cropId,
-      stnId: farm.stnId,
-      soilCode: saved.input.soilCode,
-      kcSetNo: ownSet?.setNo ?? null,
-      defaultKc,
-    },
-    ACTIVE_IDS,
+  const picked = selectionOfFarm(
+    farm,
+    saved.input.soilCode,
+    dictionary.ok ? dictionary.dictionary.kcSets : [],
   );
-  if (!selection) return null;
+  if (!picked) return null;
+  const { selection, defaultKc } = picked;
   return {
     selection,
     defaultKc,
