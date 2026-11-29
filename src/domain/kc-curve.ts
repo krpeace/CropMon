@@ -1,0 +1,74 @@
+/**
+ * "물 소비 달력"의 선 모양 (이슈 #219, 결정 0079). **값은 만들지 않는다** — DB 가 준 꼭짓점(또는 재배 방식 표값) 셋을
+ * 다섯 점에 놓고 곧은 선으로 잇기 위한 좌표만 만든다.
+ */
+export type KcCurve = {
+  ini: number;
+  mid: number;
+  end: number;
+  dates: {
+    start: string;
+    dev: string;
+    mid: string;
+    late: string;
+    end: string;
+  };
+};
+
+export type KcPoint = { date: string; kc: number };
+
+/** 시작(ini) → 발육 시작(ini) → 중기 시작(mid) → 후기 시작(mid) → 끝(end). */
+export function curvePoints(c: KcCurve): KcPoint[] {
+  return [
+    { date: c.dates.start, kc: c.ini },
+    { date: c.dates.dev, kc: c.ini },
+    { date: c.dates.mid, kc: c.mid },
+    { date: c.dates.late, kc: c.mid },
+    { date: c.dates.end, kc: c.end },
+  ];
+}
+
+/** 네 구간. 중기 값이 미확정이면 중기 구간, 후기 값이 미확정이면 후기 구간을 점선으로. */
+export function curveSegments(
+  points: readonly KcPoint[],
+  final: { midFinal: boolean; endFinal: boolean },
+) {
+  const dashed = [false, false, !final.midFinal, !final.endFinal];
+  return dashed.map((d, i) => ({
+    from: points[i],
+    to: points[i + 1],
+    dashed: d,
+  }));
+}
+
+const DAY = 86_400_000;
+/** 세로축의 아래 · 위 (물 계수). */
+const KC_MIN = 0.2;
+const KC_MAX = 1.35;
+export const KC_TICKS = [0.4, 0.8, 1.2] as const;
+
+/** 가로 0~100 = 작기 시작 ~ 끝(날짜 순서), 세로 0~100 (0 이 위). */
+export function kcGeometry(start: string, end: string) {
+  const from = Date.parse(start);
+  const span = Math.max(DAY, Date.parse(end) - from);
+  const x = (date: string) => ((Date.parse(date) - from) / span) * 100;
+  const y = (kc: number) =>
+    100 -
+    ((Math.min(KC_MAX, Math.max(KC_MIN, kc)) - KC_MIN) / (KC_MAX - KC_MIN)) *
+      100;
+  // 눈금: 첫 달은 시작 자리, 그 뒤는 매달 1일
+  const months = [{ label: `${Number(start.slice(5, 7))}월`, left: 0 }];
+  let year = Number(start.slice(0, 4));
+  let month = Number(start.slice(5, 7));
+  for (;;) {
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+    const first = `${year}-${String(month).padStart(2, "0")}-01`;
+    if (first > end) break;
+    months.push({ label: `${month}월`, left: x(first) });
+  }
+  return { x, y, months };
+}
