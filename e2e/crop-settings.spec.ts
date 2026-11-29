@@ -1,0 +1,462 @@
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
+
+import { e2eToday, expect, test } from "./fixtures";
+
+// 작물 설정 (이슈 #219, 결정 0079) — 스위치 "켬" 서버(3101), 휴대폰 390. 가짜 Supabase 상태가 전역이라 serial.
+
+test.describe.configure({ mode: "serial" });
+test.use({ baseURL: "http://localhost:3101" });
+
+const FAKE = "http://127.0.0.1:54321/__fake";
+const FROM = "/water?st=101&crop=apple";
+const CROP = `/farm/crop?from=${encodeURIComponent(FROM)}`;
+
+const add = (iso: string, n: number) =>
+  new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
+const ko = (iso: string) =>
+  `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8))}일`;
+
+/** 오늘이 중기 안이 되게 오늘 100일 전에 시작한 사과 작기. */
+const TODAY = e2eToday();
+const START = add(TODAY, -100);
+const END = add(START, 224);
+
+const FARM = {
+  name: "윗밭 사과",
+  address: "춘천시 신북읍",
+  stn_id: "101",
+  soil_code: "loam",
+  soil_source: "default",
+  irrigated_area_m2: 3300,
+  area_input_unit: "m2",
+  crop_id: "apple",
+  season_type_id: "apple-main",
+  kc_set_id: null,
+  season_start_mmdd: "04-01",
+  irrigation_method: "drip",
+  zr_m: null,
+  l_ini_d: null,
+  l_dev_d: null,
+  l_mid_d: null,
+  l_late_d: null,
+};
+const SEASON = { start_date: START, end_date: END, start_source: "default" };
+/** DB 꼭짓점 — 표값과 다른 드문 숫자라 화면이 새 값을 만들면 드러난다. */
+const CURVE = {
+  requested_at: "2026-08-12T00:00:00Z",
+  done_at: "2026-08-12T17:40:00Z",
+  result: "ok",
+  kc_ini: 0.4321,
+  kc_mid_adj: 1.1717,
+  kc_end_adj: 0.9393,
+  kc_mid_final: true,
+  kc_end_final: false,
+  dev_start: add(START, 31),
+  mid_start: add(START, 92),
+  late_start: add(START, 183),
+  season_end: END,
+  curve_farm_season_id: "season-1",
+};
+
+type Fake = {
+  writes: { method: string; body: Record<string, unknown> }[];
+  startCalls: string[];
+};
+const fake = async (request: APIRequestContext) =>
+  (await request.get(`${FAKE}/farm`)).json() as Promise<Fake>;
+const seed = (
+  request: APIRequestContext,
+  patch: Record<string, unknown> = {},
+) =>
+  request.post(`${FAKE}/farm`, {
+    data: { farm: FARM, season: SEASON, calc: CURVE, ...patch },
+  });
+
+test.beforeEach(async ({ request }) => {
+  await request.post(`${FAKE}/reset`);
+  await request.post(`${FAKE}/scenario`, { data: { sameUser: true } });
+});
+
+async function open(page: Page, next = CROP) {
+  await page.goto(
+    `/auth/login?provider=kakao&next=${encodeURIComponent(next)}`,
+  );
+  await page.waitForLoadState("networkidle");
+}
+
+const calendar = (page: Page) => page.getByTestId("kc-calendar");
+const sheet = (page: Page, name: string) =>
+  page.getByRole("dialog", { name, exact: true });
+const saveButton = (page: Page) =>
+  page.getByRole("button", { name: "저장", exact: true });
+const segments = (page: Page) =>
+  page.getByTestId("kc-segment").evaluateAll((els) =>
+    els.map((e) => ({
+      points: e.getAttribute("data-points"),
+      dashed: e.getAttribute("data-dashed"),
+    })),
+  );
+
+async function shot(page: Page, info: TestInfo, name: string) {
+  const over = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(over, `${name}: 가로 넘침`).toBeLessThanOrEqual(0);
+  await page.screenshot({
+    path: info.outputPath(`crop-${name}.png`),
+    fullPage: true,
+  });
+}
+
+test("사과 · 작기 중 · 꼭짓점 있음: 선 · 말풍선 숫자가 DB 값 그대로, 잠정 구간은 점선, 오늘 표시", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request);
+  await open(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "작물 설정" }),
+  ).toBeVisible();
+  expect(await segments(page)).toEqual([
+    {
+      points: `${START}:0.4321 ${CURVE.dev_start}:0.4321`,
+      dashed: "false",
+    },
+    {
+      points: `${CURVE.dev_start}:0.4321 ${CURVE.mid_start}:1.1717`,
+      dashed: "false",
+    },
+    {
+      points: `${CURVE.mid_start}:1.1717 ${CURVE.late_start}:1.1717`,
+      dashed: "false",
+    },
+    { points: `${CURVE.late_start}:1.1717 ${END}:0.9393`, dashed: "true" },
+  ]);
+  await expect(page.getByTestId("kc-peak")).toHaveText("1.17");
+  await expect(page.getByTestId("kc-today")).toBeVisible();
+  await expect(page.getByTestId("kc-other")).toHaveCount(3);
+  await expect(calendar(page)).toContainText("최대 물 요구기 · 과실 비대기");
+  await expect(calendar(page)).toContainText("표준 1.20 → 지역 보정 1.17");
+  await expect(calendar(page)).toContainText("표준보다 물 소모를 적게 보정");
+  await expect(calendar(page)).toContainText(
+    "아직 그 시기가 오지 않아 표준 날씨로 맞춘 값이에요",
+  );
+  await expect(calendar(page)).toContainText(
+    "FAO-56 · 춘천(101) 기상 보정 · 8/13 02:40 갱신",
+  );
+  await expect(page.getByTestId("season-line")).toContainText("지금 작기");
+  await expect(page.getByTestId("season-line")).toContainText("작기 중");
+  await expect(saveButton(page)).toBeDisabled();
+  await shot(page, info, "apple");
+});
+
+test("꼭짓점이 없거나 계산 반영 중이면 표값 + '지역 보정값은 계산 뒤에 보여요', 말풍선 없음", async ({
+  page,
+  request,
+}, info) => {
+  for (const calc of [
+    null,
+    { ...CURVE, requested_at: "2026-08-13T00:00:00Z" },
+  ]) {
+    await seed(request, { calc });
+    await open(page);
+    await expect(calendar(page)).toContainText(
+      "지역 보정값은 계산 뒤에 보여요",
+    );
+    await expect(calendar(page)).not.toContainText("지역 보정 1.");
+    await expect(calendar(page)).toContainText("FAO-56 표준값");
+    await expect(page.getByTestId("kc-peak")).toHaveText("1.20");
+    expect((await segments(page))[0].points).toBe(
+      `${START}:0.5 ${add(START, 30)}:0.5`,
+    );
+  }
+  await shot(page, info, "no-vertex");
+});
+
+test("시작일 시트: 달 → 날(닫히지 않음) → 올해만/매년 → 고르기, 저장 전 표시와 관수 기록 경고", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, { logs: [add(START, 2), add(START, 50)] });
+  await open(page);
+  await page
+    .getByRole("button", { name: "올해 실제 싹 튼 날로 바꾸기 ›" })
+    .click();
+  const s = sheet(page, "올해 작기 시작일");
+  await expect(s).toContainText(
+    "사과는 싹 튼 날부터 작기를 세요 · 매년 기본 4월 1일",
+  );
+  // 지금 줄 시작 5일 뒤를 고른다
+  const next = add(START, 5);
+  await s
+    .getByRole("button", { name: `${Number(next.slice(5, 7))}월`, exact: true })
+    .click();
+  await s
+    .getByRole("button", { name: String(Number(next.slice(8))), exact: true })
+    .click();
+  await expect(s).toBeVisible();
+  await expect(
+    s.getByRole("button", { name: "올해만 이 날로" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(s).toContainText("내년에는 다시 4월 1일로 시작해요");
+  await s.getByRole("button", { name: "매년 이 날로" }).click();
+  await expect(s).toContainText("내년부터도 이 날로 시작해요");
+  await s.getByRole("button", { name: "올해만 이 날로" }).click();
+  await shot(page, info, "start-sheet");
+  await s.getByRole("button", { name: `${ko(next)}로 고르기` }).click();
+
+  await expect(page.getByTestId("start-headline")).toHaveText(
+    `올해 시작 ${ko(next)}`,
+  );
+  await expect(page.getByText("아직 저장 전")).toBeVisible();
+  await expect(page.getByText("올해만 바꿈 · 매년 기본 4월 1일")).toBeVisible();
+  await expect(page.getByTestId("season-line")).toContainText(
+    "저장하면 이렇게 돼요",
+  );
+  await expect(
+    page.getByText("작기 밖이 되는 관수 기록 1건은 계산에서 빠져요"),
+  ).toBeVisible();
+  // 시작일만 바꾼 것은 그래프를 흐리지 않는다
+  await expect(calendar(page)).toHaveAttribute("data-faded", "false");
+  await shot(page, info, "start-pending");
+
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
+  const f = await fake(request);
+  expect(f.writes.map((w) => w.method)).toEqual(["RPC"]);
+  expect(f.startCalls).toEqual([`${START.slice(0, 4)}-${next.slice(5)}`]);
+});
+
+test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저장 전 흐림", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request);
+  await open(page);
+  await page.getByTestId("kc-box").click();
+  const s = sheet(page, "재배 방식");
+  await expect(s.getByRole("listitem")).toHaveCount(4);
+  await expect(s).toContainText("청경재배(맨땅) · 봄 서리 지역");
+  await shot(page, info, "kc-sheet");
+  await s.getByRole("button", { name: /^청경 재배, 서리 지역/ }).click();
+  await expect(calendar(page)).toHaveAttribute("data-faded", "true");
+  await expect(page.getByText("저장하면 다시 그려요")).toBeVisible();
+  await expect(page.getByTestId("kc-box")).toContainText("바꿈");
+
+  await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
+  const section = page.getByRole("region", { name: "물 소비 달력" });
+  await expect(section).toContainText("61일");
+  await expect(section).toContainText(
+    `작기 끝 ${ko(add(START, 225))} · 모두 226일`,
+  );
+
+  await page.getByRole("button", { name: /^올해 시작 / }).click();
+  const start = sheet(page, "올해 작기 시작일");
+  await start.getByRole("button", { name: "4월", exact: true }).click();
+  await start.getByRole("button", { name: "10", exact: true }).click();
+  await start.getByRole("button", { name: "매년 이 날로" }).click();
+  await start.getByRole("button", { name: "4월 10일로 고르기" }).click();
+  await shot(page, info, "changed");
+
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/water\?/);
+  expect((await fake(request)).writes).toEqual([
+    {
+      method: "PATCH",
+      body: {
+        kc_set_id: "apple-k1",
+        l_ini_d: 30,
+        l_dev_d: 61,
+        l_mid_d: 90,
+        l_late_d: 45,
+        season_start_mmdd: "04-10",
+        season_start_source: "user",
+      },
+    },
+  ]);
+});
+
+test("올해만이 거절되면 화면에 머물고, 앞의 저장은 남았다고 알려 준다 (순서: farms → 함수)", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, {
+    startError: { code: "22023", message: "season would already be over" },
+  });
+  await open(page);
+  await page.getByRole("button", { name: "신초·유과기 하루 줄이기" }).click();
+  await page.getByRole("button", { name: /^올해 시작 / }).click();
+  const s = sheet(page, "올해 작기 시작일");
+  await s.getByRole("button", { name: "1월", exact: true }).click();
+  await s.getByRole("button", { name: "5", exact: true }).click();
+  await s.getByRole("button", { name: "1월 5일로 고르기" }).click();
+  await saveButton(page).click();
+  await expect(page.locator('p[role="alert"]')).toHaveText(
+    "다른 설정은 저장했어요. 올해 시작일은 바꾸지 못했어요: 이 날로 하면 작기가 이미 끝나요",
+  );
+  expect(new URL(page.url()).pathname).toBe("/farm/crop");
+  expect((await fake(request)).writes.map((w) => w.method)).toEqual([
+    "PATCH",
+    "RPC",
+  ]);
+  await shot(page, info, "start-error");
+});
+
+test("일수 끝에 닿으면 버튼이 흐려지고, '기본값으로'가 되돌린다", async ({
+  page,
+  request,
+}) => {
+  await seed(request, {
+    farm: { ...FARM, l_ini_d: 5, l_dev_d: 60, l_mid_d: 90, l_late_d: 45 },
+  });
+  await open(page);
+  await expect(
+    page.getByRole("button", { name: "발아·개화기 하루 줄이기" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "발아·개화기 하루 늘리기" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "기본값으로" }).click();
+  await expect(
+    page.getByRole("region", { name: "물 소비 달력" }),
+  ).toContainText("모두 225일");
+});
+
+test("고랭지배추: 단계 일수는 못 고치고, 재배 방식이 하나라 '바꾸기'와 비교 선이 없다", async ({
+  page,
+  request,
+}, info) => {
+  const start = add(TODAY, -20);
+  await seed(request, {
+    farm: {
+      ...FARM,
+      crop_id: "kimchi_cabbage",
+      season_type_id: "kimchi_cabbage-summer",
+      season_start_mmdd: "07-01",
+    },
+    season: {
+      start_date: start,
+      end_date: add(start, 59),
+      start_source: "default",
+    },
+    calc: null,
+  });
+  await open(page);
+  await expect(page.getByTestId("start-headline")).toHaveText(
+    `올해 심은 날 ${ko(start)}`,
+  );
+  await expect(page.getByText("정식일 · 매년 기본")).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "올해 실제 심은 날(정식일)로 바꾸기 ›",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /하루/ })).toHaveCount(0);
+  await expect(
+    page.getByText("배추 단계 일수는 실측으로 다듬는 중이에요"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "바꾸기", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByTestId("kc-other")).toHaveCount(0);
+  await shot(page, info, "cabbage");
+});
+
+test("미등록 회원 · 작물 공통 농장", async ({ page, request }, info) => {
+  await open(page);
+  await expect(page.getByText("내 농장을 먼저 등록해 주세요")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "농장 등록하기" }),
+  ).toHaveAttribute("href", /^\/farm\/settings/);
+  await shot(page, info, "unregistered");
+  await seed(request, {
+    farm: { ...FARM, crop_id: "common", season_type_id: null },
+  });
+  await page.reload();
+  await expect(
+    page.getByText("작물 공통 농장은 작기 없이 1년 내내 계산해요"),
+  ).toBeVisible();
+});
+
+test("비회원: 잠긴 미리보기 — 로그인으로 보내지 않고 칸은 못 누르며 저장은 401", async ({
+  page,
+  request,
+}, info) => {
+  await page.goto("/farm/crop?st=101&crop=apple");
+  await expect(page.getByRole("region", { name: "로그인 안내" })).toContainText(
+    "지금 보이는 값은 춘천 · 사과 기본값이에요",
+  );
+  await expect(page.getByTestId("start-headline")).toHaveText(
+    "올해 시작 4월 1일",
+  );
+  await expect(page.getByTestId("kc-box")).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "발아·개화기 하루 늘리기" }),
+  ).toBeDisabled();
+  await expect(saveButton(page)).toHaveCount(0);
+  await shot(page, info, "guest");
+  const res = await request.post("http://localhost:3101/auth/farm/crop", {
+    data: { kcSetId: null, stageDays: null, start: null },
+  });
+  expect(res.status()).toBe(401);
+  expect((await fake(request)).writes).toEqual([]);
+});
+
+test("사용자 메뉴 '작물 설정'과 농장 설정의 시작일 줄이 이 화면으로 온다", async ({
+  page,
+  request,
+}) => {
+  await seed(request);
+  await open(page, FROM);
+  await page.locator("header").getByRole("button", { name: "내 계정" }).click();
+  await sheet(page, "내 계정").getByRole("link", { name: "작물 설정" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "작물 설정" }),
+  ).toBeVisible();
+  await page.goto("/farm/settings");
+  await page
+    .getByRole("link", { name: /작기 시작일 4월 1일 · 작물 설정에서 바꿔요/ })
+    .click();
+  await expect(page).toHaveURL(/\/farm\/crop/);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const step of ["normal", "xxlarge"] as const) {
+    const name = `${theme}-${step === "normal" ? 100 : 150}`;
+    test(`${name}: 화면이 가로로 넘치지 않고, 시작일 시트 두 단계가 스크롤 없이 한 화면 (캡처)`, async ({
+      page,
+      request,
+    }, info) => {
+      await seed(request);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.addInitScript((s) => {
+        localStorage.setItem(
+          "cropmon-font-scale",
+          JSON.stringify({ v: 1, step: s, follow: false }),
+        );
+      }, step);
+      await open(page);
+      await shot(page, info, `matrix-${name}`);
+      await page.getByRole("button", { name: /^올해 시작 / }).click();
+      const s = sheet(page, "올해 작기 시작일");
+      const fits = () =>
+        s.evaluate((el) =>
+          [el, ...el.querySelectorAll("div")]
+            .filter((d) => getComputedStyle(d).overflowY === "auto")
+            .every((d) => d.scrollHeight <= d.clientHeight + 1),
+        );
+      expect(await fits(), "① 달 단계").toBe(true);
+      await page.screenshot({
+        path: info.outputPath(`crop-matrix-month-${name}.png`),
+      });
+      await s.getByRole("button", { name: "1월", exact: true }).click();
+      await s.getByRole("button", { name: "31", exact: true }).click();
+      expect(await fits(), "② 날 단계").toBe(true);
+      await page.screenshot({
+        path: info.outputPath(`crop-matrix-day-${name}.png`),
+      });
+    });
+  }
+}
