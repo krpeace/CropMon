@@ -82,7 +82,7 @@ update public.crop_seasons
   set stage_labels = array['가온·발아기', '신초·개화기', '과실 비대·성숙기', '수확 뒤'], start_event_label = '가온 시작한 날', stage_editable = true, farm_open = false
   where season_type_id = 'grape-heated';
 update public.crop_seasons
-  set stage_labels = array['활착기', '생육기', '결구기', '수확기'], start_event_label = '아주 심은 날', stage_editable = false, farm_open = true
+  set stage_labels = array['활착기', '생육기', '결구기', '수확기'], start_event_label = '심은 날(정식일)', stage_editable = false, farm_open = true
   where season_type_id = 'kimchi_cabbage-summer';
 
 -- ---------------------------------------------------------------------------

@@ -209,7 +209,7 @@ describe("crop_seasons 새 칸 · 값", () => {
     [
       "kimchi_cabbage-summer",
       "{활착기,생육기,결구기,수확기}",
-      "아주 심은 날",
+      "심은 날(정식일)",
       "false",
       "true",
     ],
@@ -420,6 +420,13 @@ describe("확인 · 되돌리기 SQL", () => {
     }
   });
 
+  it("v2.6 확인 SQL 은 시작일 이름을 정확한 말로 검사한다", () => {
+    const check = flat(read("supabase/checks/v2_6_farm_settings_check.sql"));
+    expect(check).toContain(
+      "(season_type_id, start_event_label) in (('apple-main', '싹 튼 날'), ('grape-rainshelter', '싹 튼 날'), ('grape-heated', '가온 시작한 날'), ('kimchi_cabbage-summer', '심은 날(정식일)'))",
+    );
+  });
+
   it("되돌리기 SQL: farms 줄이 있으면 멈추고, 함수 · 칸 · 표를 지우고 옛 값으로", () => {
     const sql = flat(read("supabase/checks/v2_6_farm_settings_rollback.sql"));
     for (const phrase of [
@@ -495,6 +502,7 @@ describe("문서 · 가짜 서버", () => {
       "30·60·90·45",
       "15·20·15·10",
       "start date out of range",
+      '고랭지배추 "심은 날(정식일)"',
     ]) {
       expect(contract, phrase).toContain(phrase);
     }

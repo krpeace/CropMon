@@ -40,7 +40,9 @@ c as (
     not has_table_privilege('authenticated', 'public.farm_calc_status', 'insert, update, delete')
       and not has_table_privilege('authenticated', 'public.farm_seasons', 'insert, update, delete') as members_cannot_write_results,
     (select count(*) = 4
-        and bool_and(cardinality(stage_labels) = 4 and start_event_label is not null
+        and bool_and(cardinality(stage_labels) = 4
+              and (season_type_id, start_event_label) in (('apple-main', '싹 튼 날'), ('grape-rainshelter', '싹 튼 날'),
+                    ('grape-heated', '가온 시작한 날'), ('kimchi_cabbage-summer', '심은 날(정식일)'))
               and farm_open = (crop_id <> 'grape')
               and stage_editable = (crop_id <> 'kimchi_cabbage'))
        from public.crop_seasons
