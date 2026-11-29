@@ -77,7 +77,7 @@ export function NationalTable({
         <span>지점</span>
         <span>오늘</span>
         {isCommon ? (
-          <span>남은 물 / 담을 수 있는 물</span>
+          <span>남은 물 / 토양수분 최대 저장량</span>
         ) : (
           <span>
             부족한 물 / 관수 시작점{" "}

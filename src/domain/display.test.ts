@@ -8,6 +8,10 @@ import {
   tieChevron,
   tieMiddleDot,
   valueUnit,
+  WATER_BASIS,
+  RAIN_BASIS,
+  waterNumber,
+  waterTons,
   WJ,
 } from "./display";
 
@@ -204,5 +208,48 @@ describe("keepTogether — 이미 있는 문구를 한 번에 묶는다", () => 
 
   it("빈 글", () => {
     expect(keepTogether("")).toBe("");
+  });
+});
+
+describe("물 양 표시: mm → 톤(1,000㎡당) (이슈 #217, 결정 0077)", () => {
+  it.each([
+    [29.25, "29.3"],
+    [29.24, "29.2"],
+    [1.25, "1.3"],
+    [65, "65"],
+    [64.96, "65"],
+    [4.2, "4.2"],
+    [1234.5, "1,234.5"],
+    [0.1, "0.1"],
+    [0, "0"],
+  ])(
+    "%s → 숫자는 mm 와 같고 소수 첫째 자리까지, .0 은 뺀다 (%s)",
+    (mm, text) => {
+      expect(waterNumber(mm)).toBe(text);
+      expect(waterTons(mm)).toBe(`${text}톤`);
+    },
+  );
+
+  it("0 보다 크고 0.1 미만은 '0.1톤 미만'", () => {
+    for (const mm of [0.04, 0.07, 0.099]) {
+      expect(waterTons(mm), String(mm)).toBe(`0.1톤${NBSP}미만`);
+      expect(waterNumber(mm), String(mm)).toBe(`0.1${NBSP}미만`);
+    }
+  });
+
+  it("값이 없거나 숫자가 아니면 '자료 없음'", () => {
+    for (const mm of [null, undefined, Number.NaN]) {
+      expect(waterTons(mm)).toBe("자료 없음");
+      expect(waterNumber(mm)).toBe("자료 없음");
+    }
+  });
+
+  it("-0 은 0", () => {
+    expect(waterTons(-0)).toBe("0톤");
+  });
+
+  it("기준 한 줄과 비 한 줄", () => {
+    expect(WATER_BASIS).toBe("물 양은 1,000㎡(약 300평)당 톤이에요");
+    expect(RAIN_BASIS).toBe("비 1mm = 1,000㎡당 1톤");
   });
 });

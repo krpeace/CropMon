@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { WATER_BASIS } from "@/domain/display";
 import {
   homeQuestion,
   withSelection,
@@ -196,6 +197,9 @@ export function HomeBoardClient({
         heatDateNote={view.heatDateNote}
         sunDateNote={view.sunDateNote}
       />
+
+      {/* 종합에는 자료 상자가 없어 전국 표 아래에 기준 한 줄을 둔다 (이슈 #217) */}
+      <p className="text-13 text-ink-2/80 m-0 px-1">{WATER_BASIS}</p>
 
       <FarmPromo href={href("/my-farm")} />
     </>

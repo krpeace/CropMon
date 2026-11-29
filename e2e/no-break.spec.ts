@@ -2,10 +2,10 @@ import { tieMiddleDot, valueUnit } from "../src/domain/display";
 import { expect, test, type Page } from "./fixtures";
 
 // 줄바꿈 금지 (이슈 #153, 결정 0048): 숫자와 단위가 따로 떨어져 다음 줄로 넘어가지 않는다.
-// 물 판정 카드 숫자 줄 "부족한 물 51 mm / 관수 시작점 65 mm" 와, 가운뎃점 낱말(U+2060)을 좁은 상자에서 확인한다.
+// 물 판정 카드 숫자 줄 "부족한 물 50.7톤 / 관수 시작점 65톤"(물 양은 "톤"을 붙여 쓴다, 이슈 #217)과 가운뎃점 낱말(U+2060)을 좁은 상자에서 확인한다.
 // 폭만 바꾸는 시험이라 데스크톱 프로젝트에서 setViewportSize 로 돈다 (1024 미만이면 휴대폰 배치).
 
-const LINE_SOURCE = "^부족한 물 \\d+ mm / 관수 시작점 \\d+ mm$";
+const LINE_SOURCE = "^부족한 물 [\\d.,]+톤 / 관수 시작점 [\\d.,]+톤$";
 
 /**
  * 물 판정 카드 숫자 줄에서 "숫자 + 단위" 조각마다 몇 줄에 걸쳐 그려지는지 돌려준다.
@@ -18,7 +18,7 @@ async function unitChunkLines(page: Page) {
       .filter((d) => re.test((d.textContent ?? "").replace(/\s+/g, " ").trim()))
       .at(-1); // 가장 안쪽
     if (!line) return null;
-    // React 는 "{51} mm" 을 글자 마디 둘("51", " mm")로 나눠 그리므로, 마디를 넘나드는 범위로 잰다
+    // React 는 글자를 마디 여럿으로 나눠 그릴 수 있어, 마디를 넘나드는 범위로 잰다
     const spans: { node: Text; start: number; end: number }[] = [];
     let text = "";
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
@@ -33,7 +33,7 @@ async function unitChunkLines(page: Page) {
     }
     const at = (i: number) => spans.find((s) => i >= s.start && i < s.end)!;
     const chunks: { text: string; lines: number }[] = [];
-    for (const m of text.matchAll(/\d+[  ]mm/g)) {
+    for (const m of text.matchAll(/[\d.,]+톤/g)) {
       const from = m.index!;
       const to = from + m[0].length - 1;
       const range = document.createRange();
@@ -48,16 +48,15 @@ async function unitChunkLines(page: Page) {
   }, LINE_SOURCE);
 }
 
-test("물 판정 카드 숫자 줄: 숫자와 단위가 줄바꿈 금지 공백(U+00A0)으로 묶여 있다", async ({
+test("물 판정 카드 숫자 줄: 숫자와 '톤'이 공백 없이 붙어 있다", async ({
   page,
 }) => {
   await page.goto("/water?st=101&crop=apple");
   await page.waitForLoadState("networkidle");
   const r = await unitChunkLines(page);
   expect(r, "숫자 줄을 찾지 못했어요").not.toBeNull();
-  expect(r!.chunks).toHaveLength(2); // "51 mm", "65 mm"
-  expect(r!.text).toMatch(/\d+ mm/);
-  expect(r!.text).not.toMatch(/\d+ mm/); // 일반 공백으로 남은 곳 없음
+  expect(r!.chunks).toHaveLength(2); // "50.7톤", "65톤"
+  expect(r!.text).not.toMatch(/\d\s+톤/); // 숫자와 톤 사이에 공백 없음
 });
 
 test("물 판정 카드 숫자 줄: 폭을 300에서 440까지 바꿔도 단위만 떨어지지 않는다 (390 포함)", async ({

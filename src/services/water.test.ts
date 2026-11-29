@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { RAIN_BASIS, WATER_BASIS } from "@/domain/display";
 import { FILLED_COPY } from "@/domain/water-outlook";
 import type {
   BalanceRow,
@@ -259,7 +260,7 @@ describe("오늘", () => {
       ],
       active: true,
       drMm: 50.7,
-      leftText: "관수 시작점까지 14 mm 남았어요",
+      leftText: "관수 시작점까지 14.3톤 남았어요",
       obs: { label: "어제 관측", eto: "1.4", etc: "1.3", rain: "0.0" },
     });
     expect(v.now?.gauge?.rawPct).toBe(50);
@@ -273,7 +274,7 @@ describe("오늘", () => {
       { hour: "17", available: false, selected: false },
     ]);
     expect(v.outlook?.need?.text).toBe("내일(10/26 월)");
-    expect(v.outlook?.advice).toBe("66 mm (공급 70 mm, 10a당 약 70톤)");
+    expect(v.outlook?.advice).toBe("1,000㎡당 66.1톤 (공급 69.6톤)");
     expect(v.outlook?.days.map((d) => [d.rel, d.kind, d.statusLabel])).toEqual([
       ["오늘", "예보", "주의"],
       ["내일", "예보", "관수 필요"],
@@ -282,9 +283,9 @@ describe("오늘", () => {
     ]);
     expect(v.outlook?.days[1]).toMatchObject({
       date: "10월 26일 (월)",
-      etc: "1.2 mm",
+      etc: "1.2톤",
       rain: "4 mm (60%)",
-      dr: "51 mm",
+      dr: "51톤",
     });
   });
 
@@ -341,6 +342,7 @@ describe("오늘", () => {
       issue: "10월 25일 02시 단기예보",
       updated: "10월 25일 02:41",
       short: "02시 예보 · 02:41 갱신",
+      units: [WATER_BASIS, RAIN_BASIS],
     });
     const run = {
       ...RUN,
@@ -507,7 +509,7 @@ describe("작기 돌아보기와 실패", () => {
       ["2026-10-24", 50.7],
     ]);
     expect(v.months).toEqual([
-      { month: "10월 ~24일", eto: 3, etc: 3, rain: 0, needDays: 0 },
+      { month: "10월 ~24일", eto: 2.9, etc: 2.6, rain: 0, needDays: 0 },
     ]);
     expect(v.problem).toBeNull();
   });
@@ -603,9 +605,9 @@ describe("작물 공통 (토양 물 상태)", () => {
       description: "물이 줄고 있지만 아직 부족하지 않아요.",
       active: true,
       awPct: 48,
-      remainMm: 31,
+      remainMm: 31.2,
       tawMm: 65,
-      recent7dText: "최근 7일: 비 3 mm · 증발 수요 24 mm",
+      recent7dText: "최근 7일: 비 3 mm · 증발 수요 24톤",
       daysToDryText: "비가 오지 않으면 약 6일 뒤 건조 단계에 들어가요.",
       soilCode: "loam",
       soilName: "양토",
@@ -642,7 +644,7 @@ describe("작물 공통 (토양 물 상태)", () => {
     ]);
     // ETc 가 없으니 월별 요약의 ETc·관수 필요 일수는 비어 있다 (화면은 그 두 칸을 빼고 보여 준다)
     expect(v.months).toEqual([
-      { month: "10월 ~24일", eto: 7, etc: null, rain: 0, needDays: null },
+      { month: "10월 ~24일", eto: 6.6, etc: null, rain: 0, needDays: null },
     ]);
     expect(v.rawMm).toBe(26);
     expect(v.tawMm).toBe(65);

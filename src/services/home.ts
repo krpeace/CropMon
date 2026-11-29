@@ -1,3 +1,4 @@
+import { waterNumber, waterTons } from "@/domain/display";
 import { koreanClock } from "@/domain/datetime";
 import { gddNumbers, heatDiff, heatVerdict } from "@/domain/heat";
 import {
@@ -112,7 +113,6 @@ const NON_REP_GUIDE =
   "이 지점은 아직 물 계산을 하지 않아요. 가까운 대표 지점을 골라 보세요";
 
 const nf = (v: number) => Math.round(v).toLocaleString("ko-KR");
-const mm = (v: number) => Math.round(v);
 
 function gauge(w: StationWater): Gauge | null {
   if (w.drMm == null || w.status === "dormant" || w.tawMm <= 0) return null;
@@ -243,7 +243,7 @@ function soilWaterCard(
       : SOIL_WATER_DESC[sw.status];
   let numbers =
     sw.drMm != null
-      ? `${soilLabel} 기준 · 남은 물 ${mm(sw.tawMm - sw.drMm)} / 담을 수 있는 물 ${mm(sw.tawMm)} mm`
+      ? `${soilLabel} 기준 · 남은 물 ${waterNumber(sw.tawMm - sw.drMm)} / 토양수분 최대 저장량 ${waterTons(sw.tawMm)}`
       : `${soilLabel} 기준`;
   const isFilled = sw.filled;
   if (isFilled || sw.observedDate < addDays(today, -1)) {
@@ -295,7 +295,7 @@ function waterCard(
   const isFilled = w.status !== "dormant" && w.filled;
   let numbers = v.sub ?? "";
   if (w.status !== "dormant" && w.drMm != null) {
-    numbers = `부족한 물 ${mm(w.drMm)} mm / 관수 시작점 ${mm(w.rawMm)} mm`;
+    numbers = `부족한 물 ${waterTons(w.drMm)} / 관수 시작점 ${waterTons(w.rawMm)}`;
     if (!w.forecast && w.observedDate) {
       numbers += ` · ${observedBasis(w.observedDate, today, isFilled)}`;
     }
@@ -405,7 +405,7 @@ export function getHomeView(
         drText:
           sw?.drMm == null || sw.status === "winter"
             ? "—"
-            : `${mm(sw.tawMm - sw.drMm)} / ${mm(sw.tawMm)} mm`,
+            : `${waterNumber(sw.tawMm - sw.drMm)} / ${waterTons(sw.tawMm)}`,
         days: null,
         heat: heatText,
         heatDateTag,
@@ -426,7 +426,7 @@ export function getHomeView(
       drText:
         w?.drMm == null || w.status === "dormant"
           ? "—"
-          : `${mm(w.drMm)} / ${mm(w.rawMm)} mm`,
+          : `${waterNumber(w.drMm)} / ${waterTons(w.rawMm)}`,
       days: w?.forecast
         ? w.forecast.days.map((d) => ({
             label: shortDate(d.date),

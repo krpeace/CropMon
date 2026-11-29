@@ -17,7 +17,7 @@ test("종합: 물·온도·햇빛 카드는 DB 값, 준비 중 카드", async ({
   const water = main(page).getByRole("link", { name: /^물/ });
   await expect(water).toContainText("내일 관수 필요");
   await expect(water).toContainText("오늘은 괜찮아요, 내일 물 주세요");
-  await expect(water).toContainText("부족한 물 51 mm / 관수 시작점 65 mm");
+  await expect(water).toContainText("부족한 물 50.7톤 / 관수 시작점 65톤");
 
   const temp = main(page).getByRole("link", { name: /^온도/ });
   await expect(temp).toContainText("평년보다 +192℃");
@@ -140,14 +140,14 @@ test("종합(작물 공통): 첫 질문·물 카드·전국 표가 토양 물 �
   await expect(water).toContainText("보통");
   await expect(water).toContainText("토양 속 남은 물 48%");
   await expect(water).toContainText(
-    "양토 기준 · 남은 물 31 / 담을 수 있는 물 65 mm",
+    "양토 기준 · 남은 물 31.2 / 토양수분 최대 저장량 65톤",
   );
 
   const table = page.getByRole("region", { name: "전국 물·기상·생육 종합" });
-  await expect(table).toContainText("남은 물 / 담을 수 있는 물");
+  await expect(table).toContainText("남은 물 / 토양수분 최대 저장량");
   const chuncheon = table.getByRole("link", { name: /^춘천/ });
   await expect(chuncheon).toContainText("보통");
-  await expect(chuncheon).toContainText("31 / 65 mm");
+  await expect(chuncheon).toContainText("31.2 / 65톤");
 });
 
 test("종합: filled=true 물·토양 카드 '추정 포함'과 어제 이전 적산 기준일 안내 (서귀포 189)", async ({

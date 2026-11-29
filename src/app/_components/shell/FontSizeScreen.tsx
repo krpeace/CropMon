@@ -54,7 +54,7 @@ export function FontSizeScreen() {
           icon="water"
           label="물"
           verdict="오늘은 괜찮아요, 내일 물 주세요"
-          numbers="부족한 물 31 mm / 관수 시작점 35 mm"
+          numbers="부족한 물 31톤 / 관수 시작점 35톤"
           background={STATUS_CARD.need}
           badge={{ status: "need", label: "내일 관수 필요" }}
           gauge={{ status: "need", fillPct: 62, rawPct: 70 }}

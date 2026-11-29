@@ -1,3 +1,4 @@
+import { waterTons } from "./display";
 import { monthDay } from "./datetime";
 import type { Crop } from "./selection";
 import type { SoilWaterStatus } from "./soil-water";
@@ -107,11 +108,17 @@ export function waterVerdict(i: VerdictInput): Verdict {
   );
 }
 
-/** 게이지 아래 한 줄. */
+/** 화면에 보이는 값(소수 첫째 자리)으로 맞춘다. */
+const round1 = (v: number) => Math.round(v * 10 + 1e-9) / 10;
+
+/** 게이지 아래 한 줄. 남은 · 넘은 양은 화면에 보이는 두 값의 차이라 글자끼리 어긋나지 않는다. */
 export function leftText(drMm: number, rawMm: number): string {
-  return drMm > rawMm
-    ? `관수 시작점을 ${Math.max(1, Math.round(drMm - rawMm))} mm 넘었어요`
-    : `관수 시작점까지 ${Math.max(0, Math.round(rawMm - drMm))} mm 남았어요`;
+  const diff = round1(round1(drMm) - round1(rawMm));
+  if (drMm > rawMm) {
+    // 넘었는데 보이는 값이 같으면 "0톤 넘었어요"가 되지 않게 "0.1톤 미만"
+    return `관수 시작점을 ${waterTons(diff > 0 ? diff : 0.01)} 넘었어요`;
+  }
+  return `관수 시작점까지 ${waterTons(Math.max(0, -diff))} 남았어요`;
 }
 
 export type MonthRow = {
@@ -145,8 +152,10 @@ export function monthlySummary(rows: readonly DayRow[]): MonthRow[] {
   const keys = [...groups.keys()].sort();
   return keys.map((key, i) => {
     const g = groups.get(key)!;
-    const sum = (f: (r: DayRow) => number | null) =>
-      Math.round(g.reduce((a, r) => a + (f(r) ?? 0), 0));
+    const total = (f: (r: DayRow) => number | null) =>
+      g.reduce((a, r) => a + (f(r) ?? 0), 0);
+    // 물 양은 소수 첫째 자리까지, 비는 정수
+    const sum = (f: (r: DayRow) => number | null) => round1(total(f));
     const hasEtc = g.some((r) => r.etcMm != null);
     const [y, m] = key.split("-").map(Number);
     const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -156,7 +165,7 @@ export function monthlySummary(rows: readonly DayRow[]): MonthRow[] {
       month: `${m}월${partial ? ` ~${lastRow}일` : ""}`,
       eto: sum((r) => r.etoMm),
       etc: hasEtc ? sum((r) => r.etcMm) : null,
-      rain: sum((r) => r.rainMm),
+      rain: Math.round(total((r) => r.rainMm)),
       needDays: hasEtc ? g.filter((r) => r.status === "need").length : null,
     };
   });

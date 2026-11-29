@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NBSP } from "./display";
 import { leftText, monthlySummary, waterVerdict } from "./water-verdict";
 
 const base = {
@@ -121,13 +122,21 @@ describe("waterVerdict (시안 판정 문구)", () => {
 
 describe("leftText", () => {
   it("관수 시작점까지 남은 양, 넘었으면 넘은 양", () => {
-    expect(leftText(31, 35)).toBe("관수 시작점까지 4 mm 남았어요");
-    expect(leftText(70.6, 65)).toBe("관수 시작점을 6 mm 넘었어요");
-    expect(leftText(65.2, 65)).toBe("관수 시작점을 1 mm 넘었어요");
+    expect(leftText(31, 35)).toBe("관수 시작점까지 4톤 남았어요");
+    expect(leftText(70.6, 65)).toBe("관수 시작점을 5.6톤 넘었어요");
+    expect(leftText(65.2, 65)).toBe("관수 시작점을 0.2톤 넘었어요");
+  });
+
+  it("화면에 보이는 값끼리 뺀다 — 29.25 는 29.3 으로 보이므로 남은 양은 35.7톤", () => {
+    expect(leftText(29.25, 65)).toBe("관수 시작점까지 35.7톤 남았어요");
+  });
+
+  it("넘었는데 보이는 값이 같으면 '0톤 넘었어요'가 아니라 '0.1톤 미만'", () => {
+    expect(leftText(65.04, 65)).toBe(`관수 시작점을 0.1톤${NBSP}미만 넘었어요`);
   });
 });
 
-describe("monthlySummary (표시용 합계)", () => {
+describe("monthlySummary (표시용 합계: 물 양은 소수 첫째 자리, 비는 정수)", () => {
   const row = (
     date: string,
     status: string,
@@ -151,8 +160,8 @@ describe("monthlySummary (표시용 합계)", () => {
       row("2026-05-12", "need", 4, 4, 0),
     ];
     expect(monthlySummary(rows)).toEqual([
-      { month: "3월", eto: 4, etc: null, rain: 1, needDays: null },
-      { month: "4월", eto: 7, etc: 3, rain: 10, needDays: 1 },
+      { month: "3월", eto: 4.4, etc: null, rain: 1, needDays: null },
+      { month: "4월", eto: 6.6, etc: 3.3, rain: 10, needDays: 1 },
       { month: "5월 ~12일", eto: 4, etc: 4, rain: 0, needDays: 1 },
     ]);
   });

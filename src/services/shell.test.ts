@@ -277,12 +277,14 @@ describe("getPageMeta", () => {
       issue: "8월 12일 17시 단기예보",
       updated: "8월 12일 17:42 (미리보기)",
       short: "8월 12일 17:42 갱신",
+      units: ["물 양은 1,000㎡(약 300평)당 톤이에요"],
     });
     expect(getPageMeta("my-farm", chuncheon)).toEqual({
       source: "기상청 ASOS 춘천(101) · 내 밭 기록(CSV)",
       issue: "8월 12일 17시 단기예보",
       updated: "8월 12일 17:42 (미리보기)",
       short: "8월 12일 17:42 갱신",
+      units: ["물 양은 1,000㎡(약 300평)당 톤이에요"],
     });
   });
 });

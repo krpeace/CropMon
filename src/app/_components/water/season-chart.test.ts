@@ -107,20 +107,20 @@ describe("hoverInfo", () => {
       "비",
       "부족한 물",
     ]);
-    expect(h.rows[3].value).toBe("38 mm / 관수 시작점 65 mm");
+    expect(h.rows[3].value).toBe("38.4톤 / 관수 시작점 65톤");
   });
 
-  it("ETo·ETc 는 소수 첫째 자리, 비·부족한 물은 정수", () => {
+  it("물 양은 톤 · 소수 첫째 자리(.0 뺌), 비는 mm 정수", () => {
     const h = hoverInfo(full, "apple", 65);
-    expect(h.rows[0].value).toBe("2.1 mm");
-    expect(h.rows[1].value).toBe("1.9 mm");
+    expect(h.rows[0].value).toBe("2.1톤");
+    expect(h.rows[1].value).toBe("1.9톤");
     expect(h.rows[2].value).toBe("12 mm");
-    expect(h.rows[3].value).toBe("38 mm / 관수 시작점 65 mm");
+    expect(h.rows[3].value).toBe("38.4톤 / 관수 시작점 65톤");
   });
 
-  it("정수 값의 ETo 도 소수 한 자리를 붙인다", () => {
+  it("정수 값의 ETo 는 .0 을 붙이지 않는다", () => {
     const h = hoverInfo({ ...full, etoMm: 3 }, "apple", 65);
-    expect(h.rows[0].value).toBe("3.0 mm");
+    expect(h.rows[0].value).toBe("3톤");
   });
 
   it("값이 없으면 '자료 없음' (관수 시작점도 붙이지 않는다)", () => {
@@ -184,7 +184,7 @@ describe("작물 공통 그래프", () => {
       expect.closeTo(34.2),
       expect.closeTo(6),
     ]);
-    expect(c.drTicks.map((t) => t.t)).toEqual(["65", "46", "26", "0"]);
+    expect(c.drTicks.map((t) => t.t)).toEqual(["65", "45.5", "26", "0"]);
   });
 
   it("사과·배추는 오른쪽 % 눈금이 없고 눈금 모양도 그대로", () => {
@@ -216,9 +216,9 @@ describe("hoverInfo (작물 공통)", () => {
       "흙 속 남은 물",
     ]);
     expect(h.rows.map((r) => r.value)).toEqual([
-      "3.4 mm",
+      "3.4톤",
       "12 mm",
-      "38 mm / 건조 시작 26 mm",
+      "38.4톤 / 건조 시작 26톤",
       "42%",
     ]);
   });

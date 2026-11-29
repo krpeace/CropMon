@@ -1,3 +1,4 @@
+import { WATER_BASIS } from "@/domain/display";
 import { koreanClock } from "@/domain/datetime";
 import {
   buildRegionSections,
@@ -58,6 +59,8 @@ export type PageMeta = {
   issue: string;
   updated: string;
   short: string;
+  /** 자료 상자의 "단위" 줄 (물 양이 있는 화면만, 이슈 #217). */
+  units?: string[];
 };
 
 const NO_DATA = "자료 없음";
@@ -232,6 +235,7 @@ export function getPageMeta(
         issue: forecastIssue,
         updated: `${updated} (미리보기)`,
         short: updatedShort(updated),
+        units: [WATER_BASIS],
       };
     }
   }
