@@ -82,6 +82,7 @@ export async function getFarmSettingsView(
     farmValue: null,
     farmCalculated: null,
     calcPending: false,
+    calcOk: false,
     guestNote: null,
   };
   if (member !== "member") {
@@ -119,5 +120,6 @@ export async function getFarmSettingsView(
     farmValue: water ? { taw: water.taw, raw: water.raw } : null,
     farmCalculated: water ? (calculated ?? null) : null,
     calcPending: status.pending,
+    calcOk: status.calculatedAt !== null,
   };
 }

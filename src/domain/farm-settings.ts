@@ -347,6 +347,10 @@ export type Bowl = {
 export const PILL_RECALC = "저장하면 다시 계산해요";
 export const PILL_FIRST = "저장하면 계산해요";
 export const PILL_PENDING = "계산 반영 중";
+/** 계산은 성공했는데 내 농장 줄이 없다 = 작기 전(작기 줄 안에서만 계산한다). */
+export const PILL_OFFSEASON = "작기가 시작되면 계산해요";
+/** 성공한 계산이 없다(실패 · 기록 없음). */
+export const PILL_NO_DATA = "계산 값 자료 없음";
 
 /** 물그릇 숫자가 언제 계산된 값인지 (프로젝트 규칙 6). `date` 는 한국 날짜 "YYYY-MM-DD". */
 export const calcDateText = (date: string | null | undefined): string =>
@@ -364,6 +368,8 @@ export function bowlState(i: {
   /** 흙 · 뿌리 깊이 · 지점 · 작형을 바꾸고 아직 저장하지 않았다. */
   soilOrRootDirty: boolean;
   calcPending: boolean;
+  /** 마지막 계산이 성공했다(`result = 'ok'`). */
+  calcOk: boolean;
   farmValue: TawRaw | null;
   baseValue: TawRaw | null;
 }): Bowl {
@@ -381,6 +387,7 @@ export function bowlState(i: {
     return isDefault ? show(false, null) : show(true, PILL_RECALC);
   }
   if (i.soilOrRootDirty) return show(true, PILL_RECALC);
-  if (i.calcPending || !value) return show(true, PILL_PENDING);
+  if (i.calcPending) return show(true, PILL_PENDING);
+  if (!value) return show(true, i.calcOk ? PILL_OFFSEASON : PILL_NO_DATA);
   return show(false, null);
 }

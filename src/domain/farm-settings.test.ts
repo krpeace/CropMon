@@ -241,6 +241,7 @@ describe("물그릇 상태 — 화면은 계산하지 않는다 (DB 값 그대�
     zrM: null as number | null,
     soilOrRootDirty: false,
     calcPending: false,
+    calcOk: false,
     farmValue: null as { taw: number; raw: number } | null,
     baseValue: { taw: 130, raw: 65 } as { taw: number; raw: number } | null,
   };
@@ -302,10 +303,31 @@ describe("물그릇 상태 — 화면은 계산하지 않는다 (DB 값 그대�
       faded: true,
       pill: "계산 반영 중",
     });
-    expect(bowlState({ ...registered, farmValue: null })).toEqual({
+    expect(
+      bowlState({ ...registered, calcPending: true, farmValue: null }),
+    ).toEqual({
       value: null,
       faded: true,
       pill: "계산 반영 중",
+      basis: null,
+    });
+  });
+
+  it("반영 중이 아닌데 줄이 없으면 '계산 반영 중'이라 하지 않는다 (11/30 시연 버그: 작기 전 농장)", () => {
+    // 계산은 성공했는데 줄이 없음 = 작기 전(작기 줄 안에서만 계산)
+    expect(bowlState({ ...registered, calcOk: true, farmValue: null })).toEqual(
+      {
+        value: null,
+        faded: true,
+        pill: "작기가 시작되면 계산해요",
+        basis: null,
+      },
+    );
+    // 성공한 계산이 없음(실패 · 기록 없음)
+    expect(bowlState({ ...registered, farmValue: null })).toEqual({
+      value: null,
+      faded: true,
+      pill: "계산 값 자료 없음",
       basis: null,
     });
   });
