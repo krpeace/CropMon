@@ -97,6 +97,14 @@ for (const s of stations) {
   }
 }
 
+const kcRow = (kc_ini, kc_mid, kc_end) => ({ kc_ini, kc_mid, kc_end });
+const KC_VALUES = {
+  "apple-k1": kcRow(0.45, 0.95, 0.7),
+  "apple-k2": kcRow(0.6, 0.95, 0.75),
+  "apple-k3": kcRow(0.5, 1.2, 0.95),
+  "apple-k4": kcRow(0.8, 1.2, 0.85),
+  "kimchi_cabbage-k1": kcRow(0.7, 1.05, 0.95),
+};
 const kcSets = [
   ["apple-k3", "apple", 3, "초생 재배, 서리 지역", true, 1],
   ["apple-k1", "apple", 1, "청경 재배, 서리 지역", false, 2],
@@ -111,6 +119,8 @@ const kcSets = [
   note: null,
   is_default,
   sort_order,
+  // 작물 설정의 비교 선 · 표값 그래프 (이슈 #219)
+  ...KC_VALUES[kc_set_id],
 }));
 
 // 작기는 오늘 기준 상대 날짜. 사과: 오늘이 작기 안(1월 1일은 휴면기). 배추: 오늘이 작기 밖(아직 안 심음).
@@ -137,6 +147,23 @@ const scen = (kc, crop, taw, raw, stn = "101") => ({
   season_end: SEASON[crop][1],
 });
 // 농장 설정이 읽는 작형 사전 (계약 v2.6). 포도는 농장에서 닫혀 있고, 단계 일수가 없는 작형도 목록에 안 나와야 한다.
+const stageText = (stage_labels, start_event_label, stage_editable) => ({
+  stage_labels,
+  start_event_label,
+  stage_editable,
+});
+const STAGE_TEXT = {
+  "apple-main": stageText(
+    ["발아·개화기", "신초·유과기", "과실 비대기", "성숙·수확기"],
+    "싹 튼 날",
+    true,
+  ),
+  "kimchi_cabbage-summer": stageText(
+    ["활착기", "생육기", "결구기", "수확기"],
+    "심은 날(정식일)",
+    false,
+  ),
+};
 const season = (season_type_id, crop_id, name_ko, start_mmdd, days, open) => ({
   season_type_id,
   crop_id,
@@ -147,6 +174,7 @@ const season = (season_type_id, crop_id, name_ko, start_mmdd, days, open) => ({
   l_dev_d: days?.[1] ?? null,
   l_mid_d: days?.[2] ?? null,
   l_late_d: days?.[3] ?? null,
+  ...STAGE_TEXT[season_type_id],
 });
 const crop_seasons = [
   season("apple-main", "apple", "사과", "04-01", [30, 60, 90, 45], true),
@@ -806,6 +834,10 @@ const authState = {
   farmWrites: [], // { method, body }
   farmCalc: null, // { requested_at, done_at } | null
   farmWater: null, // { taw_mm, raw_mm } | null
+  farmSeason: null, // 지금 작기 줄 { start_date, end_date, start_source } | null (이슈 #219)
+  farmLogs: [], // 관수 기록 날짜
+  startError: null, // set_this_season_start 거절 흉내 { code, message } | null
+  startCalls: [], // set_this_season_start 에 온 날짜
   kakaoSearches: [], // { params, authorization } — 우리 서버가 카카오에 보낸 것
   authCalls: 0, // /auth/v1/* 호출 횟수 (쿠키 없는 방문이 Supabase 를 안 부르는지 확인용)
   ensureCalls: 0,
@@ -907,6 +939,10 @@ async function handleAuthRoutes(req, res, url) {
     authState.farmWrites = [];
     authState.farmCalc = null;
     authState.farmWater = null;
+    authState.farmSeason = null;
+    authState.farmLogs = [];
+    authState.startError = null;
+    authState.startCalls = [];
     authState.kakaoSearches = [];
     authState.scenario = "ok";
     authState.ensure = "ok";
@@ -977,8 +1013,12 @@ async function handleAuthRoutes(req, res, url) {
         authState.farms.set(SAME_USER_ID, { farm_id: "farm-1", ...body.farm });
       if ("calc" in body) authState.farmCalc = body.calc;
       if ("water" in body) authState.farmWater = body.water;
+      if ("season" in body) authState.farmSeason = body.season;
+      if ("logs" in body) authState.farmLogs = body.logs;
+      if ("startError" in body) authState.startError = body.startError;
     }
     json(200, {
+      startCalls: authState.startCalls,
       writes: authState.farmWrites,
       kakao: authState.kakaoSearches,
     });
@@ -1016,10 +1056,31 @@ async function handleAuthRoutes(req, res, url) {
     });
     return true;
   }
+  // "올해만" 시작일 함수 흉내: 부른 날짜를 적고, 시험이 정한 오류(code · message)로 거절할 수 있다
+  if (url.pathname === "/rest/v1/rpc/set_this_season_start") {
+    if (!bearerUser(req)) {
+      json(401, { code: "28000", message: "not authenticated" });
+      return true;
+    }
+    const body = await readBody(req);
+    authState.startCalls.push(body.p_start);
+    authState.farmWrites.push({ method: "RPC", body });
+    if (authState.startError) {
+      json(400, authState.startError);
+      return true;
+    }
+    res.writeHead(204);
+    res.end();
+    return true;
+  }
   if (
-    ["farms", "farm_calc_status", "farm_water_daily"].some(
-      (t) => url.pathname === `/rest/v1/${t}`,
-    )
+    [
+      "farm_seasons",
+      "irrigation_logs",
+      "farms",
+      "farm_calc_status",
+      "farm_water_daily",
+    ].some((t) => url.pathname === `/rest/v1/${t}`)
   ) {
     const user = bearerUser(req);
     if (!user) {
@@ -1027,6 +1088,19 @@ async function handleAuthRoutes(req, res, url) {
       return true;
     }
     const mine = authState.farms.get(user.id);
+    if (url.pathname === "/rest/v1/farm_seasons") {
+      json(
+        200,
+        mine && authState.farmSeason
+          ? [{ farm_season_id: "season-1", ...authState.farmSeason }]
+          : [],
+      );
+      return true;
+    }
+    if (url.pathname === "/rest/v1/irrigation_logs") {
+      json(200, mine ? authState.farmLogs.map((date) => ({ date })) : []);
+      return true;
+    }
     if (url.pathname === "/rest/v1/farm_calc_status") {
       json(200, mine && authState.farmCalc ? [authState.farmCalc] : []);
       return true;

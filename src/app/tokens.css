@@ -186,6 +186,7 @@
   --text-22: calc(22px * var(--fz));
   --text-23: calc(23px * var(--fz));
   --text-24: calc(24px * var(--fz)); /* 온도 단계 카드 도달일 */
+  --text-28: calc(28px * var(--fz)); /* 작물 설정 올해 작기 큰 칸 */
   --text-title: calc(clamp(32px, 2.6vw, 40px) * var(--fz)); /* 쪽 제목 */
   --text-hero: calc(clamp(30px, 2.6vw, 40px) * var(--fz)); /* 종합 첫 줄 */
   --text-card-verdict: calc(

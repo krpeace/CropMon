@@ -19,16 +19,15 @@ import {
   SOIL_UNKNOWN_LABEL,
   validateFarmInput,
 } from "@/domain/farm-settings";
-import { consentHref } from "@/domain/consent";
 import {
   FARM_STATIONS,
   type FarmSettingsView,
   monthDayText,
 } from "@/services/farm-view";
 
-import { useSheet } from "../../shell/sheet-context";
 import { Icon } from "../../ui/Icon";
 import { showToast } from "../../ui/Toast";
+import { GuestCard } from "../GuestCard";
 import { AddressField } from "./AddressField";
 import {
   IrrigationSheet,
@@ -191,7 +190,13 @@ export function FarmSettingsScreen({
       <h1 className="text-24 m-0 pt-1 font-bold">
         {mode === "register" ? "농장 등록" : "농장 설정"}
       </h1>
-      {locked && <GuestCard view={view} />}
+      {locked && (
+        <GuestCard
+          consent={mode === "consent"}
+          note={view.guestNote}
+          next="/farm/settings"
+        />
+      )}
       {mode === "register" && (
         <p className="text-16 text-ink-2/88 m-0">
           내 농장을 등록하면 내 밭에 맞춰 물 판정을 해요.
@@ -245,9 +250,12 @@ export function FarmSettingsScreen({
               </Hint>
             ) : (
               startText && (
-                <Hint>
-                  작기 시작일 {startText} · 작물 설정에서 바꿔요 (준비 중)
-                </Hint>
+                <Link
+                  href="/farm/crop?from=%2Ffarm%2Fsettings"
+                  className="text-14 text-brand-ink fh-44 flex items-center font-bold"
+                >
+                  작기 시작일 {startText} · 작물 설정에서 바꿔요 ›
+                </Link>
               )
             )}
           </Field>
@@ -386,39 +394,6 @@ export function FarmSettingsScreen({
         <RootDepthSheet {...sheetProps} cropZr={cropZr} />
       )}
     </div>
-  );
-}
-
-function GuestCard({ view }: { view: FarmSettingsView }) {
-  const { open } = useSheet();
-  const button =
-    "bg-brand-ink text-card text-16 fh-44 flex cursor-pointer items-center self-start rounded-full px-5 font-bold";
-  return (
-    <section
-      aria-label="로그인 안내"
-      className="rounded-card bg-lime/12 ring-lime/50 flex flex-col gap-2.5 p-4 ring-1 ring-inset"
-    >
-      <div className="flex gap-2.5">
-        <Icon name="lock" size={20} className="mt-0.5 flex-none" />
-        <div className="flex flex-col gap-0.5">
-          <b className="text-17 leading-snug">
-            {view.mode === "consent"
-              ? "약관에 동의하면 내 밭에 맞춰 바꿀 수 있어요"
-              : "로그인하면 내 밭에 맞춰 바꿀 수 있어요"}
-          </b>
-          <span className="text-14 text-ink-2/85">{view.guestNote}</span>
-        </div>
-      </div>
-      {view.mode === "consent" ? (
-        <Link href={consentHref("/farm/settings")} className={button}>
-          동의하러 가기
-        </Link>
-      ) : (
-        <button type="button" onClick={() => open("login")} className={button}>
-          로그인
-        </button>
-      )}
-    </section>
   );
 }
 

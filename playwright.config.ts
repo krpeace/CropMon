@@ -61,6 +61,7 @@ const MEMBERS_ON_CHAIN = [
   },
   { name: "members-on-withdraw-mobile", file: "account-mobile", mobile: true },
   { name: "members-on-farm-mobile", file: "farm-settings", mobile: true },
+  { name: "members-on-crop-mobile", file: "crop-settings", mobile: true },
 ] as const;
 
 export default defineConfig({
@@ -83,7 +84,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
       testIgnore:
-        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
+        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|crop-settings|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
     },
     // 휴대폰 크기 전용 화면 테스트 (testMatch 의 spec 만 돈다)
     {

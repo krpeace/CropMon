@@ -211,19 +211,12 @@ describe("isAllowedProvider — 공급자 허용 목록 (두 번째 인자: 네�
 });
 
 describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", () => {
-  it("목록: 작물 설정 · 회원 정보 · 동의 화면 (농장 설정은 비회원에게 잠긴 미리보기, 이슈 #218)", () => {
-    expect([...LOGIN_REQUIRED_PATHS]).toEqual([
-      "/farm/crop",
-      "/account",
-      "/consent",
-    ]);
+  it("목록: 회원 정보 · 동의 화면 (농장 설정 · 작물 설정은 비회원에게 잠긴 미리보기, 이슈 #218 · #219)", () => {
+    expect([...LOGIN_REQUIRED_PATHS]).toEqual(["/account", "/consent"]);
   });
 
   it("목록의 주소와 그 아래 주소는 로그인이 필요하다", () => {
     for (const p of [
-      "/farm/crop",
-      "/farm/crop/",
-      "/farm/crop/apple/edit",
       "/account",
       "/account/withdraw",
       "/account/",
@@ -251,6 +244,8 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
       "/farm/other",
       "/farm/settings",
       "/farm/settings/area",
+      "/farm/crop",
+      "/farm/crop/apple/edit",
       "/accounts",
       "/account-info",
       "/auth/login",
@@ -266,13 +261,11 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
     for (const p of [
       "/%61ccount",
       "/acc%6funt/x",
-      "/farm/%63rop",
       "//account",
       "/./account",
       "/water/../account",
-      "/farm//crop",
       "/account/./x",
-      "/farm/settings/../crop",
+      "/farm/settings/../../account",
     ]) {
       expect(requiresLogin(p), p).toBe(true);
     }
@@ -284,9 +277,10 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
 });
 
 describe("isMembersOnly — 회원제를 켰을 때만 있는 주소 (끄면 404, 이슈 #218)", () => {
-  it("농장 설정(미리보기가 있는 쪽)과 로그인 필요 목록 전부", () => {
+  it("농장 설정 · 작물 설정(미리보기가 있는 쪽)과 로그인 필요 목록 전부", () => {
     expect([...MEMBERS_ONLY_PATHS]).toEqual([
       "/farm/settings",
+      "/farm/crop",
       ...LOGIN_REQUIRED_PATHS,
     ]);
     for (const p of [
@@ -295,6 +289,8 @@ describe("isMembersOnly — 회원제를 켰을 때만 있는 주소 (끄면 404
       "/farm/%73ettings",
       "/farm//settings",
       "/farm/crop",
+      "/farm/%63rop",
+      "/farm//crop",
       "/account/withdraw",
       "/consent",
       "/%E0%A4%A",
