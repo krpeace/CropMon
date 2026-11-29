@@ -1,6 +1,7 @@
 /**
  * 물 화면의 토성 말풍선 글 (이슈 #221, 시안 v0.4.6). 누가 어떤 값을 보는지에 따라 다음 할 일을 다르게 권한다.
  */
+import { monthDay } from "./datetime";
 import { withSelection, type Selection } from "./selection";
 
 export type SoilBubbleInput = {
@@ -18,7 +19,13 @@ export type SoilBubbleInput = {
   commonText: string | null;
   /** 내 농장 작목 화면이 값을 계산한 토성. */
   /** `chosen` = 기본 조건 값일 때 농장에서 고른 흙 이름. */
-  farmSoil: { basis: "farm" | "base"; name: string; chosen?: string } | null;
+  /** `seasonStart` = 작기 전(휴면기)일 때 다음 작기 시작일 (YYYY-MM-DD). */
+  farmSoil: {
+    basis: "farm" | "base";
+    name: string;
+    chosen?: string;
+    seasonStart?: string;
+  } | null;
 };
 
 export type SoilBubbleText = {
@@ -53,7 +60,7 @@ export function soilBubble({
     };
   }
   if (farmView && farmSoil) {
-    const { basis, name, chosen } = farmSoil;
+    const { basis, name, chosen, seasonStart } = farmSoil;
     // 기본 조건 값인데 흙을 이미 골랐으면 "고를 수 있어요"가 아니라 언제 반영되는지 (11/30 시연 버그)
     const text =
       basis === "farm"
@@ -62,7 +69,9 @@ export function soilBubble({
           ? `${LOAM}. 내 밭 흙의 종류를 알면 12종 중에서 고를 수 있어요`
           : chosen === name
             ? `토양은 ${name}로 계산했어요. 농장 설정에서 고른 흙과 같아요`
-            : `지금은 기본 조건인 ${name}로 계산했어요. 고른 흙(${chosen})은 내 농장 값이 계산되면 반영돼요`;
+            : seasonStart
+              ? `작기 전이라 기본 조건인 ${name} 값으로 보여 드려요. 고른 흙(${chosen})은 ${monthDay(seasonStart)} 작기가 시작되면 반영돼요`
+              : `지금은 기본 조건인 ${name}로 계산했어요. 고른 흙(${chosen})은 내 농장 값이 계산되면 반영돼요`;
     return { text, link: settingsLink };
   }
   // 내 농장을 보는데 계산한 토성을 모른다(못 읽음) — 권하는 말 없이

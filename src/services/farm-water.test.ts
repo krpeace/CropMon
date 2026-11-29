@@ -398,7 +398,12 @@ describe("작기 전", () => {
     expect(p.confirm).toBeNull();
     expect(p.dot).toBe("dormant");
     // 고른 흙을 함께 넘겨 말풍선이 "고를 수 있어요" 대신 언제 반영되는지 말한다 (11/30 시연 버그)
-    expect(p.soil).toEqual({ basis: "base", name: "양토", chosen: "사양토" });
+    expect(p.soil).toEqual({
+      basis: "base",
+      name: "양토",
+      chosen: "사양토",
+      seasonStart: "2027-04-01",
+    });
   });
 
   it("지난 작기의 농장 줄이 있으면 그것으로 돌아본다", async () => {

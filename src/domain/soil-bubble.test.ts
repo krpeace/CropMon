@@ -67,6 +67,22 @@ describe("토성 말풍선 (이슈 #221, 시안 v0.4.6 회원 문장)", () => {
       link: { label: "농장 설정", href: "/farm/settings?from=%2Fwater" },
     });
   });
+  it("작기 전이면 계산을 기다리는 말이 아니라 작기 시작일에 반영된다고 말한다 (11/30 사용자 피드백)", () => {
+    expect(
+      of({
+        farmView: true,
+        farmSoil: {
+          basis: "base",
+          name: "양토",
+          chosen: "사양토",
+          seasonStart: "2027-04-01",
+        },
+      }),
+    ).toEqual({
+      text: "작기 전이라 기본 조건인 양토 값으로 보여 드려요. 고른 흙(사양토)은 4월 1일 작기가 시작되면 반영돼요",
+      link: { label: "농장 설정", href: "/farm/settings?from=%2Fwater" },
+    });
+  });
   it("등록한 회원의 지역 보기는 내 농장으로 가는 길", () => {
     expect(of()).toEqual({
       text: "토양은 양토로 계산했어요. 내 농장을 보면 내 밭 흙의 종류로 계산해요",

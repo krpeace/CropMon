@@ -82,7 +82,13 @@ export type FarmWaterPayload = {
   card: ConsumptionCard | null;
   /** 화면의 값을 계산한 토성. */
   /** `chosen` = 기본 조건 값일 때 농장에서 고른 흙 이름(말풍선이 언제 반영되는지 말하려고). */
-  soil: { basis: "farm" | "base"; name: string; chosen?: string };
+  /** `seasonStart` = 작기 전일 때 다음 작기 시작일(그날 고른 흙이 반영된다). */
+  soil: {
+    basis: "farm" | "base";
+    name: string;
+    chosen?: string;
+    seasonStart?: string;
+  };
   view: WaterView;
 };
 
@@ -211,7 +217,7 @@ export async function buildFarmWater(
       reviewNote: own ? null : REVIEW_BASE,
       soil: own
         ? { basis: "farm", name: input.soilName }
-        : baseSoil(input.soilName),
+        : { ...baseSoil(input.soilName), seasonStart: current.start },
       view: lookingBack
         ? review
         : { ...review, now: null, outlook: null, usedRow: null },
