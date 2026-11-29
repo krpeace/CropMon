@@ -6,15 +6,24 @@
 // ── 로그인이 필요한 주소 ───────────────────────────────────────
 
 /**
- * 로그인이 필요한 주소(와 그 아래 모든 주소). 1/1 회원제의 농장 설정 · 작물 설정 · 회원 정보 · 동의 화면(`/consent`, 결정 0065).
+ * 로그인이 필요한 주소(와 그 아래 모든 주소). 1/1 회원제의 작물 설정 · 회원 정보 · 동의 화면(`/consent`, 결정 0065).
+ * **농장 설정(`/farm/settings`)은 여기 없다** — 비회원 · 동의 전에게 잠긴 미리보기를 보여 준다(이슈 #218, 결정 0078).
  * 화면은 F1 · F2 · L6 이 이 이름으로 만든다. `/my-farm`(비회원 정적 미리보기) · `/auth/*` · `/api/*` 는 절대 넣지 않는다.
  * 프록시가 막는 것은 "바로 로그인 창으로 보내 주는 편의"이고, 진짜 막이는 DB 의 RLS 다(화면도 자기 쪽에서 한 번 더 확인한다).
  */
 export const LOGIN_REQUIRED_PATHS: readonly string[] = [
-  "/farm/settings",
   "/farm/crop",
   "/account",
   "/consent",
+];
+
+/**
+ * 회원제를 켰을 때만 있는 주소(와 그 아래). **스위치를 끄면 프록시가 404 로 만든다**(지금 알파와 똑같게).
+ * 로그인이 필요한 주소 전부 + 비로그인에게도 여는 농장 설정 미리보기.
+ */
+export const MEMBERS_ONLY_PATHS: readonly string[] = [
+  "/farm/settings",
+  ...LOGIN_REQUIRED_PATHS,
 ];
 
 /**
@@ -37,13 +46,21 @@ function normalizePathname(pathname: string): string | null {
   return `/${parts.join("/")}`;
 }
 
-/** 로그인이 필요한 주소인지. 인코딩 · 점 · 겹친 슬래시로 목록을 비켜 가지 못하고, 풀 수 없는 주소는 안전한 쪽(필요)으로 본다. */
-export function requiresLogin(pathname: string): boolean {
+/** 인코딩 · 점 · 겹친 슬래시로 목록을 비켜 가지 못하고, 풀 수 없는 주소는 안전한 쪽(목록 안)으로 본다. */
+function isUnder(pathname: string, list: readonly string[]): boolean {
   const path = normalizePathname(pathname);
   if (path === null) return true;
-  return LOGIN_REQUIRED_PATHS.some(
-    (base) => path === base || path.startsWith(`${base}/`),
-  );
+  return list.some((base) => path === base || path.startsWith(`${base}/`));
+}
+
+/** 로그인이 필요한 주소인지. */
+export function requiresLogin(pathname: string): boolean {
+  return isUnder(pathname, LOGIN_REQUIRED_PATHS);
+}
+
+/** 회원제를 켰을 때만 있는 주소인지 (끄면 404). */
+export function isMembersOnly(pathname: string): boolean {
+  return isUnder(pathname, MEMBERS_ONLY_PATHS);
 }
 
 // ── 로그인 쿠키 ────────────────────────────────────────────────

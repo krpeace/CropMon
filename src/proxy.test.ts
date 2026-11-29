@@ -130,18 +130,25 @@ describe("proxy — 스위치를 켜면", () => {
   });
 
   it("쿠키가 없고 로그인 필요 주소이면 /?login=1&next=<원래 주소> 로 보낸다 (Supabase 호출 0)", async () => {
-    const res = await proxy(get("/farm/settings?st=105&crop=apple"));
+    const res = await proxy(get("/farm/crop?st=105&crop=apple"));
     expect(res.status).toBe(307);
     const location = new URL(res.headers.get("location")!);
     expect(location.pathname).toBe("/");
     expect(location.searchParams.get("login")).toBe("1");
     expect(location.searchParams.get("next")).toBe(
-      "/farm/settings?st=105&crop=apple",
+      "/farm/crop?st=105&crop=apple",
     );
     for (const path of ["/farm/crop", "/account", "/account/withdraw"]) {
       const r = await proxy(get(path));
       expect(r.status, path).toBe(307);
     }
+    expect(session).not.toHaveBeenCalled();
+  });
+
+  it("농장 설정은 비로그인에게도 연다(잠긴 미리보기, 이슈 #218) — 로그인으로 안 보내고 Supabase 호출 0", async () => {
+    const res = await proxy(get("/farm/settings?st=105"));
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(session).not.toHaveBeenCalled();
   });
 
@@ -302,7 +309,7 @@ describe("proxy — 표시 쿠키 (스위치 켬)", () => {
   });
 
   it("로그인 필요 주소를 비로그인으로 열어 보내는 응답에도 쿠키를 싣는다", async () => {
-    const res = await proxy(get("/farm/settings?st=105"));
+    const res = await proxy(get("/farm/crop?st=105"));
     expect(res.status).toBe(307);
     expect(valueOf(res)).toBe("a");
   });
@@ -340,8 +347,8 @@ describe("proxy — 로그인함 + 로그인 필요 주소: x-cm-next 요청 머
       response: NextResponse.next(),
       signedIn: true,
     });
-    await proxy(get("/farm/settings?st=105&crop=apple", COOKIE));
-    expect(seenHeader()).toBe("/farm/settings?st=105&crop=apple");
+    await proxy(get("/farm/crop?st=105&crop=apple", COOKIE));
+    expect(seenHeader()).toBe("/farm/crop?st=105&crop=apple");
   });
 
   it("밖에서 보낸 같은 이름의 머리는 믿지 않고 덮어쓴다", async () => {
