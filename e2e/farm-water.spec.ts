@@ -430,6 +430,10 @@ test("작기 전: 휴면기 카드 + 전망 없음, 돌아보기는 기본 조�
   await expect(card(page)).toHaveCount(0);
   await expect(confirmLine(page)).toHaveCount(0);
   await expect(meta(page)).toContainText("전주(146)");
+  // 작기 전에는 "계산되면"이 아니라 작기 시작일에 반영된다고 말한다 (11/30 시연)
+  await expect(bubble(page)).toContainText(
+    "작기 전이라 기본 조건인 양토 값으로 보여 드려요. 고른 흙(사양토)은 4월 1일 작기가 시작되면 반영돼요",
+  );
   await shot(page, info, "offseason-light-100");
 });
 
