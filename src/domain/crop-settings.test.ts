@@ -8,7 +8,10 @@ import {
   logsOutside,
   peakBubble,
   seasonDates,
+  seasonLine,
   seasonStartError,
+  startHeadline,
+  startSubline,
   type StageDays,
   startInYearOf,
   stepDays,
@@ -223,5 +226,37 @@ describe("재배 방식 설명", () => {
       "초생재배(바닥 피복) · 서리 드문 지역",
     );
     expect(kcSetNote("kimchi_cabbage-k1", "DB 설명")).toBe("DB 설명");
+  });
+});
+
+describe("올해 작기 카드의 글자", () => {
+  it("시작 사건에 괄호가 있으면 큰 칸은 괄호를 떼고, 괄호 말은 아랫줄 앞에 (배추)", () => {
+    expect(startHeadline("심은 날(정식일)", "2026-07-01")).toEqual({
+      title: "올해 심은 날 7월 1일",
+      subPrefix: "정식일 · ",
+    });
+    expect(startHeadline("싹 튼 날", "2026-04-01")).toEqual({
+      title: "올해 시작 4월 1일",
+      subPrefix: "",
+    });
+  });
+
+  it("아랫줄: 올해만 바꾼 것이면 매년 날짜를 함께", () => {
+    expect(startSubline("this_year", "04-01")).toBe(
+      "올해만 바꿈 · 매년 기본 4월 1일",
+    );
+    expect(startSubline("default", "04-01")).toBe("매년 기본");
+    expect(startSubline("yearly", "04-10")).toBe("매년 기본");
+  });
+
+  it("작기 줄: '2026년 4월 1일 시작 · 11월 중순 끝 예정' 과 상태 (날짜 비교만)", () => {
+    const w = { start: "2026-04-01", end: "2026-11-11" };
+    expect(seasonLine(w, "2026-08-12")).toEqual({
+      badge: "작기 중",
+      text: "2026년 4월 1일 시작 · 11월 중순 끝 예정",
+    });
+    expect(seasonLine(w, "2026-03-01").badge).toBe("시작 전");
+    expect(seasonLine(w, "2026-11-11").badge).toBe("작기 중");
+    expect(seasonLine(w, "2026-11-12").badge).toBe("끝난 작기");
   });
 });

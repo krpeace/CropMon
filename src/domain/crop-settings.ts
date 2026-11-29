@@ -3,6 +3,7 @@
  * 하는 일은 입력 검사, **날짜 더하기 · 날짜 비교**, DB 값 두 개의 크기 비교, DB 에 쓸 것 가르기뿐이다.
  * 물 계수는 만들지 않는다.
  */
+import { monthDay, tenDayPeriod } from "./datetime";
 import { addDays } from "./water-outlook";
 
 export type StageDays = [number, number, number, number];
@@ -245,4 +246,40 @@ export function logsOutside(
   return dates.filter(
     (d) => d >= now.start && d <= now.end && (d < next.start || d > next.end),
   ).length;
+}
+
+// ── 올해 작기 카드의 글자 ─────────────────────────────────────
+
+/** 큰 칸 글자. 시작 사건에 괄호가 있으면("심은 날(정식일)") 괄호 말은 아랫줄 앞에 붙인다. */
+export function startHeadline(startEvent: string, start: string) {
+  const m = /^(.+?)\((.+)\)$/.exec(startEvent);
+  return m
+    ? { title: `올해 ${m[1]} ${monthDay(start)}`, subPrefix: `${m[2]} · ` }
+    : { title: `올해 시작 ${monthDay(start)}`, subPrefix: "" };
+}
+
+export function startSubline(
+  source: "default" | "yearly" | "this_year",
+  yearlyMmdd: string | null,
+): string {
+  return source === "this_year" && yearlyMmdd
+    ? `올해만 바꿈 · 매년 기본 ${monthDay(`2000-${yearlyMmdd}`)}`
+    : "매년 기본";
+}
+
+/** "지금 작기" 칸의 상태 꼬리표와 한 줄 (날짜 비교만). */
+export function seasonLine(
+  window: { start: string; end: string },
+  today: string,
+) {
+  const badge =
+    today < window.start
+      ? "시작 전"
+      : today <= window.end
+        ? "작기 중"
+        : "끝난 작기";
+  return {
+    badge: badge as "시작 전" | "작기 중" | "끝난 작기",
+    text: `${window.start.slice(0, 4)}년 ${monthDay(window.start)} 시작 · ${Number(window.end.slice(5, 7))}월 ${tenDayPeriod(window.end)} 끝 예정`,
+  };
 }
