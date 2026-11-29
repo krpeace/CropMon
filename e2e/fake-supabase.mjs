@@ -127,6 +127,7 @@ const scen = (kc, crop, taw, raw, stn = "101") => ({
   scenario_id: `${stn}-${crop}-${kc}-loam-${year}`,
   stn_id: stn,
   crop_id: crop,
+  season_type_id: SEASON_TYPE[crop],
   season_year: year,
   is_default: kc === "k3" || crop !== "apple",
   kc_set_id: `${crop}-${kc}`,
@@ -135,6 +136,49 @@ const scen = (kc, crop, taw, raw, stn = "101") => ({
   season_start: SEASON[crop][0],
   season_end: SEASON[crop][1],
 });
+// 농장 설정이 읽는 작형 사전 (계약 v2.6). 포도는 농장에서 닫혀 있고, 단계 일수가 없는 작형도 목록에 안 나와야 한다.
+const season = (season_type_id, crop_id, name_ko, start_mmdd, days, open) => ({
+  season_type_id,
+  crop_id,
+  name_ko,
+  start_mmdd,
+  farm_open: open,
+  l_ini_d: days?.[0] ?? null,
+  l_dev_d: days?.[1] ?? null,
+  l_mid_d: days?.[2] ?? null,
+  l_late_d: days?.[3] ?? null,
+});
+const crop_seasons = [
+  season("apple-main", "apple", "사과", "04-01", [30, 60, 90, 45], true),
+  season(
+    "grape-rainshelter",
+    "grape",
+    "포도 비가림",
+    "04-20",
+    [25, 45, 90, 45],
+    false,
+  ),
+  season(
+    "kimchi_cabbage-autumn",
+    "kimchi_cabbage",
+    "가을배추",
+    null,
+    null,
+    true,
+  ),
+  season(
+    "kimchi_cabbage-summer",
+    "kimchi_cabbage",
+    "고랭지배추",
+    "07-01",
+    [15, 20, 15, 10],
+    true,
+  ),
+];
+const SEASON_TYPE = {
+  apple: "apple-main",
+  kimchi_cabbage: "kimchi_cabbage-summer",
+};
 const scenarios = [
   scen("k3", "apple", 130, 65),
   scen("k1", "apple", 130, 65),
@@ -280,12 +324,25 @@ const weather_daily = ["101", "119", "146", "189"].map((stn_id) => ({
 const crops = [
   {
     crop_id: "apple",
+    name_ko: "사과",
+    zr_m: 1,
+    p: 0.5,
     t_base_c: 4,
     gdd_stages: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
   },
-  { crop_id: "kimchi_cabbage", t_base_c: 4, gdd_stages: [300, 600, 900, 1200] },
+  {
+    crop_id: "kimchi_cabbage",
+    name_ko: "배추",
+    zr_m: 0.5,
+    p: 0.45,
+    t_base_c: 4,
+    gdd_stages: [300, 600, 900, 1200],
+  },
   {
     crop_id: "common",
+    name_ko: "작물 공통",
+    zr_m: 0.5,
+    p: 0.4,
     t_base_c: 5,
     gdd_stages: [500, 1000, 1500, 2000, 2500, 3000],
   },
@@ -311,6 +368,9 @@ const soil_types = [
   is_default,
   is_estimated,
   sort_order,
+  // 농장 설정의 "흙과 뿌리" 값 줄 (양토만 시안 값, 나머지는 흉내 값)
+  fc: soil_code === "loam" ? 0.25 : 0.12,
+  wp: soil_code === "loam" ? 0.12 : 0.05,
 }));
 
 // 작물 공통 토양 물 상태 (계약 v1.5)
@@ -634,6 +694,7 @@ const irrigation_methods = [
 }));
 
 const TABLES = {
+  crop_seasons,
   irrigation_methods,
   stations,
   crops,
@@ -741,6 +802,11 @@ const authState = {
   withdrawCalls: 0,
   withdrawn: [], // 탈퇴한 회원 번호
   kakaoUnlinkCalls: [], // { authorization, body }
+  farms: new Map(), // 회원 번호 -> farms 줄 (이슈 #218)
+  farmWrites: [], // { method, body }
+  farmCalc: null, // { requested_at, done_at } | null
+  farmWater: null, // { taw_mm, raw_mm } | null
+  kakaoSearches: [], // { params, authorization } — 우리 서버가 카카오에 보낸 것
   authCalls: 0, // /auth/v1/* 호출 횟수 (쿠키 없는 방문이 Supabase 를 안 부르는지 확인용)
   ensureCalls: 0,
   codes: new Map(), // code -> provider
@@ -837,6 +903,11 @@ async function handleAuthRoutes(req, res, url) {
     return true;
   }
   if (url.pathname === "/__fake/reset") {
+    authState.farms = new Map();
+    authState.farmWrites = [];
+    authState.farmCalc = null;
+    authState.farmWater = null;
+    authState.kakaoSearches = [];
     authState.scenario = "ok";
     authState.ensure = "ok";
     authState.authCalls = 0;
@@ -894,6 +965,109 @@ async function handleAuthRoutes(req, res, url) {
         authorizeCalls: authState.authorizeCalls,
       },
     });
+    return true;
+  }
+
+  // ── 농장 (이슈 #218) ──
+  // 시험이 농장을 미리 만들어 두는 창 / 쓴 것 · 카카오로 간 것을 읽는 창
+  if (url.pathname === "/__fake/farm") {
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      if (body.farm)
+        authState.farms.set(SAME_USER_ID, { farm_id: "farm-1", ...body.farm });
+      if ("calc" in body) authState.farmCalc = body.calc;
+      if ("water" in body) authState.farmWater = body.water;
+    }
+    json(200, {
+      writes: authState.farmWrites,
+      kakao: authState.kakaoSearches,
+    });
+    return true;
+  }
+  // 카카오 로컬 주소 검색 흉내. "실패" 가 든 글은 500, "없는" 이 든 글은 결과 0건.
+  if (url.pathname === "/v2/local/search/address.json") {
+    authState.kakaoSearches.push({
+      params: [...url.searchParams.keys()].sort(),
+      query: url.searchParams.get("query"),
+      authorization: req.headers.authorization ?? null,
+    });
+    const query = url.searchParams.get("query") ?? "";
+    if (query.includes("실패")) {
+      json(500, { message: "가짜 카카오 오류" });
+      return true;
+    }
+    json(200, {
+      documents: query.includes("없는")
+        ? []
+        : [
+            {
+              address_name: "강원특별자치도 춘천시 신북읍 천전리 1",
+              x: "127.7362",
+              y: "37.9001",
+              address: {
+                address_name: "강원특별자치도 춘천시 신북읍 천전리 1",
+                b_code: "5111025022",
+              },
+              road_address: {
+                address_name: "강원특별자치도 춘천시 신북읍 천전길 1",
+              },
+            },
+          ],
+    });
+    return true;
+  }
+  if (
+    ["farms", "farm_calc_status", "farm_water_daily"].some(
+      (t) => url.pathname === `/rest/v1/${t}`,
+    )
+  ) {
+    const user = bearerUser(req);
+    if (!user) {
+      json(401, { code: "42501", message: "로그인이 필요합니다 (가짜)" });
+      return true;
+    }
+    const mine = authState.farms.get(user.id);
+    if (url.pathname === "/rest/v1/farm_calc_status") {
+      json(200, mine && authState.farmCalc ? [authState.farmCalc] : []);
+      return true;
+    }
+    if (url.pathname === "/rest/v1/farm_water_daily") {
+      json(
+        200,
+        mine && authState.farmWater
+          ? [{ date: today, ...authState.farmWater }]
+          : [],
+      );
+      return true;
+    }
+    if (req.method === "GET") {
+      json(200, mine ? [mine] : []);
+      return true;
+    }
+    const body = await readBody(req);
+    authState.farmWrites.push({ method: req.method, body });
+    if (req.method === "POST") {
+      if (mine) {
+        json(409, { code: "23505", message: "farms_one_per_user (가짜)" });
+        return true;
+      }
+      const row = { farm_id: "farm-1", ...body };
+      authState.farms.set(user.id, row);
+      json(201, [row]);
+      return true;
+    }
+    if (req.method === "PATCH" && mine) {
+      // DB 트리거처럼: 작목 · 작형이 바뀌면 같은 저장의 뿌리 깊이까지 지운다 (결정 0076-7)
+      const cropChanged =
+        ("crop_id" in body && body.crop_id !== mine.crop_id) ||
+        ("season_type_id" in body &&
+          body.season_type_id !== mine.season_type_id);
+      const row = { ...mine, ...body, ...(cropChanged ? { zr_m: null } : {}) };
+      authState.farms.set(user.id, row);
+      json(200, [row]);
+      return true;
+    }
+    json(200, []);
     return true;
   }
 

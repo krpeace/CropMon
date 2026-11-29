@@ -183,13 +183,13 @@ test.describe("로그인 필요 주소", () => {
   test("로그인하지 않고 열면 /?login=1&next=<원래 주소> 로 가고, 로그인하면 그 주소가 그냥 열린다", async ({
     page,
   }) => {
-    await page.goto("/farm/settings?st=105");
-    expect(here(page)).toBe(`/?login=1&next=${enc("/farm/settings?st=105")}`);
+    await page.goto("/farm/crop?st=105");
+    expect(here(page)).toBe(`/?login=1&next=${enc("/farm/crop?st=105")}`);
 
-    await page.goto(loginUrl("kakao", "/farm/settings?st=105"));
-    await page.waitForURL(/\/farm\/settings/);
-    // 아직 화면이 없어 404 쪽이 열리지만(F1 이 만든다), 로그인 창으로 되돌려 보내지는 않는다
-    await settled(page).toBe("/farm/settings?st=105");
+    await page.goto(loginUrl("kakao", "/farm/crop?st=105"));
+    await page.waitForURL(/\/farm\/crop/);
+    // 아직 화면이 없어 404 쪽이 열리지만(F2 가 만든다), 로그인 창으로 되돌려 보내지는 않는다
+    await settled(page).toBe("/farm/crop?st=105");
     await page.goto("/account");
     expect(new URL(page.url()).pathname).toBe("/account");
     expect(page.url()).not.toContain("login=1");

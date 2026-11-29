@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   approx,
+  farmTotalTons,
   formatNumber,
   keepTogether,
   NBSP,
@@ -251,5 +252,23 @@ describe("물 양 표시: mm → 톤(1,000㎡당) (이슈 #217, 결정 0077)", (
   it("기준 한 줄과 비 한 줄", () => {
     expect(WATER_BASIS).toBe("물 양은 1,000㎡(약 300평)당 톤이에요");
     expect(RAIN_BASIS).toBe("비 1mm = 1,000㎡당 1톤");
+  });
+});
+
+describe("내 밭 전체 물 양 (이슈 #218): 보이는 mm × 면적 ÷ 1,000", () => {
+  it.each([
+    [130, 3300, "429톤"],
+    [65, 3300, "214.5톤"],
+    [29.25, 1000, "29.3톤"],
+    [65, 100000, "6,500톤"],
+    [0.1, 100, "0.1톤 미만"],
+  ])("%s mm × %s m² → %s", (mm, area, text) => {
+    expect(farmTotalTons(mm, area)?.replace(NBSP, " ")).toBe(text);
+  });
+
+  it("면적이나 값이 없으면 줄 자체가 없다 (null)", () => {
+    expect(farmTotalTons(65, null)).toBeNull();
+    expect(farmTotalTons(65, 0)).toBeNull();
+    expect(farmTotalTons(null, 3300)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 
 import { waterNumber, waterTons } from "@/domain/display";
@@ -10,6 +11,7 @@ import { FARM_SAMPLES } from "@/mocks/farm";
 import { getPageMeta, getStation } from "@/services/shell";
 
 import { MetaBox } from "../shell/MetaBox";
+import { useMembersState } from "../shell/members-state";
 import { PageHead } from "../shell/PageHead";
 import { Grid } from "../ui/Grid";
 import { Icon } from "../ui/Icon";
@@ -49,6 +51,7 @@ export function FarmScreen() {
   const [fDate, setFDate] = useState("2021-04-05");
   const [report, setReport] = useState(false);
   const [fileName, setFileName] = useState("");
+  const membersOn = useMembersState().mode !== "off";
 
   const match = farmMatch(addr);
   const station = (match && getStation(match.stationId)) || getStation(101)!;
@@ -60,6 +63,16 @@ export function FarmScreen() {
   return (
     <div className="flex flex-col gap-4">
       <PageHead page="my-farm" meta={meta} />
+
+      {/* 회원제를 켠 서버에서만: 농장 설정(비회원은 잠긴 미리보기)으로 (이슈 #218) */}
+      {membersOn && (
+        <Link
+          href="/farm/settings?from=%2Fmy-farm"
+          className="text-17 text-brand-ink fh-44 flex items-center self-start font-bold"
+        >
+          내 밭에 맞추기 ›
+        </Link>
+      )}
 
       {/* 1. 상단 안내 카드 */}
       <div className="rounded-card bg-card flex items-center gap-4 p-5">

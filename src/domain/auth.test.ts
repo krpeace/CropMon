@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isMembersOnly,
   LOGIN_REQUIRED_PATHS,
+  MEMBERS_ONLY_PATHS,
   classifyOAuthCallbackError,
   hasAuthCookie,
   isAllowedProvider,
@@ -209,9 +211,8 @@ describe("isAllowedProvider — 공급자 허용 목록 (두 번째 인자: 네�
 });
 
 describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", () => {
-  it("목록: 농장 설정 · 작물 설정 · 회원 정보 · 동의 화면", () => {
+  it("목록: 작물 설정 · 회원 정보 · 동의 화면 (농장 설정은 비회원에게 잠긴 미리보기, 이슈 #218)", () => {
     expect([...LOGIN_REQUIRED_PATHS]).toEqual([
-      "/farm/settings",
       "/farm/crop",
       "/account",
       "/consent",
@@ -220,10 +221,8 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
 
   it("목록의 주소와 그 아래 주소는 로그인이 필요하다", () => {
     for (const p of [
-      "/farm/settings",
-      "/farm/settings/",
-      "/farm/settings/area",
       "/farm/crop",
+      "/farm/crop/",
       "/farm/crop/apple/edit",
       "/account",
       "/account/withdraw",
@@ -250,6 +249,8 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
       "/farm/",
       "/farmer",
       "/farm/other",
+      "/farm/settings",
+      "/farm/settings/area",
       "/accounts",
       "/account-info",
       "/auth/login",
@@ -265,11 +266,11 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
     for (const p of [
       "/%61ccount",
       "/acc%6funt/x",
-      "/farm/%73ettings",
+      "/farm/%63rop",
       "//account",
       "/./account",
       "/water/../account",
-      "/farm//settings",
+      "/farm//crop",
       "/account/./x",
       "/farm/settings/../crop",
     ]) {
@@ -279,6 +280,33 @@ describe("requiresLogin — 로그인이 필요한 주소 (공개가 기본)", (
 
   it("풀 수 없는 인코딩은 안전한 쪽(로그인 필요)으로 본다", () => {
     expect(requiresLogin("/%E0%A4%A")).toBe(true);
+  });
+});
+
+describe("isMembersOnly — 회원제를 켰을 때만 있는 주소 (끄면 404, 이슈 #218)", () => {
+  it("농장 설정(미리보기가 있는 쪽)과 로그인 필요 목록 전부", () => {
+    expect([...MEMBERS_ONLY_PATHS]).toEqual([
+      "/farm/settings",
+      ...LOGIN_REQUIRED_PATHS,
+    ]);
+    for (const p of [
+      "/farm/settings",
+      "/farm/settings/",
+      "/farm/%73ettings",
+      "/farm//settings",
+      "/farm/crop",
+      "/account/withdraw",
+      "/consent",
+      "/%E0%A4%A",
+    ]) {
+      expect(isMembersOnly(p), p).toBe(true);
+    }
+  });
+
+  it("공개 주소는 아니다", () => {
+    for (const p of ["/", "/water", "/my-farm", "/farm", "/api/address"]) {
+      expect(isMembersOnly(p), p).toBe(false);
+    }
   });
 });
 

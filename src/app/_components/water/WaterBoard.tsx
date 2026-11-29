@@ -14,6 +14,7 @@ import type { WaterView } from "@/services/water";
 
 import { loadWater } from "../shell/detail-cache";
 import { MetaBox } from "../shell/MetaBox";
+import { WaterFarmPromo } from "../home/WaterFarmPromo";
 import { PageHead } from "../shell/PageHead";
 import { Grid } from "../ui/Grid";
 import { Icon } from "../ui/Icon";
@@ -53,6 +54,7 @@ async function ResolvedWaterBoard({ searchParams }: Props) {
   return (
     <>
       <PageHead page="water" meta={view.meta} />
+      <WaterFarmPromo from={withSelection("/water", selection)} />
       {view.day && <DayNav view={view} base={base} selection={selection} />}
       {view.cultivation.length > 1 && (
         <Cultivation view={view} selection={selection} query={query} />

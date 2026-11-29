@@ -1,0 +1,349 @@
+import { describe, expect, it } from "vitest";
+
+import { NBSP } from "./display";
+import {
+  areaText,
+  bowlState,
+  buildInsert,
+  buildUpdates,
+  distanceText,
+  type FarmInput,
+  IRRIGATION_COPY,
+  nearestFarmStations,
+  parseArea,
+  pyeongToM2,
+  SOIL_ROWS,
+  validateFarmInput,
+  ZR_CHOICES,
+  ZR_NOTES,
+} from "./farm-settings";
+
+const APPLE: FarmInput = {
+  name: "윗밭 사과",
+  address: "강원특별자치도 춘천시 신북읍 천전리 1",
+  bjdCode: "5111025022",
+  lat: 37.93,
+  lon: 127.75,
+  stnId: "101",
+  cropId: "apple",
+  seasonTypeId: "apple-main",
+  areaM2: 3300,
+  areaUnit: "m2",
+  soilCode: "loam",
+  soilSource: "default",
+  irrigationMethod: "drip",
+  zrM: null,
+};
+const SEASON = { startMmdd: "04-01" };
+
+describe("면적 평 ↔ m² (1평 = 400/121 m²)", () => {
+  it("평 → m² 는 소수 둘째 자리까지 저장", () => {
+    expect(pyeongToM2(1)).toBe(3.31);
+    expect(pyeongToM2(121)).toBe(400);
+    expect(pyeongToM2(300)).toBe(991.74);
+  });
+
+  it("보여 줄 때: m² 는 둘째 자리까지, 평은 첫째 자리까지 (.0 뺌), 쉼표", () => {
+    expect(areaText(3300, "m2")).toBe("3,300");
+    expect(areaText(991.74, "m2")).toBe("991.74");
+    expect(areaText(991.74, "pyeong")).toBe("300");
+    expect(areaText(1000, "pyeong")).toBe("302.5");
+  });
+
+  it("입력 읽기: 쉼표 · 앞뒤 공백 허용, 0 이하 · 글자 · 너무 큰 값은 null", () => {
+    expect(parseArea(" 3,300 ")).toBe(3300);
+    expect(parseArea("302.5")).toBe(302.5);
+    for (const bad of ["", "0", "-3", "abc", "1e3", "99999999999"]) {
+      expect(parseArea(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe("입력 검사", () => {
+  const ok = (patch: Record<string, unknown>) =>
+    validateFarmInput({ ...APPLE, ...patch });
+
+  it("바른 입력은 그대로, 이름이 비면 '내 농장'", () => {
+    expect(validateFarmInput(APPLE)).toEqual({ ok: true, value: APPLE });
+    expect(ok({ name: "  " })).toMatchObject({
+      ok: true,
+      value: { name: "내 농장" },
+    });
+  });
+
+  it("작물 공통은 작형 · 뿌리 깊이가 없어야 한다", () => {
+    const common = ok({ cropId: "common", seasonTypeId: null, zrM: null });
+    expect(common.ok).toBe(true);
+    expect(ok({ cropId: "common" }).ok).toBe(false);
+    expect(ok({ cropId: "common", seasonTypeId: null, zrM: 0.8 }).ok).toBe(
+      false,
+    );
+    expect(ok({ seasonTypeId: null }).ok).toBe(false);
+  });
+
+  it.each([
+    ["address", ""],
+    ["address", "가".repeat(201)],
+    ["name", "가".repeat(101)],
+    ["stnId", "999999"],
+    ["areaM2", 0],
+    ["areaM2", "3300"],
+    ["areaUnit", "acre"],
+    ["soilCode", "mud"],
+    ["soilSource", "guess"],
+    ["irrigationMethod", "flood"],
+    ["zrM", 0.7],
+    ["bjdCode", "12"],
+    ["lat", 120],
+    ["lon", 200],
+  ])("틀린 %s 는 거절 (%s)", (field, value) => {
+    expect(ok({ [field]: value })).toEqual({ ok: false, field });
+  });
+
+  it("'잘 모르겠어요'(default)는 양토만", () => {
+    expect(ok({ soilCode: "sand" }).ok).toBe(false);
+    expect(ok({ soilCode: "sand", soilSource: "user" }).ok).toBe(true);
+  });
+
+  it("객체가 아니거나 모르는 칸이 있으면 거절", () => {
+    expect(validateFarmInput(null).ok).toBe(false);
+    expect(ok({ user_id: "x" }).ok).toBe(false);
+  });
+});
+
+describe("저장할 줄", () => {
+  it("등록: 작형 기본 시작일을 'default' 로 함께 쓴다 (비우면 DB 가 1월 1일 미정으로 본다)", () => {
+    expect(buildInsert(APPLE, SEASON)).toEqual({
+      name: "윗밭 사과",
+      address: APPLE.address,
+      bjd_code: "5111025022",
+      lat: 37.93,
+      lon: 127.75,
+      stn_id: "101",
+      soil_code: "loam",
+      soil_source: "default",
+      irrigated_area_m2: 3300,
+      area_input_unit: "m2",
+      crop_id: "apple",
+      season_type_id: "apple-main",
+      kc_set_id: null,
+      season_start_mmdd: "04-01",
+      season_start_source: "default",
+      season_end_mmdd: null,
+      irrigation_method: "drip",
+      zr_m: null,
+    });
+  });
+
+  it("작형 기본 시작일이 없으면 시작일 · 출처를 함께 비운다", () => {
+    expect(buildInsert(APPLE, { startMmdd: null })).toMatchObject({
+      season_start_mmdd: null,
+      season_start_source: null,
+    });
+  });
+
+  it("작물 공통 등록: 작형 · 재배 방식 · 시작일 · 뿌리 깊이 모두 빈칸", () => {
+    expect(
+      buildInsert(
+        { ...APPLE, cropId: "common", seasonTypeId: null },
+        { startMmdd: null },
+      ),
+    ).toMatchObject({
+      crop_id: "common",
+      season_type_id: null,
+      kc_set_id: null,
+      season_start_mmdd: null,
+      season_start_source: null,
+      season_end_mmdd: null,
+      zr_m: null,
+    });
+  });
+
+  it("바뀐 것이 없으면 아무것도 안 쓴다", () => {
+    expect(buildUpdates(APPLE, APPLE, SEASON)).toEqual([]);
+  });
+
+  it("면적만 바꾸면 그 칸만 (시작일 · 재배 방식은 건드리지 않아 F2 값이 남는다)", () => {
+    expect(buildUpdates(APPLE, { ...APPLE, areaM2: 3000 }, SEASON)).toEqual([
+      { irrigated_area_m2: 3000 },
+    ]);
+  });
+
+  it("뿌리 깊이를 비우는 것도 바꿈", () => {
+    expect(buildUpdates({ ...APPLE, zrM: 0.8 }, APPLE, SEASON)).toEqual([
+      { zr_m: null },
+    ]);
+  });
+
+  it("작형이 바뀌면 두 번: ① 작물 칸 + 다른 바뀐 칸 ② 뿌리 깊이 (DB 가 ①에서 지운다, 결정 0076-7)", () => {
+    const next = {
+      ...APPLE,
+      cropId: "cabbage",
+      seasonTypeId: "kimchi_cabbage-summer",
+      areaM2: 1000,
+      zrM: 0.5,
+    };
+    expect(buildUpdates(APPLE, next, { startMmdd: "07-01" })).toEqual([
+      {
+        irrigated_area_m2: 1000,
+        crop_id: "cabbage",
+        season_type_id: "kimchi_cabbage-summer",
+        kc_set_id: null,
+        season_start_mmdd: "07-01",
+        season_start_source: "default",
+        season_end_mmdd: null,
+      },
+      { zr_m: 0.5 },
+    ]);
+  });
+
+  it("작형이 바뀌고 뿌리 깊이가 작물 기본이면 한 번 (DB 가 알아서 비운다)", () => {
+    const next = { ...APPLE, cropId: "common", seasonTypeId: null };
+    const rows = buildUpdates({ ...APPLE, zrM: 0.8 }, next, {
+      startMmdd: null,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      crop_id: "common",
+      season_type_id: null,
+      season_start_mmdd: null,
+      season_start_source: null,
+    });
+    expect(rows[0]).not.toHaveProperty("zr_m");
+  });
+});
+
+describe("가까운 운영 지점", () => {
+  const stations = [
+    { id: 101, name: "춘천", lat: 37.9, lon: 127.74, isActive: true },
+    { id: 212, name: "홍천", lat: 37.68, lon: 127.88, isActive: true },
+    { id: 999, name: "닫은곳", lat: 37.93, lon: 127.75, isActive: false },
+  ];
+
+  it("운영 지점만 가까운 순으로", () => {
+    expect(
+      nearestFarmStations(37.93, 127.75, stations).map((m) => m.item.id),
+    ).toEqual([101, 212]);
+  });
+
+  it("거리 글자: 10 km 미만은 첫째 자리, 그 이상은 정수", () => {
+    // 숫자와 km 는 줄바꿈 금지 공백으로 묶는다 (결정 0048 — 150% 에서 갈라지지 않게)
+    expect(distanceText(4.23)).toBe(`4.2${NBSP}km`);
+    expect(distanceText(12.4)).toBe(`12${NBSP}km`);
+  });
+});
+
+describe("물그릇 상태 — 화면은 계산하지 않는다 (DB 값 그대로 또는 흐림)", () => {
+  const base = {
+    registered: false,
+    isCommon: false,
+    soilCode: "loam",
+    zrM: null as number | null,
+    soilOrRootDirty: false,
+    calcPending: false,
+    farmValue: null as { taw: number; raw: number } | null,
+    baseValue: { taw: 130, raw: 65 } as { taw: number; raw: number } | null,
+  };
+
+  it("등록 전 · 양토 · 작물 기본 뿌리: 기본 조건 값", () => {
+    expect(bowlState(base)).toEqual({
+      value: { taw: 130, raw: 65 },
+      faded: false,
+      pill: null,
+      basis: "base",
+    });
+  });
+
+  it("등록 전 다른 흙 · 깊이: 흐리게 + '저장하면 다시 계산해요'", () => {
+    for (const patch of [{ soilCode: "sand" }, { zrM: 0.8 }]) {
+      expect(bowlState({ ...base, ...patch })).toMatchObject({
+        value: { taw: 130, raw: 65 },
+        faded: true,
+        pill: "저장하면 다시 계산해요",
+      });
+    }
+  });
+
+  it("기본 조건이 없으면(작물 공통 등) 숫자 없이 '저장하면 계산해요'", () => {
+    expect(bowlState({ ...base, isCommon: true, baseValue: null })).toEqual({
+      value: null,
+      faded: true,
+      pill: "저장하면 계산해요",
+      basis: null,
+    });
+  });
+
+  const registered = {
+    ...base,
+    registered: true,
+    farmValue: { taw: 104, raw: 52 },
+  };
+
+  it("등록 뒤: 내 농장 값. 저장한 흙 · 깊이가 양토 · 기본이 아니어도 흐리지 않다", () => {
+    expect(bowlState({ ...registered, zrM: 0.8 })).toEqual({
+      value: { taw: 104, raw: 52 },
+      faded: false,
+      pill: null,
+      basis: "farm",
+    });
+  });
+
+  it("흙 · 뿌리 깊이를 바꾸고 저장 전: 옛 값을 흐리게, 새 숫자를 만들지 않는다", () => {
+    expect(bowlState({ ...registered, soilOrRootDirty: true })).toMatchObject({
+      value: { taw: 104, raw: 52 },
+      faded: true,
+      pill: "저장하면 다시 계산해요",
+    });
+  });
+
+  it("계산 반영 중: 값이 있으면 흐리게, 아직 줄이 없으면 숫자 없이 — 기본 조건 값으로 채우지 않는다", () => {
+    expect(bowlState({ ...registered, calcPending: true })).toMatchObject({
+      value: { taw: 104, raw: 52 },
+      faded: true,
+      pill: "계산 반영 중",
+    });
+    expect(bowlState({ ...registered, farmValue: null })).toEqual({
+      value: null,
+      faded: true,
+      pill: "계산 반영 중",
+      basis: null,
+    });
+  });
+});
+
+describe("고정 문구 (이슈 #218 · 시안 v0.4.7)", () => {
+  it("흙 12줄은 이슈 순서 그대로", () => {
+    expect(SOIL_ROWS.map((r) => r.code)).toEqual([
+      "sand",
+      "loamy_sand",
+      "sandy_loam",
+      "loam",
+      "silt_loam",
+      "silt",
+      "sandy_clay_loam",
+      "clay_loam",
+      "silty_clay_loam",
+      "sandy_clay",
+      "silty_clay",
+      "clay",
+    ]);
+    expect(SOIL_ROWS[3].note).toBe(
+      "모래·고운 흙·찰흙이 고루 섞였어요. 물 빠짐도 담는 물도 보통이에요",
+    );
+  });
+
+  it("관수 방법 · 뿌리 깊이 시트 문구는 응답 문서 6절", () => {
+    expect(IRRIGATION_COPY.drip).toBe("점적 호스로 뿌리 주변에 직접 공급");
+    expect(IRRIGATION_COPY.sprinkler).toBe("노즐로 작물 주변에 넓게 살수");
+    expect(IRRIGATION_COPY.furrow).toBe("이랑 사이 고랑을 따라 흘려 공급");
+    // "1" 처럼 정수 모양인 키는 객체에서 맨 앞으로 가므로, 고르는 순서(ZR_CHOICES)로 설명을 읽는다
+    expect(ZR_CHOICES.map((z) => ZR_NOTES[String(z)])).toEqual([
+      "토심이 얕음 · 뿌리가 얕은 작물",
+      "어린 묘목 · 밑바닥이 단단한 밭",
+      "밀식 재배 · 중·소형 근권",
+      "일반 토심 · 표준 근권",
+      "토심이 깊고 잘 자란 작물",
+      "매우 깊은 토심 · 뿌리가 깊은 다년생",
+    ]);
+  });
+});
