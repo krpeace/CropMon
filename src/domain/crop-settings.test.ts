@@ -17,6 +17,7 @@ import {
   stepDays,
   validateCropInput,
 } from "./crop-settings";
+import { NBSP } from "./display";
 
 const APPLE: StageDays = [30, 60, 90, 45];
 
@@ -232,11 +233,12 @@ describe("재배 방식 설명", () => {
 describe("올해 작기 카드의 글자", () => {
   it("시작 사건에 괄호가 있으면 큰 칸은 괄호를 떼고, 괄호 말은 아랫줄 앞에 (배추)", () => {
     expect(startHeadline("심은 날(정식일)", "2026-07-01")).toEqual({
-      title: "올해 심은 날 7월 1일",
+      // 날짜는 줄바꿈 금지 공백으로 묶는다 — "7월 / 1일"로 갈라지지 않게
+      title: `올해 심은 날 7월${NBSP}1일`,
       subPrefix: "정식일 · ",
     });
     expect(startHeadline("싹 튼 날", "2026-04-01")).toEqual({
-      title: "올해 시작 4월 1일",
+      title: `올해 시작 4월${NBSP}1일`,
       subPrefix: "",
     });
   });

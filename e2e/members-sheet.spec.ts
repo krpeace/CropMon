@@ -352,7 +352,7 @@ test.describe("내 계정 시트 · 로그아웃", () => {
       "알림 설정",
       "로그아웃",
     ]);
-    for (const soon of ["알림", "작물 설정", "알림 설정"]) {
+    for (const soon of ["알림", "알림 설정"]) {
       const row = dialog.getByRole("button", {
         name: `${soon} 준비 중`,
         exact: true,
@@ -370,6 +370,9 @@ test.describe("내 계정 시트 · 로그아웃", () => {
     await expect(
       dialog.getByRole("link", { name: /농장 설정/ }),
     ).toHaveAttribute("href", /^\/farm\/settings\?from=/);
+    await expect(
+      dialog.getByRole("link", { name: /작물 설정/ }),
+    ).toHaveAttribute("href", /^\/farm\/crop\?from=/);
     // 회원 정보는 이슈 #195(결정 0067)부터 화면이 있는 줄이다
     await expect(
       dialog.getByRole("link", { name: /회원 정보/ }),

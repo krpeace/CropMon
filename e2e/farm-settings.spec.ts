@@ -318,8 +318,10 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await expect(heading(page, "농장 설정")).toBeVisible();
   await expect(page.getByText("필수")).toHaveCount(0);
   await expect(
-    page.getByText("작기 시작일 4월 1일 · 작물 설정에서 바꿔요 (준비 중)"),
-  ).toBeVisible();
+    page.getByRole("link", {
+      name: "작기 시작일 4월 1일 · 작물 설정에서 바꿔요 ›",
+    }),
+  ).toHaveAttribute("href", /^\/farm\/crop/);
   await expect(saveButton(page)).toBeDisabled();
 
   await openBowl(page);

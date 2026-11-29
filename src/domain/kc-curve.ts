@@ -46,6 +46,9 @@ const DAY = 86_400_000;
 const KC_MIN = 0.2;
 const KC_MAX = 1.35;
 export const KC_TICKS = [0.4, 0.8, 1.2] as const;
+/** 달 글자 하나가 차지하는 가로 자리(%)와, 오른쪽 끝에서 남겨 둘 자리(%). */
+const LABEL_ROOM = 9;
+const LABEL_EDGE = 3;
 
 /** 가로 0~100 = 작기 시작 ~ 끝(날짜 순서), 세로 0~100 (0 이 위). */
 export function kcGeometry(start: string, end: string) {
@@ -70,5 +73,7 @@ export function kcGeometry(start: string, end: string) {
     if (first > end) break;
     months.push({ label: `${month}월`, left: x(first) });
   }
-  return { x, y, months };
+  // 시작 달 글자가 다음 달 글자와 겹치면 빼고, 오른쪽 끝에 붙어 밖으로 나가는 글자도 뺀다
+  if (months.length > 1 && months[1].left < LABEL_ROOM) months.shift();
+  return { x, y, months: months.filter((m) => m.left <= 100 - LABEL_EDGE) };
 }

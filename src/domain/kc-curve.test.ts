@@ -60,3 +60,19 @@ describe("물 계수 곡선 — DB 의 다섯 점을 옮기기만 한다 (화면
     ]);
   });
 });
+
+describe("월 눈금이 겹치거나 밖으로 나가지 않게", () => {
+  const labels = (start: string, end: string) =>
+    kcGeometry(start, end).months.map((m) => m.label);
+
+  it("월말에 시작하면 시작 달 글자를 뺀다 (8/21 시작 — '8월'과 '9월'이 겹침)", () => {
+    expect(labels("2026-08-21", "2027-04-02").slice(0, 2)).toEqual([
+      "9월",
+      "10월",
+    ]);
+  });
+
+  it("오른쪽 끝에 붙는 달 글자는 뺀다", () => {
+    expect(labels("2026-08-21", "2027-04-02").at(-1)).toBe("3월");
+  });
+});

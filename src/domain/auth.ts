@@ -11,10 +11,7 @@
  * 화면은 F1 · F2 · L6 이 이 이름으로 만든다. `/my-farm`(비회원 정적 미리보기) · `/auth/*` · `/api/*` 는 절대 넣지 않는다.
  * 프록시가 막는 것은 "바로 로그인 창으로 보내 주는 편의"이고, 진짜 막이는 DB 의 RLS 다(화면도 자기 쪽에서 한 번 더 확인한다).
  */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [
-  "/account",
-  "/consent",
-];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = ["/account", "/consent"];
 
 /**
  * 회원제를 켰을 때만 있는 주소(와 그 아래). **스위치를 끄면 프록시가 404 로 만든다**(지금 알파와 똑같게).

@@ -252,10 +252,11 @@ export function logsOutside(
 
 /** 큰 칸 글자. 시작 사건에 괄호가 있으면("심은 날(정식일)") 괄호 말은 아랫줄 앞에 붙인다. */
 export function startHeadline(startEvent: string, start: string) {
+  const date = monthDay(start, { tied: true });
   const m = /^(.+?)\((.+)\)$/.exec(startEvent);
   return m
-    ? { title: `올해 ${m[1]} ${monthDay(start)}`, subPrefix: `${m[2]} · ` }
-    : { title: `올해 시작 ${monthDay(start)}`, subPrefix: "" };
+    ? { title: `올해 ${m[1]} ${date}`, subPrefix: `${m[2]} · ` }
+    : { title: `올해 시작 ${date}`, subPrefix: "" };
 }
 
 export function startSubline(
