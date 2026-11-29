@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NBSP } from "./display";
 import {
   areaText,
   bowlState,
@@ -226,8 +227,9 @@ describe("가까운 운영 지점", () => {
   });
 
   it("거리 글자: 10 km 미만은 첫째 자리, 그 이상은 정수", () => {
-    expect(distanceText(4.23)).toBe("4.2 km");
-    expect(distanceText(12.4)).toBe("12 km");
+    // 숫자와 km 는 줄바꿈 금지 공백으로 묶는다 (결정 0048 — 150% 에서 갈라지지 않게)
+    expect(distanceText(4.23)).toBe(`4.2${NBSP}km`);
+    expect(distanceText(12.4)).toBe(`12${NBSP}km`);
   });
 });
 

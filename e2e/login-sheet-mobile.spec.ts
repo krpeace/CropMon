@@ -180,10 +180,8 @@ test("로그인하면 맥락 바가 프로필로 바뀌고, 내 계정 시트는
   await expect(loginButton(page)).toBeVisible();
 });
 
-test("/farm/settings 를 열면 시트가 열리고 닫으면 주소가 /", async ({
-  page,
-}) => {
-  await page.goto("/farm/settings");
+test("/farm/crop 를 열면 시트가 열리고 닫으면 주소가 /", async ({ page }) => {
+  await page.goto("/farm/crop");
   await expect(loginSheet(page)).toBeVisible();
   await loginSheet(page).getByRole("button", { name: "닫기" }).click();
   await expect(loginSheet(page)).toBeHidden();

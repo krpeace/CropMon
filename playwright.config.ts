@@ -60,6 +60,7 @@ const MEMBERS_ON_CHAIN = [
     mobile: true,
   },
   { name: "members-on-withdraw-mobile", file: "account-mobile", mobile: true },
+  { name: "members-on-farm-mobile", file: "farm-settings", mobile: true },
 ] as const;
 
 export default defineConfig({
@@ -82,7 +83,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
       testIgnore:
-        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
+        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
     },
     // 휴대폰 크기 전용 화면 테스트 (testMatch 의 spec 만 돈다)
     {
@@ -159,6 +160,9 @@ export default defineConfig({
         KAKAO_API_BASE: "http://127.0.0.1:54321",
         // 구글 토큰 취소 시험 (이슈 #197, 결정 0068): 가짜 서버(고리 주소만 받는다). 네이버는 꺼 둔 서버라 변수를 안 넣는다.
         GOOGLE_API_BASE: "http://127.0.0.1:54321",
+        // 농장 주소 검색 시험 (이슈 #218, 결정 0078): 가짜 키 + 가짜 서버(고리 주소만 받는다). 진짜 카카오 호출 0.
+        KAKAO_REST_API_KEY: "e2e-fake-rest-key",
+        KAKAO_LOCAL_API_BASE: "http://127.0.0.1:54321",
       },
       url: BASE_URL_MEMBERS_ON,
       reuseExistingServer: false,

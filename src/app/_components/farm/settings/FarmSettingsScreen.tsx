@@ -143,6 +143,17 @@ export function FarmSettingsScreen({
     baseValue: dictionary.base[`${input.stnId}|${input.seasonTypeId}`] ?? null,
   });
 
+  // 그릇 아래 설명은 **보이는 숫자의 기준**을 말한다: 기본 조건 값이면 양토 · 작물 기본, 저장 전이면 저장된 값,
+  // 계산 반영 중이면(어느 설정의 숫자인지 알 수 없어) 말하지 않는다
+  const basisInput: FarmInput | null =
+    bowl.basis === "base"
+      ? { ...input, soilCode: "loam", zrM: null }
+      : view.calcPending
+        ? null
+        : soilOrRootDirty
+          ? saved
+          : input;
+
   const complete = validateFarmInput(named(input)).ok;
   const changed =
     saved === null ||
@@ -209,13 +220,15 @@ export function FarmSettingsScreen({
                   ? `${km === undefined ? "관측 지점" : "가까운 관측 지점"} · ${station.name} ${station.id}${km === undefined ? "" : ` (${distanceText(km)})`}`
                   : "관측 지점을 골라 주세요"}
               </span>
-              <button
-                type="button"
-                onClick={() => setSheet("station")}
-                className="text-brand-ink fh-44 cursor-pointer font-bold"
-              >
-                {station ? "지점 바꾸기" : "지점 고르기"}
-              </button>
+              {!locked && (
+                <button
+                  type="button"
+                  onClick={() => setSheet("station")}
+                  className="text-brand-ink fh-44 cursor-pointer font-bold"
+                >
+                  {station ? "지점 바꾸기" : "지점 고르기"}
+                </button>
+              )}
             </div>
           </Field>
 
@@ -318,7 +331,7 @@ export function FarmSettingsScreen({
           onToggle={() => setOpen((o) => !o)}
           bowl={bowl}
           input={input}
-          basisInput={soilOrRootDirty && saved ? saved : input}
+          basisInput={basisInput}
           dictionary={dictionary}
           farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
           locked={locked}

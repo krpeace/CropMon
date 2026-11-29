@@ -2,7 +2,7 @@
  * 내 농장 설정의 순수 규칙 (이슈 #218, 결정 0078). 화면 · DB · 네트워크를 모른다.
  * 계산(물수지 · 최대 저장량)은 하지 않는다 — 입력 검사, 단위 바꾸기, DB 에 쓸 줄 만들기, 어떤 DB 값을 보여 줄지 고르기만 한다.
  */
-import { formatNumber } from "./display";
+import { formatNumber, valueUnit } from "./display";
 import { nearestStations, type NearbyMatch, type WithCoords } from "./nearby";
 import { isSoilCode, type SoilCode } from "./selection";
 
@@ -325,9 +325,9 @@ export function nearestFarmStations<
   return nearestStations<T>(origin, active, active.length);
 }
 
-/** "4.2 km" · "12 km". */
+/** "4.2 km" · "12 km" (숫자와 단위는 줄바꿈 금지 공백). */
 export const distanceText = (km: number): string =>
-  km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
+  valueUnit(km < 10 ? km.toFixed(1) : String(Math.round(km)), "km");
 
 // ── 흙과 뿌리 물그릇 ──────────────────────────────────────────
 

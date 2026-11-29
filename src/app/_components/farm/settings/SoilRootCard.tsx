@@ -36,8 +36,8 @@ export function SoilRootCard({
   bowl: Bowl;
   /** 지금 화면에서 고른 값. */
   input: FarmInput;
-  /** 그릇 숫자가 만들어진 값(저장 전이면 저장된 값). 그릇 아래 설명에 쓴다. */
-  basisInput: FarmInput;
+  /** 보이는 그릇 숫자의 기준 설정. 그릇 아래 설명에 쓴다. 알 수 없으면 null. */
+  basisInput: FarmInput | null;
   dictionary: FarmDictionary;
   /** "내 밭 전체" 줄의 면적. 등록 전 · 비회원은 null. */
   farmAreaM2: number | null;
@@ -125,7 +125,7 @@ export function SoilRootCard({
                 )}
               </div>
               <p className="text-14 text-ink-2/85 m-0 leading-snug">
-                {value && (
+                {value && basisInput && (
                   <BasisLine
                     input={basisInput}
                     dictionary={dictionary}
