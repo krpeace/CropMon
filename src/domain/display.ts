@@ -93,6 +93,20 @@ export function waterTons(mm: number | null | undefined): string {
   return text.endsWith("미만") ? `0.1톤${NBSP}미만` : `${text}톤`;
 }
 
+/**
+ * "내 밭 전체" 물 양 (이슈 #218): **화면에 보이는 mm(첫째 자리) × 관수 면적(m²) ÷ 1,000**. 새 계산이 아니라 단위 바꾸기다.
+ * 반올림 · ".0" 빼기 · 쉼표는 `waterTons` 와 같다. 값이나 면적이 없으면 null(그 줄을 그리지 않는다).
+ */
+export function farmTotalTons(
+  mm: number | null | undefined,
+  areaM2: number | null | undefined,
+): string | null {
+  if (typeof mm !== "number" || !Number.isFinite(mm)) return null;
+  if (typeof areaM2 !== "number" || !(areaM2 > 0)) return null;
+  const shown = Math.round(mm * 10 + 1e-9) / 10;
+  return waterTons((shown * areaM2) / 1000);
+}
+
 /** keepTogether 가 숫자 뒤에서 알아보는 단위. 목록에 없는 말("35 명", "3 Level")은 건드리지 않는다. */
 const SPACED_UNITS = "mm/일|mm|m²|㎡|MJ/m²|℃·일|L|평|kg";
 
