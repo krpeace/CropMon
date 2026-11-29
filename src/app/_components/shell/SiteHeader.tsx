@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { isFarmView } from "@/domain/farm-context";
 import {
   CROPS,
   CROP_LABEL,
@@ -29,6 +30,7 @@ import type {
 
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
+import { useFarmContext } from "./farm-context-store";
 import { useMenus } from "./menu-store";
 import { LoginSlot } from "./LoginSlot";
 import { MobileContextBar } from "./MobileContextBar";
@@ -43,6 +45,7 @@ import {
   RegionPickerBody,
 } from "./pickers";
 import { useSheet } from "./sheet-context";
+import { useFarmDefault } from "./use-farm-default";
 
 /**
  * 주소창의 지역·작물을 읽는 헤더. layout 에서 <Suspense> 안에 둔다.
@@ -51,12 +54,14 @@ import { useSheet } from "./sheet-context";
 export function SiteHeader({ statuses }: { statuses: StationStatuses | null }) {
   const params = useSearchParams();
   const notice = inactiveStationNotice(params.get("from"));
+  // 로그인한 회원은 주소에 지역 값이 없으면 내 농장이 기본 (이슈 #220). null = 불러오는 중
+  const selection = useFarmDefault(
+    usePathname(),
+    params,
+    parseSelection(params, STATION_ENTRIES),
+  );
   return (
-    <SiteHeaderView
-      selection={parseSelection(params, STATION_ENTRIES)}
-      statuses={statuses}
-      notice={notice}
-    />
+    <SiteHeaderView selection={selection} statuses={statuses} notice={notice} />
   );
 }
 
@@ -194,6 +199,7 @@ function SelectionBar({
     : null;
   const isNonRepSelected = Boolean(station && !station.isRepresentative);
 
+  const mine = isFarmView(selection, useFarmContext().farm);
   const { popover, setPopover } = useSheet();
   const [anchor, setAnchor] = useState<"wide" | "compact">("wide");
   // 휴대폰(폭 1024 미만)의 작물·지역 고르기 판은 맥락 바(MobileContextBar)가 맡는다 (이슈 #155).
@@ -261,12 +267,23 @@ function SelectionBar({
             onClick={() => setPopover(popover === "crop" ? null : "crop")}
             className="bg-card text-17 text-ink shadow-hairline desktop:flex-none flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-full px-3.5 font-bold whitespace-nowrap"
           >
-            <Icon
-              name="crop"
-              size={20}
-              strokeWidth={2}
-              className="text-brand-ink shrink-0"
-            />
+            {mine ? (
+              <span data-testid="chip-house" className="flex shrink-0">
+                <Icon
+                  name="home"
+                  size={20}
+                  strokeWidth={2}
+                  className="text-brand-ink"
+                />
+              </span>
+            ) : (
+              <Icon
+                name="crop"
+                size={20}
+                strokeWidth={2}
+                className="text-brand-ink shrink-0"
+              />
+            )}
             {/* 휴대폰: 이름과 회색 보조 글자를 "한 줄 높이 칸"에 담는다. 보조 글자가 다 안 들어가면
                 다음 줄로 넘어가 칸 밖(overflow-hidden)이 되어 통째로 안 보인다 — 반쪽 글자가 남지 않는다.
                 데스크톱은 칸을 없애(contents) 지금 모양 그대로. */}
@@ -298,11 +315,11 @@ function SelectionBar({
                     data-testid="crop-sub"
                     className="text-14 text-ink-2/85 desktop:hidden max-desktop:leading-6 font-medium whitespace-nowrap"
                   >
-                    {info.short}
+                    {mine ? "내 농장" : info.short}
                   </span>
                 </span>
                 <span className="text-14 text-ink-2/85 desktop:inline hidden font-medium">
-                  · {info.sub}
+                  · {mine ? "내 농장" : info.sub}
                 </span>
               </>
             )}

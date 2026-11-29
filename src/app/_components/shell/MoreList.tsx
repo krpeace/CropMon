@@ -8,6 +8,7 @@ import { withSelection, type Selection } from "@/domain/selection";
 
 import { Badge } from "../ui/Badge";
 import { Icon } from "../ui/Icon";
+import { useLinkSelection } from "./farm-context-store";
 import { useFontScalePref } from "./font-scale-store";
 import { useMenus } from "./menu-store";
 import { ICON_PATH, MENU_ICON } from "./pages";
@@ -32,7 +33,15 @@ const GROUP = "rounded-card bg-card m-0 flex list-none flex-col px-4 py-0.5";
  * ⑤ 끈 메뉴가 있으면 맨 아래 "숨긴 메뉴 n개" 한 줄
  * 준비 중 줄은 버튼처럼 보이되 aria-disabled 이고 눌러도 이동하지 않는다.
  */
-export function MoreList({ selection }: { selection: Selection | null }) {
+export function MoreList({
+  selection: parsed,
+  fromAddress = false,
+}: {
+  selection: Selection | null;
+  /** 주소에 지역 · 작물 값이 있는가. 없으면 회원의 링크는 내 농장 값 (이슈 #220). */
+  fromAddress?: boolean;
+}) {
+  const selection = useLinkSelection(parsed, fromAddress);
   const fontPref = useFontScalePref();
   const { more, hiddenCount } = useMenus();
   const [home, ...rest] = more;

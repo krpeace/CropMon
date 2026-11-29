@@ -5,6 +5,7 @@ import type { PageKey } from "@/services/shell";
 export const ICON_PATH = {
   crop: "M12 20.5V11M12 13c0-4 2.8-7 7.5-7 0 4.2-3 7-7.5 7zM12 14.5c0-3.2-2.4-5.6-6.3-5.6 0 3.3 2.5 5.6 6.3 5.6z",
   home: "M3 10.5 12 3l9 7.5M5.5 8.8V20h4.5v-5.5h4V20h4.5V8.8",
+  plus: "M12 5v14M5 12h14",
   temperature: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM12 10v7.5",
   sunlight:
     "M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",

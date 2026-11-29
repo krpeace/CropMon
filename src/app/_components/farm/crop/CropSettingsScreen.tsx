@@ -27,6 +27,7 @@ import { monthDay } from "@/domain/datetime";
 import type { KcCurve } from "@/domain/kc-curve";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
+import { refreshFarmContext } from "../../shell/farm-context-store";
 import { showToast } from "../../ui/Toast";
 import { GuestCard } from "../GuestCard";
 import { OptionRow, PickerSheet } from "../settings/PickerSheet";
@@ -170,6 +171,7 @@ function CropForm({ view, from }: { view: CropFarmView; from: string }) {
       });
       if (res.status === 204) {
         showToast("저장했어요");
+        refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
         router.push(from);
         router.refresh();
         return;
@@ -183,7 +185,10 @@ function CropForm({ view, from }: { view: CropFarmView; from: string }) {
           `${body.savedOther ? "다른 설정은 저장했어요. " : ""}올해 시작일은 바꾸지 못했어요: ${body.startError}`,
         );
         // 앞의 저장이 남았으면 저장된 값을 다시 읽는다
-        if (body.savedOther) router.refresh();
+        if (body.savedOther) {
+          refreshFarmContext();
+          router.refresh();
+        }
       } else {
         setError(SAVE_FAILED_TEXT);
       }

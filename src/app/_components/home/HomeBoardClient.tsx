@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { WATER_BASIS } from "@/domain/display";
+import { isFarmView } from "@/domain/farm-context";
 import {
   homeQuestion,
   withSelection,
@@ -12,6 +13,7 @@ import {
 import type { HomeView } from "@/services/home";
 import { getStation } from "@/services/shell";
 
+import { useFarmContext } from "../shell/farm-context-store";
 import { Grid } from "../ui/Grid";
 import { STATUS_CARD } from "../ui/status";
 import { AutoRotate } from "./AutoRotate";
@@ -40,11 +42,22 @@ export function HomeBoardClient({
     initialSelection.stationId,
   );
   const lastRefreshedRef = useRef<number | null>(null);
+  const { farm, loading } = useFarmContext();
+  const addressStation = useSearchParams().get("st");
+  const [prevAddressStation, setPrevAddressStation] = useState(addressStation);
 
   // URL 탐색이나 직접 클릭으로 initialSelection 이 바뀌면 렌더링 중 즉시 맞춘다 (React 공식 패턴)
   if (prevInitialId !== initialSelection.stationId) {
     setPrevInitialId(initialSelection.stationId);
     setCurrentStationId(initialSelection.stationId);
+  }
+
+  // 자동 전환은 주소만 바꾼다. 그 뒤 처음 지역을 다시 고르면(내 농장 줄 등) initialSelection 이 그대로라 주소의 지점도 따라간다
+  if (prevAddressStation !== addressStation) {
+    setPrevAddressStation(addressStation);
+    if (Number(addressStation) in viewsByStation) {
+      setCurrentStationId(Number(addressStation));
+    }
   }
 
   // 30분 주기 자료 갱신 (탭이 숨겨져 있으면 멈추고, 다시 보일 때 필요하면 갱신)
@@ -116,7 +129,12 @@ export function HomeBoardClient({
           </h1>
           <div className="text-15 text-ink-2/85 font-semibold">{view.meta}</div>
         </FlipItem>
-        <AutoRotate selection={currentSelection} onRotate={handleRotate} />
+        <AutoRotate
+          selection={currentSelection}
+          viewingMine={isFarmView(initialSelection, farm)}
+          waiting={loading}
+          onRotate={handleRotate}
+        />
       </div>
 
       <Grid min="card">
