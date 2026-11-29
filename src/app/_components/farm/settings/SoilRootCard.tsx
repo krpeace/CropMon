@@ -6,7 +6,12 @@ import {
   WATER_BASIS,
   waterTons,
 } from "@/domain/display";
-import { type Bowl, type FarmInput, zrText } from "@/domain/farm-settings";
+import {
+  type Bowl,
+  calcDateText,
+  type FarmInput,
+  zrText,
+} from "@/domain/farm-settings";
 import type { FarmDictionary } from "@/services/farm-view";
 
 import { Icon } from "../../ui/Icon";
@@ -24,6 +29,7 @@ export function SoilRootCard({
   bowl,
   input,
   basisInput,
+  calculated,
   dictionary,
   farmAreaM2,
   locked,
@@ -38,6 +44,8 @@ export function SoilRootCard({
   input: FarmInput;
   /** 보이는 그릇 숫자의 기준 설정. 그릇 아래 설명에 쓴다. 알 수 없으면 null. */
   basisInput: FarmInput | null;
+  /** 보이는 숫자의 계산 날짜. 흐리게 보일 때는 쓰지 않는다. */
+  calculated: string | null;
   dictionary: FarmDictionary;
   /** "내 밭 전체" 줄의 면적. 등록 전 · 비회원은 null. */
   farmAreaM2: number | null;
@@ -130,6 +138,7 @@ export function SoilRootCard({
                     input={basisInput}
                     dictionary={dictionary}
                     base={bowl.basis === "base"}
+                    calculated={bowl.faded ? undefined : calculated}
                   />
                 )}{" "}
                 {WATER_BASIS}
@@ -208,10 +217,13 @@ function BasisLine({
   input,
   dictionary,
   base,
+  calculated,
 }: {
   input: FarmInput;
   dictionary: FarmDictionary;
   base: boolean;
+  /** `undefined` = 날짜를 붙이지 않는다(흐림), `null` = 날짜를 모른다. */
+  calculated: string | null | undefined;
 }) {
   const soil = dictionary.soils.find((s) => s.code === input.soilCode)?.name;
   const crop =
@@ -221,7 +233,14 @@ function BasisLine({
     crop && `뿌리 깊이 ${zrText(input.zrM ?? crop.zrM)}`,
     base && crop && `${crop.name} 기본값`,
   ].filter(Boolean);
-  return <>{parts.join(" · ")} 기준이에요.</>;
+  const basis = `${parts.join(" · ")} 기준`;
+  return (
+    <>
+      {calculated === undefined
+        ? `${basis}이에요.`
+        : `${basis} · ${calcDateText(calculated)}.`}
+    </>
+  );
 }
 
 function Line({

@@ -2,6 +2,7 @@
  * 내 농장 설정의 순수 규칙 (이슈 #218, 결정 0078). 화면 · DB · 네트워크를 모른다.
  * 계산(물수지 · 최대 저장량)은 하지 않는다 — 입력 검사, 단위 바꾸기, DB 에 쓸 줄 만들기, 어떤 DB 값을 보여 줄지 고르기만 한다.
  */
+import { monthDay } from "./datetime";
 import { formatNumber, valueUnit } from "./display";
 import { nearestStations, type NearbyMatch, type WithCoords } from "./nearby";
 import { isSoilCode, type SoilCode } from "./selection";
@@ -346,6 +347,10 @@ export type Bowl = {
 export const PILL_RECALC = "저장하면 다시 계산해요";
 export const PILL_FIRST = "저장하면 계산해요";
 export const PILL_PENDING = "계산 반영 중";
+
+/** 물그릇 숫자가 언제 계산된 값인지 (프로젝트 규칙 6). `date` 는 한국 날짜 "YYYY-MM-DD". */
+export const calcDateText = (date: string | null | undefined): string =>
+  date ? `${monthDay(date)} 계산이에요` : "계산 날짜 자료 없음";
 
 /**
  * 물그릇에 무엇을 보일지 고른다. **새 숫자를 만들지 않는다** — DB 값 그대로이거나, 흐리게 하거나, 숫자가 없다.

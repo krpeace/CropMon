@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { TawRaw } from "@/domain/farm-settings";
+import { koreanDate } from "@/domain/water-outlook";
 
 /**
  * 농장 설정 화면이 읽는 **공개 사전** (이슈 #218, 결정 0078). 값은 DB 그대로다.
@@ -27,6 +28,11 @@ export type FarmDictionary = {
   }[];
   /** 올해 기본 계산 조건의 최대 저장량 · 관수 시작점. 키 `${stn_id}|${season_type_id}`. */
   base: Record<string, TawRaw>;
+  /**
+   * 지점별 기본 조건 값의 계산 날짜(한국 날짜) — **물 화면의 "갱신"과 같은 값**: 그 지점의 가장 최근 성공 회차가 끝난 시각.
+   * 모르는 지점은 없다(화면은 "자료 없음").
+   */
+  baseCalculated: Record<string, string>;
 };
 
 type Row = Record<string, unknown>;
@@ -65,6 +71,37 @@ async function seasonsOf(client: SupabaseClient): Promise<FarmSeason[]> {
     }));
 }
 
+/** 최근 회차 몇 백 줄에서 지점별 첫 줄. 읽기에 실패해도 화면은 열고 날짜만 "자료 없음". */
+async function calculatedOf(
+  client: SupabaseClient,
+): Promise<Record<string, string>> {
+  try {
+    const runs = await rows(
+      client
+        .from("forecast_runs")
+        .select("stn_id, run_at, finished_at")
+        .eq("collector", "actions")
+        .neq("result", "실패")
+        .order("run_at", { ascending: false })
+        .limit(500),
+      "forecast_runs",
+    );
+    const latest = new Map<string, unknown>();
+    for (const r of runs) {
+      const stn = String(r.stn_id);
+      if (!latest.has(stn)) latest.set(stn, r.finished_at);
+    }
+    return Object.fromEntries(
+      [...latest].flatMap(([stn, at]) =>
+        typeof at === "string" ? [[stn, koreanDate(at)]] : [],
+      ),
+    );
+  } catch (error) {
+    console.error("[farm] 계산 회차 읽기 실패:", error);
+    return {};
+  }
+}
+
 export async function readFarmSeasons(
   client: SupabaseClient,
 ): Promise<{ ok: true; seasons: FarmSeason[] } | { ok: false }> {
@@ -82,41 +119,44 @@ export async function readFarmDictionary(
 ): Promise<{ ok: true; dictionary: FarmDictionary } | { ok: false }> {
   try {
     const seasons = await seasonsOf(client);
-    const [crops, soils, methods, scenarios] = await Promise.all([
-      rows(client.from("crops").select("crop_id, name_ko, zr_m, p"), "crops"),
-      rows(
-        client
-          .from("soil_types")
-          .select("soil_code, name_ko, fc, wp, sort_order")
-          .order("sort_order"),
-        "soil_types",
-      ),
-      rows(
-        client
-          .from("irrigation_methods")
-          .select(
-            "method_code, name_ko, note, efficiency, is_default, sort_order",
-          )
-          .order("sort_order"),
-        "irrigation_methods",
-      ),
-      rows(
-        client
-          .from("scenarios")
-          .select("stn_id, season_type_id, taw_mm, raw_mm")
-          .eq("season_year", year)
-          .eq("is_default", true)
-          .in(
-            "season_type_id",
-            seasons.map((s) => s.seasonTypeId),
-          )
-          .limit(1000),
-        "scenarios",
-      ),
-    ]);
+    const [crops, soils, methods, scenarios, baseCalculated] =
+      await Promise.all([
+        rows(client.from("crops").select("crop_id, name_ko, zr_m, p"), "crops"),
+        rows(
+          client
+            .from("soil_types")
+            .select("soil_code, name_ko, fc, wp, sort_order")
+            .order("sort_order"),
+          "soil_types",
+        ),
+        rows(
+          client
+            .from("irrigation_methods")
+            .select(
+              "method_code, name_ko, note, efficiency, is_default, sort_order",
+            )
+            .order("sort_order"),
+          "irrigation_methods",
+        ),
+        rows(
+          client
+            .from("scenarios")
+            .select("stn_id, season_type_id, taw_mm, raw_mm")
+            .eq("season_year", year)
+            .eq("is_default", true)
+            .in(
+              "season_type_id",
+              seasons.map((s) => s.seasonTypeId),
+            )
+            .limit(1000),
+          "scenarios",
+        ),
+        calculatedOf(client),
+      ]);
     return {
       ok: true,
       dictionary: {
+        baseCalculated,
         seasons,
         crops: Object.fromEntries(
           crops.map((r) => [

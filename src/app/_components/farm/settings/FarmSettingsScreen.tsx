@@ -332,6 +332,11 @@ export function FarmSettingsScreen({
           bowl={bowl}
           input={input}
           basisInput={basisInput}
+          calculated={
+            bowl.basis === "base"
+              ? (dictionary.baseCalculated[input.stnId] ?? null)
+              : view.farmCalculated
+          }
           dictionary={dictionary}
           farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
           locked={locked}

@@ -126,38 +126,54 @@ export async function updateFarm(
   }
 }
 
-/** "계산 반영 중" = 요청이 끝난 시각보다 늦거나 끝난 적이 없다 (데이터 계약 `farm_calc_status`). */
-export async function readCalcPending(
+export type CalcStatus = {
+  /** "계산 반영 중" = 요청이 끝난 시각보다 늦거나 끝난 적이 없다 (데이터 계약 `farm_calc_status`). */
+  pending: boolean;
+  /** 마지막 **성공한** 계산이 끝난 시각. 실패 · 기록 없음이면 null(실패 회차의 시각은 숫자의 계산 날짜가 아니다). */
+  calculatedAt: string | null;
+};
+
+const NO_STATUS: CalcStatus = { pending: false, calculatedAt: null };
+
+export async function readCalcStatus(
   client: SupabaseClient,
   farmId: string,
-): Promise<boolean> {
+): Promise<CalcStatus> {
   try {
     const { data, error } = await client
       .from("farm_calc_status")
-      .select("requested_at, done_at")
+      .select("requested_at, done_at, result")
       .eq("farm_id", farmId)
       .maybeSingle();
     if (error) {
       logAuthError("farm/calc-status", error.code);
-      return false;
+      return NO_STATUS;
     }
-    const row = data as { requested_at?: string; done_at?: string } | null;
-    if (!row?.requested_at) return false;
-    return (
-      !row.done_at || Date.parse(row.requested_at) > Date.parse(row.done_at)
-    );
+    const row = data as {
+      requested_at?: string;
+      done_at?: string;
+      result?: string;
+    } | null;
+    return {
+      pending: Boolean(
+        row?.requested_at &&
+        (!row.done_at ||
+          Date.parse(row.requested_at) > Date.parse(row.done_at)),
+      ),
+      calculatedAt: row?.result === "ok" ? (row.done_at ?? null) : null,
+    };
   } catch {
     logAuthError("farm/calc-status");
-    return false;
+    return NO_STATUS;
   }
 }
 
-/** 오늘 이하에서 값이 있는 가장 최근 줄의 최대 저장량 · 관수 시작점 (DB 값 그대로). 없으면 null. */
+/** 오늘 이하에서 값이 있는 가장 최근 줄의 최대 저장량 · 관수 시작점(DB 값 그대로)과 그 줄의 날짜. 없으면 null. */
 export async function readLatestFarmWater(
   client: SupabaseClient,
   farmId: string,
   today: string,
-): Promise<TawRaw | null> {
+): Promise<(TawRaw & { date: string }) | null> {
   try {
     const { data, error } = await client
       .from("farm_water_daily")
@@ -172,10 +188,12 @@ export async function readLatestFarmWater(
       return null;
     }
     const row = (data ?? [])[0] as
-      { taw_mm: unknown; raw_mm: unknown } | undefined;
+      { date: string; taw_mm: unknown; raw_mm: unknown } | undefined;
     const taw = num(row?.taw_mm);
     const raw = num(row?.raw_mm);
-    return taw === null || raw === null ? null : { taw, raw };
+    return !row || taw === null || raw === null
+      ? null
+      : { taw, raw, date: row.date };
   } catch {
     logAuthError("farm/water");
     return null;

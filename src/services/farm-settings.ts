@@ -2,9 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { FarmInput } from "@/domain/farm-settings";
 import { CROP_LABEL, type Selection } from "@/domain/selection";
-import { CROP_DB_ID } from "@/domain/water-outlook";
+import { CROP_DB_ID, koreanDate } from "@/domain/water-outlook";
 import {
-  readCalcPending,
+  readCalcStatus,
   readLatestFarmWater,
   readMyFarm,
 } from "@/infra/supabase/farm";
@@ -80,6 +80,7 @@ export async function getFarmSettingsView(
     saved: null,
     startMmdd: null,
     farmValue: null,
+    farmCalculated: null,
     calcPending: false,
     guestNote: null,
   };
@@ -101,17 +102,22 @@ export async function getFarmSettingsView(
       draft: draftFarm(selection, "register"),
     };
   }
-  const [farmValue, calcPending] = await Promise.all([
+  const [water, status] = await Promise.all([
     readLatestFarmWater(client, read.farm.farmId, today),
-    readCalcPending(client, read.farm.farmId),
+    readCalcStatus(client, read.farm.farmId),
   ]);
+  // 성공한 계산이 끝난 날, 없으면(실패 · 기록 없음) 읽은 숫자 줄의 날짜
+  const calculated = status.calculatedAt
+    ? koreanDate(status.calculatedAt)
+    : water?.date;
   return {
     ...base,
     mode: "edit",
     draft: read.farm.input,
     saved: read.farm.input,
     startMmdd: read.farm.startMmdd,
-    farmValue,
-    calcPending,
+    farmValue: water ? { taw: water.taw, raw: water.raw } : null,
+    farmCalculated: water ? (calculated ?? null) : null,
+    calcPending: status.pending,
   };
 }

@@ -21,6 +21,8 @@ export type FarmSettingsView = {
   startMmdd: string | null;
   /** 내 농장 계산 결과의 최근 최대 저장량 · 관수 시작점 (등록 뒤). */
   farmValue: TawRaw | null;
+  /** 그 값의 계산 날짜(한국 날짜). 값이 없으면 null. */
+  farmCalculated: string | null;
   calcPending: boolean;
   guestNote: string | null;
 };

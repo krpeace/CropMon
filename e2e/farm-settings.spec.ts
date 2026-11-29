@@ -127,7 +127,9 @@ test("비회원: 로그인으로 보내지 않고 잠긴 미리보기 — 칸은
   await shot(page, info, "guest");
 
   await openBowl(page);
-  await expect(bowl(page)).toContainText("사과 기본값 기준이에요");
+  await expect(bowl(page)).toContainText(
+    /사과 기본값 기준 · \d{1,2}월 \d{1,2}일 계산이에요/,
+  );
   await expect(soilRoot(page)).not.toContainText("내 밭 전체");
   await expect(
     soilRoot(page).getByRole("button", { name: "모두 기본값으로" }),
@@ -183,7 +185,10 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
   await openBowl(page);
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
   await expect(bowl(page)).toContainText("관수 시작점 65톤");
-  await expect(bowl(page)).toContainText("사과 기본값 기준이에요");
+  // 기본 조건 값의 계산 날짜 = 물 화면의 '갱신'과 같은 그 지점의 최근 회차 (프로젝트 규칙 6)
+  await expect(bowl(page)).toContainText(
+    /사과 기본값 기준 · \d{1,2}월 \d{1,2}일 계산이에요/,
+  );
   await expect(soilRoot(page)).not.toContainText("내 밭 전체");
   await expect(soilRoot(page)).toContainText("25%");
   await expect(soilRoot(page)).toContainText("0.50");
@@ -306,6 +311,7 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
     calc: {
       requested_at: "2026-08-12T00:00:00Z",
       done_at: "2026-08-12T00:10:00Z",
+      result: "ok",
     },
   });
   await openSettings(page);
@@ -321,6 +327,10 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await expect(bowl(page)).toContainText("104톤");
   await expect(bowl(page)).toContainText("내 밭 전체 (3,300㎡) 343.2톤");
   await expect(bowl(page)).toContainText("내 밭 전체 (3,300㎡) 171.6톤");
+  // 내 농장 계산이 끝난 날(done_at 2026-08-12)
+  await expect(bowl(page)).toContainText(
+    "양토 · 뿌리 깊이 1.0 m 기준 · 8월 12일 계산이에요",
+  );
   await shot(page, info, "registered");
 
   await soilRoot(page)
@@ -333,6 +343,7 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await root.getByRole("button", { name: /^0\.8 m/ }).click();
   await expect(bowl(page)).toHaveAttribute("data-faded", "true");
   await expect(soilRoot(page)).toContainText("저장하면 다시 계산해요");
+  await expect(bowl(page)).not.toContainText("계산이에요");
   await expect(soilRoot(page)).toContainText("바꿈");
   await shot(page, info, "registered-faded");
 
