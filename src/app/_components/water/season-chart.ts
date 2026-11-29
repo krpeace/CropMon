@@ -1,3 +1,4 @@
+import { waterNumber, waterTons } from "@/domain/display";
 import type { Crop } from "@/domain/selection";
 import { dayLabel, FILLED_COPY } from "@/domain/water-outlook";
 import { SOIL_WATER_LABEL } from "@/domain/soil-water";
@@ -33,9 +34,9 @@ export function tipSide(i: number, n: number): "left" | "right" {
 }
 
 const NO_DATA = "자료 없음";
-// 비·부족한 물·관수 시작점은 정수, 하루 ETo·ETc 는 0~7 mm 라 소수 첫째 자리(늘 한 자리)
-const mm = (v: number | null) => (v == null ? NO_DATA : `${Math.round(v)} mm`);
-const mm1 = (v: number | null) => (v == null ? NO_DATA : `${v.toFixed(1)} mm`);
+// 물 양은 톤(1,000㎡당, waterTons), 비는 mm 정수 그대로
+const rainText = (v: number | null) =>
+  v == null ? NO_DATA : `${Math.round(v)} mm`;
 
 const COMMON_OFF = "겨울철";
 
@@ -53,15 +54,15 @@ function commonRows(day: SeasonDay, raw: number): HoverRow[] {
   const winter = day.status === "winter";
   const off = (v: string) => (winter ? COMMON_OFF : v);
   return [
-    { label: "증발 수요", abbr: "ETo", value: mm1(day.etoMm) },
-    { label: "비", value: mm(day.rainMm) },
+    { label: "증발 수요", abbr: "ETo", value: waterTons(day.etoMm) },
+    { label: "비", value: rainText(day.rainMm) },
     {
       label: "부족한 물",
       abbr: "Dr",
       value:
         day.drMm == null
           ? off(NO_DATA)
-          : `${mm(day.drMm)} / 건조 시작 ${mm(raw)}`,
+          : `${waterTons(day.drMm)} / 건조 시작 ${waterTons(raw)}`,
     },
     {
       label: "흙 속 남은 물",
@@ -92,13 +93,15 @@ export function hoverInfo(day: SeasonDay, crop: Crop, raw: number) {
       ? crop === "apple"
         ? "휴면기"
         : "작기 아님"
-      : mm1(day.etcMm);
+      : waterTons(day.etcMm);
   const dr =
-    day.drMm == null ? NO_DATA : `${mm(day.drMm)} / 관수 시작점 ${mm(raw)}`;
+    day.drMm == null
+      ? NO_DATA
+      : `${waterTons(day.drMm)} / 관수 시작점 ${waterTons(raw)}`;
   const rows: HoverRow[] = [
-    { label: "기준 증발산", abbr: "ETo", value: mm1(day.etoMm) },
+    { label: "기준 증발산", abbr: "ETo", value: waterTons(day.etoMm) },
     { label: "작물이 쓴 물", abbr: "ETc", value: etc },
-    { label: "비", value: mm(day.rainMm) },
+    { label: "비", value: rainText(day.rainMm) },
     { label: "부족한 물", abbr: "Dr", value: dr },
   ];
   return { ...base, rows };
@@ -181,19 +184,19 @@ export function seasonChart(
   const veryY = yD(veryDry);
   const drTicks: DrTick[] = common
     ? [
-        { t: String(Math.round(taw)), top: pct(yD(taw)), raw: false },
+        { t: waterNumber(taw), top: pct(yD(taw)), raw: false },
         {
-          t: String(Math.round(veryDry)),
+          t: waterNumber(veryDry),
           top: pct(veryY),
           raw: false,
           very: true,
         },
-        { t: String(Math.round(raw)), top: pct(rawY), raw: true },
+        { t: waterNumber(raw), top: pct(rawY), raw: true },
         { t: "0", top: "100%", raw: false },
       ]
     : [
-        { t: String(Math.round(taw)), top: pct(yD(taw)), raw: false },
-        { t: String(Math.round(raw)), top: pct(rawY), raw: true },
+        { t: waterNumber(taw), top: pct(yD(taw)), raw: false },
+        { t: waterNumber(raw), top: pct(rawY), raw: true },
         { t: "0", top: "100%", raw: false },
       ];
   // 고른 날이 작기 자료에 없으면(오늘처럼 아직 관측 전) 마지막 날에 표시한다

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { valueUnit } from "@/domain/display";
+import { waterNumber, waterTons } from "@/domain/display";
 import type { Selection } from "@/domain/selection";
 import type {
   CommonNowCard as CommonNow,
@@ -45,9 +45,8 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
       {now.active && now.drMm != null && now.gauge && (
         <>
           <div className="text-19 text-ink-2/92">
-            부족한 물{" "}
-            <b className="text-ink">{valueUnit(Math.round(now.drMm), "mm")}</b>{" "}
-            / 관수 시작점 {valueUnit(Math.round(now.rawMm), "mm")}
+            부족한 물 <b className="text-ink">{waterTons(now.drMm)}</b> / 관수
+            시작점 {waterTons(now.rawMm)}
           </div>
           <div className="flex flex-col gap-1.5 pt-1">
             <div
@@ -76,13 +75,13 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
                 className="text-warn absolute top-0 -translate-x-1/2 text-center font-bold whitespace-nowrap"
                 style={{ left: `${now.gauge.rawPct}%` }}
               >
-                {Math.round(now.rawMm)}
+                {waterNumber(now.rawMm)}
                 <br />
                 관수 시작점{" "}
                 <span className="text-ink-2/60 font-normal">RAW</span>
               </span>
               <span className="absolute top-0 right-0 text-right">
-                {Math.round(now.tawMm)}
+                {waterNumber(now.tawMm)}
                 <br />
                 뿌리층 전체 <span className="text-ink-2/60">TAW</span>
               </span>
@@ -124,13 +123,13 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
               label="기준 증발산"
               abbr="ETo"
               value={now.obs.eto}
-              unit="mm/일"
+              unit="톤/일"
             />
             <Num
               label="작물이 쓴 물"
               abbr="ETc"
               value={now.obs.etc}
-              unit="mm/일"
+              unit="톤/일"
             />
             <Num label="이날 비" value={now.obs.rain} unit="mm" />
           </div>
@@ -151,20 +150,26 @@ function Num({
   value: string;
   unit: string;
 }) {
+  // 톤은 숫자에 붙여 쓴다. "0.1 미만"은 "미만"을 단위 뒤로: "0.1톤/일 미만"
+  const below = value.endsWith("미만");
+  const attached = unit.startsWith("톤") && value !== "—";
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-14 text-ink-2/85">
         {label} {abbr && <span className="text-ink-2/60">{abbr}</span>}
       </span>
       <span className="text-20 font-bold tabular-nums">
-        {value}
-        <span className="text-14 font-medium"> {unit}</span>
+        {below ? "0.1" : value}
+        <span className="text-14 font-medium">
+          {attached ? unit : ` ${unit}`}
+          {below && " 미만"}
+        </span>
       </span>
     </div>
   );
 }
 
-/** 작물 공통 ① 지금 토양 상태 카드: 배지 → 토양 속 남은 물 N% → 막대(60%·30% 눈금) → 남은 물 / 담을 수 있는 물 → 한 줄 설명 → 최근 7일 합 → 토양 고르기. */
+/** 작물 공통 ① 지금 토양 상태 카드: 배지 → 토양 속 남은 물 N% → 막대(60%·30% 눈금) → 남은 물 / 토양수분 최대 저장량 → 한 줄 설명 → 최근 7일 합 → 토양 고르기. */
 export function CommonNowCard({
   commonNow,
   dayLabel,
@@ -217,8 +222,9 @@ export function CommonNowCard({
           commonNow.remainMm != null && (
             <>
               <div className="text-19 text-ink-2/92">
-                남은 물 <b className="text-ink">{commonNow.remainMm}</b> / 담을
-                수 있는 물 {commonNow.tawMm} mm
+                남은 물{" "}
+                <b className="text-ink">{waterNumber(commonNow.remainMm)}</b> /
+                토양수분 최대 저장량 {waterTons(commonNow.tawMm)}
               </div>
 
               <div className="flex flex-col gap-1.5 pt-1">

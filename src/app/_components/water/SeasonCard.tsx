@@ -1,3 +1,4 @@
+import { waterNumber } from "@/domain/display";
 import type { Crop } from "@/domain/selection";
 import { dayLabel, FILLED_COPY } from "@/domain/water-outlook";
 import type { MonthRow } from "@/domain/water-verdict";
@@ -103,7 +104,7 @@ export function SeasonCard({
         days={season}
       >
         <div className="text-12 text-ink-2/75 -mx-6.5 flex justify-between">
-          <span>mm/일</span>
+          <span>톤/일</span>
           <span>비 mm</span>
         </div>
         <div data-plot="top" className="relative h-37.5">
@@ -164,7 +165,7 @@ export function SeasonCard({
           ))}
           <Marker left={ch.sel} />
         </div>
-        <div className="text-12 text-ink-2/75 -mx-6.5 mt-1">부족한 물 mm</div>
+        <div className="text-12 text-ink-2/75 -mx-6.5 mt-1">부족한 물 톤</div>
         <div data-plot="bottom" className="relative h-32.5">
           <svg
             viewBox={view}
@@ -303,7 +304,9 @@ export function SeasonCard({
       <div className="border-ink-2/18 flex flex-col border-t-(length:--hairline) pt-2">
         <div className="text-16 pt-1 pb-2 font-bold">
           월별 요약{" "}
-          <span className="text-13 text-ink-2/75 font-normal">단위 mm</span>
+          <span className="text-13 text-ink-2/75 font-normal">
+            단위 톤(1,000㎡당) · 비는 mm
+          </span>
         </div>
         <table className="text-16 w-full table-fixed border-collapse tabular-nums">
           <thead>
@@ -322,12 +325,12 @@ export function SeasonCard({
                 className="border-ink-2/10 border-b-(length:--hairline)"
               >
                 <td className="py-2.5 font-semibold">{m.month}</td>
-                <td className="pl-2 text-right">{m.eto}</td>
+                <td className="pl-2 text-right">{waterNumber(m.eto)}</td>
                 {!common && (
                   <td
                     className={`pl-2 text-right ${m.etc == null ? "text-14 text-gray-ink whitespace-nowrap" : ""}`}
                   >
-                    {m.etc ?? off}
+                    {m.etc == null ? off : waterNumber(m.etc)}
                   </td>
                 )}
                 <td className="pl-2 text-right">{m.rain}</td>

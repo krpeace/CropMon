@@ -59,7 +59,7 @@ describe("FARM_SAMPLES", () => {
       expect(sample.gaugeTone).toBeDefined();
       expect(sample.head).toBeDefined();
       expect(sample.times).toBeDefined();
-      expect(sample.total).toBeDefined();
+      expect(sample.totalMm).toBeDefined();
       expect(sample.needDays).toBeDefined();
       expect(Array.isArray(sample.months)).toBe(true);
       expect(sample.months.length).toBe(5);
@@ -79,7 +79,7 @@ describe("FARM_SAMPLES", () => {
       gaugeTone: "ok",
       head: "2026 사과 농사, 물 줄 때를 80% 맞췄어요",
       times: "16번",
-      total: "192 mm",
+      totalMm: 192,
       needDays: "50일 중 40일",
       months: [0, 72, 84, 0, 0],
     });

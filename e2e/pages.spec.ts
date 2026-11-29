@@ -327,7 +327,7 @@ test.describe("내 농장 데모 화면 (정적 미리보기)", () => {
     await expect(page.getByText(/물 줄 때를.*맞췄어요/)).toBeVisible();
     await expect(page.getByText("물 준 횟수")).toBeVisible();
     await expect(page.getByText("모두 준 물")).toBeVisible();
-    await expect(page.getByText("달마다 준 물 (mm)")).toBeVisible();
+    await expect(page.getByText("달마다 준 물 (톤/1,000㎡)")).toBeVisible();
     await expect(
       page.getByText(
         "비 온 다음 날 물을 준 날이 3일 있었어요. 이런 날은 건너뛰어도 괜찮아요.",

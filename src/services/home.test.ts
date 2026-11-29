@@ -140,7 +140,7 @@ describe("종합 화면 물 카드 (DB)", () => {
       tone: "need",
       badge: { status: "need", label: "내일 관수 필요" },
       grayBadge: null,
-      numbers: "부족한 물 52 mm / 관수 시작점 65 mm",
+      numbers: "부족한 물 52.4톤 / 관수 시작점 65톤",
       note: null,
       gauge: { status: "caution", fillPct: (52.4 / 130) * 100, rawPct: 50 },
     });
@@ -154,7 +154,7 @@ describe("종합 화면 물 카드 (DB)", () => {
     expect(v.water).toMatchObject({
       verdict: "아직 여유 있어요",
       badge: { status: "caution", label: "주의" },
-      numbers: "부족한 물 40 mm / 관수 시작점 65 mm · 어제까지 관측 기준",
+      numbers: "부족한 물 40.2톤 / 관수 시작점 65톤 · 어제까지 관측 기준",
     });
     expect(v.meta).toBe(
       "10월 25일 02:20 갱신 · 기상청 ASOS 안동(136) · 어제까지 관측",
@@ -228,7 +228,7 @@ describe("종합 화면 물 카드 (DB)", () => {
       badge: { status: "caution", label: "주의" },
       grayBadge: FILLED_COPY.badge,
       numbers:
-        "부족한 물 40 mm / 관수 시작점 65 mm · 어제까지 기준 (추정 포함)",
+        "부족한 물 40.2톤 / 관수 시작점 65톤 · 어제까지 기준 (추정 포함)",
       note: FILLED_COPY.notice,
     });
     expect(andongFilled.meta).toBe(
@@ -266,7 +266,7 @@ describe("종합 화면 물 카드 (DB)", () => {
     };
     const andongOlder = view(136, "apple", olderObsBoard);
     expect(andongOlder.water.numbers).toBe(
-      "부족한 물 40 mm / 관수 시작점 65 mm · 10월 22일까지 관측 기준",
+      "부족한 물 40.2톤 / 관수 시작점 65톤 · 10월 22일까지 관측 기준",
     );
     expect(andongOlder.meta).toBe(
       "10월 25일 02:20 갱신 · 기상청 ASOS 안동(136) · 10월 22일까지 관측",
@@ -415,7 +415,7 @@ describe("전국 표", () => {
     expect(rows[0]).toMatchObject({
       id: 101,
       badge: { status: "need", label: "내일 관수" },
-      drText: "52 / 65 mm",
+      drText: "52.4 / 65톤",
       days: [
         { label: "10/26", status: "need" },
         { label: "10/27", status: "need" },
@@ -443,7 +443,7 @@ describe("전국 표", () => {
     const andongRow = rows.find((r) => r.id === 136)!;
     expect(andongRow).toMatchObject({
       badge: { status: "caution", label: "주의" },
-      drText: "40 / 65 mm",
+      drText: "40.2 / 65톤",
       days: null,
     });
     expect(rows.find((r) => r.id === 119)).toMatchObject({
@@ -473,21 +473,21 @@ describe("전국 표 생육 칸 (DB)", () => {
 });
 
 describe("종합 화면 작물 공통 (토양 물 상태)", () => {
-  it("물 카드: 토양 5단계 배지 + '토양 속 남은 물 48%' + '양토 기준 · 남은 물 31 / 담을 수 있는 물 65 mm'", () => {
+  it("물 카드: 토양 5단계 배지 + '토양 속 남은 물 48%' + '양토 기준 · 남은 물 31.2 / 토양수분 최대 저장량 65톤'", () => {
     const v = view(101, "common");
     expect(v.water).toEqual({
       verdict: "토양 속 남은 물 48%",
       tone: "fair",
       badge: { status: "fair", label: "보통" },
       grayBadge: null,
-      numbers: "양토 기준 · 남은 물 31 / 담을 수 있는 물 65 mm",
+      numbers: "양토 기준 · 남은 물 31.2 / 토양수분 최대 저장량 65톤",
       note: null,
       gauge: { status: "fair", fillPct: 48, rawPct: 60 },
     });
     expect(v.rows[0]).toMatchObject({
       id: 101,
       badge: { status: "fair", label: "보통" },
-      drText: "31 / 65 mm",
+      drText: "31.2 / 65톤",
       days: null,
     });
   });
@@ -498,7 +498,7 @@ describe("종합 화면 작물 공통 (토양 물 상태)", () => {
       verdict: "토양 속 남은 물 10%",
       tone: "very_dry",
       badge: { status: "very_dry", label: "매우 건조" },
-      numbers: "사토 기준 · 남은 물 3 / 담을 수 있는 물 30 mm",
+      numbers: "사토 기준 · 남은 물 3 / 토양수분 최대 저장량 30톤",
     });
   });
 
@@ -539,7 +539,7 @@ describe("종합 화면 작물 공통 (토양 물 상태)", () => {
       tone: "fair",
       badge: { status: "fair", label: "보통" },
       grayBadge: null,
-      numbers: "양토 기준 · 남은 물 30 / 담을 수 있는 물 60 mm",
+      numbers: "양토 기준 · 남은 물 30 / 토양수분 최대 저장량 60톤",
       note: null,
       gauge: { status: "fair", fillPct: 50, rawPct: 60 },
     });
@@ -566,7 +566,7 @@ describe("종합 화면 작물 공통 (토양 물 상태)", () => {
     expect(vFilled.water).toMatchObject({
       grayBadge: FILLED_COPY.badge,
       numbers:
-        "양토 기준 · 남은 물 30 / 담을 수 있는 물 60 mm · 어제까지 기준 (추정 포함)",
+        "양토 기준 · 남은 물 30 / 토양수분 최대 저장량 60톤 · 어제까지 기준 (추정 포함)",
       note: FILLED_COPY.notice,
     });
     expect(vFilled.meta).toBe(

@@ -68,6 +68,31 @@ export function tieChevron(text: string): string {
   return text.replace(/[ \t]+›(?=[ \t]*$)/gm, `${NBSP}›`);
 }
 
+/** 물 양이 보이는 화면마다 한 번 붙이는 기준 한 줄 (이슈 #217, 결정 0077). */
+export const WATER_BASIS = "물 양은 1,000㎡(약 300평)당 톤이에요";
+
+/** 비(강수량)는 mm 로 두므로, 비가 나오는 화면에 함께 적는다. */
+export const RAIN_BASIS = "비 1mm = 1,000㎡당 1톤";
+
+/**
+ * 물 양의 숫자만 (단위 없는 칸: 그래프 눈금 · 표 · "31.2 / 65톤"의 앞 숫자).
+ * DB 의 mm 와 같은 숫자다(1 mm 는 1,000 m² 에 1톤 — 곱하지 않는다). 소수 첫째 자리까지 반올림, ".0" 은 뺀다.
+ * 0 보다 크고 0.1 미만이면 "0.1 미만", 값이 없으면 "자료 없음".
+ */
+export function waterNumber(mm: number | null | undefined): string {
+  if (typeof mm !== "number" || !Number.isFinite(mm)) return "자료 없음";
+  if (mm > 0 && mm < 0.1) return `0.1${NBSP}미만`;
+  // 부동소수 오차(1.25 * 10 = 12.4999…)에 흔들리지 않게 아주 작은 값을 더한다. "|| 0" 은 -0 을 0 으로.
+  return formatNumber(Math.round(mm * 10 + 1e-9) / 10 || 0);
+}
+
+/** 물 양: "29.3톤" · "65톤" · "0.1톤 미만" · "자료 없음". 화면의 물 양은 이 함수(와 waterNumber)로만 만든다. */
+export function waterTons(mm: number | null | undefined): string {
+  const text = waterNumber(mm);
+  if (text === "자료 없음") return text;
+  return text.endsWith("미만") ? `0.1톤${NBSP}미만` : `${text}톤`;
+}
+
 /** keepTogether 가 숫자 뒤에서 알아보는 단위. 목록에 없는 말("35 명", "3 Level")은 건드리지 않는다. */
 const SPACED_UNITS = "mm/일|mm|m²|㎡|MJ/m²|℃·일|L|평|kg";
 

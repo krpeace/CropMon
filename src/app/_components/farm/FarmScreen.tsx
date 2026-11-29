@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
+import { waterNumber, waterTons } from "@/domain/display";
 import { farmMatch, SOILS } from "@/domain/farm-preview";
 import type { Crop } from "@/domain/selection";
 import { FARM_SAMPLES } from "@/mocks/farm";
@@ -227,7 +228,7 @@ export function FarmScreen() {
 
             <div className="text-18 text-ink-2/92">
               {sample.shortage != null
-                ? `부족한 물 ${sample.shortage} mm / 관수 시작점 ${sample.start} mm`
+                ? `부족한 물 ${waterTons(sample.shortage)} / 관수 시작점 ${waterTons(sample.start)}`
                 : sample.sub}
             </div>
 
@@ -247,7 +248,7 @@ export function FarmScreen() {
             )}
 
             <span className="text-14 leading-body text-ink-2/80">
-              흙의 종류에 따라 뿌리층이 담는 물{" "}
+              흙의 종류에 따라 토양수분 최대 저장량{" "}
               <span className="text-ink-2/60">TAW</span>이 달라져 판정이
               바뀌어요. 위에서 토성을 바꿔 보세요.
             </span>
@@ -329,7 +330,7 @@ export function FarmScreen() {
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "물 준 횟수", val: sample.times },
-                    { label: "모두 준 물", val: sample.total },
+                    { label: "모두 준 물", val: waterTons(sample.totalMm) },
                     { label: "관수 필요 판정일", val: sample.needDays },
                     { label: "밭 기온 (센서)", val: "관측소보다 +0.8℃" },
                   ].map((stat, i) => (
@@ -346,7 +347,9 @@ export function FarmScreen() {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-15 font-bold">달마다 준 물 (mm)</span>
+                  <span className="text-15 font-bold">
+                    달마다 준 물 (톤/1,000㎡)
+                  </span>
                   <div className="grid h-[110px] grid-cols-5 items-end gap-2">
                     {["4월", "5월", "6월", "7월", "8월"].map((mLabel, i) => {
                       const mm = sample.months[i] ?? 0;
@@ -357,7 +360,9 @@ export function FarmScreen() {
                           key={mLabel}
                           className="flex h-full flex-col items-center justify-end gap-1"
                         >
-                          <span className="text-12 font-bold">{mm}</span>
+                          <span className="text-12 font-bold">
+                            {waterNumber(mm)}
+                          </span>
                           <div
                             className="bg-emerald rounded-t-bar w-[60%]"
                             style={{ height: `${heightPct}%` }}

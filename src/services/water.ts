@@ -1,3 +1,9 @@
+import {
+  RAIN_BASIS,
+  WATER_BASIS,
+  waterNumber,
+  waterTons,
+} from "@/domain/display";
 import { koreanClock } from "@/domain/datetime";
 import {
   DEFAULT_SOIL,
@@ -211,7 +217,8 @@ const NO_DATA = "자료 없음";
 const DASH = "—";
 const MIN_FILL_PCT = 2;
 const mm = (v: number) => Math.round(v);
-const one = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+const one = (v: number) => (Math.round(v * 10) / 10).toFixed(1); // 비(mm)
+const round1 = (v: number) => Math.round(v * 10 + 1e-9) / 10;
 const orDash = (v: number | null, f: (x: number) => string) =>
   v == null ? DASH : f(v);
 
@@ -225,6 +232,9 @@ function badge(s: WaterStatus): StatusBadge {
   return { status: s, label: WATER_STATUS_LABEL[s] };
 }
 
+/** 자료 상자의 "단위" 줄. 물 화면에는 비도 나와서 비 한 줄을 함께 둔다. */
+const UNITS = [WATER_BASIS, RAIN_BASIS];
+
 function source(station: Station) {
   return `기상청 ASOS ${station.name}(${station.id}) · 단기예보 · FAO-56 물수지`;
 }
@@ -235,6 +245,7 @@ function noMeta(station: Station): PageMeta {
     issue: NO_DATA,
     updated: NO_DATA,
     short: NO_DATA,
+    units: UNITS,
   };
 }
 
@@ -264,6 +275,7 @@ function waterMeta(station: Station, run: RunRow | null): PageMeta {
     issue: `${issue} 단기예보${note}`,
     updated: done ? `${done.month}월 ${done.day}일 ${doneTime}` : NO_DATA,
     short: `${runHour(run)}시 예보 · ${doneTime} 갱신`,
+    units: UNITS,
   };
 }
 
@@ -400,10 +412,10 @@ function buildCommonNow(
         ? `토양 속 남은 물 ${mm(row.aw_pct)}%`
         : info.label;
   const remainMm =
-    active && row?.dr_mm != null ? mm(row.taw_mm - row.dr_mm) : null;
+    active && row?.dr_mm != null ? round1(row.taw_mm - row.dr_mm) : null;
   const recent7dText =
     active && row && (row.rain_7d_mm != null || row.eto_7d_mm != null)
-      ? `최근 7일: 비 ${orDash(row.rain_7d_mm, (v) => `${mm(v)} mm`)} · 증발 수요 ${orDash(row.eto_7d_mm, (v) => `${mm(v)} mm`)}`
+      ? `최근 7일: 비 ${orDash(row.rain_7d_mm, (v) => `${mm(v)} mm`)} · 증발 수요 ${orDash(row.eto_7d_mm, waterTons)}`
       : null;
   return {
     basis,
@@ -416,7 +428,7 @@ function buildCommonNow(
     active,
     awPct: active && row?.aw_pct != null ? mm(row.aw_pct) : null,
     remainMm,
-    tawMm: row ? mm(row.taw_mm) : 65,
+    tawMm: row ? row.taw_mm : 65,
     recent7dText,
     daysToDryText: soilDaysToDryText(st, row?.days_to_dry ?? null),
     soilCode,
@@ -648,8 +660,8 @@ function obsOf(row: BalanceRow | undefined, ref: string, past = false) {
     : `${name ?? dayLabel(row.date)} 관측`;
   return {
     label,
-    eto: orDash(row.eto_mm, one),
-    etc: orDash(row.etc_mm, one),
+    eto: orDash(row.eto_mm, waterNumber),
+    etc: orDash(row.etc_mm, waterNumber),
     rain: orDash(row.rain_mm, one),
   };
 }
@@ -810,13 +822,13 @@ function fcDay(
     status: s,
     statusLabel: WATER_STATUS_LABEL[s],
     etcLabel: "작물이 쓸 물",
-    etc: orDash(o.etc_mm, (v) => `${one(v)} mm`),
+    etc: orDash(o.etc_mm, waterTons),
     rainLabel: "예상 비 (확률)",
     rain:
       o.rain_fcst_mm == null
         ? DASH
         : `${mm(o.rain_fcst_mm)} mm${o.pop_pct == null ? "" : ` (${mm(o.pop_pct)}%)`}`,
-    dr: orDash(o.dr_center_mm, (v) => `${mm(v)} mm`),
+    dr: orDash(o.dr_center_mm, waterTons),
   };
 }
 
@@ -831,10 +843,10 @@ function obsDay(b: BalanceRow, rel: string): OutlookDay {
     status: s,
     statusLabel: WATER_STATUS_LABEL[s],
     etcLabel: "작물이 쓴 물",
-    etc: orDash(b.etc_mm, (v) => `${one(v)} mm`),
+    etc: orDash(b.etc_mm, waterTons),
     rainLabel: "내린 비",
     rain: orDash(b.rain_mm, (v) => `${one(v)} mm`),
-    dr: orDash(b.dr_mm, (v) => `${mm(v)} mm`),
+    dr: orDash(b.dr_mm, waterTons),
   };
 }
 
@@ -879,8 +891,8 @@ function outlookToday(c: Ctx): OutlookCard | null {
       net == null
         ? null
         : gross == null
-          ? `${mm(net)} mm`
-          : `${mm(net)} mm (공급 ${mm(gross)} mm, 10a당 약 ${mm(gross)}톤)`,
+          ? `1,000㎡당 ${waterTons(net)}`
+          : `1,000㎡당 ${waterTons(net)} (공급 ${waterTons(gross)})`,
     days: markOutlookDays(c.outlookRows, horizon).map((o) =>
       fcDay(o, relDay(o.target_date, c.today) ?? dayLabel(o.target_date)),
     ),

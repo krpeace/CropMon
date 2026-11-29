@@ -14,13 +14,13 @@ test("물: 지금 상태·앞으로 3일·작기 돌아보기·자료 상자가 
   await expect(now(page)).toContainText("① 지금 토양 상태");
   await expect(now(page)).toContainText("오늘은 괜찮아요, 내일 물 주세요");
   await expect(now(page)).toContainText("내일 관수 필요");
-  await expect(now(page)).toContainText("부족한 물 51 mm / 관수 시작점 65 mm");
-  await expect(now(page)).toContainText("관수 시작점까지 14 mm 남았어요");
+  await expect(now(page)).toContainText("부족한 물 50.7톤 / 관수 시작점 65톤");
+  await expect(now(page)).toContainText("관수 시작점까지 14.3톤 남았어요");
 
   await expect(outlook(page)).toContainText("02시 예보 기준");
   await expect(outlook(page)).toContainText("관수 필요 예상일 내일");
   await expect(outlook(page)).toContainText(
-    "권장 관수량 66 mm (공급 70 mm, 10a당 약 70톤)",
+    "권장 관수량 1,000㎡당 66.1톤 (공급 69.6톤)",
   );
   await expect(outlook(page)).toContainText("글피");
   await expect(outlook(page)).toContainText("참고");
@@ -127,14 +127,16 @@ test("물(작물 공통): 토양 물 상태 카드·건조 예상일·토양 변
 
   await expect(now(page)).toContainText("보통");
   await expect(now(page)).toContainText("토양 속 남은 물 48%");
-  await expect(now(page)).toContainText("남은 물 31 / 담을 수 있는 물 65 mm");
+  await expect(now(page)).toContainText(
+    "남은 물 31.2 / 토양수분 최대 저장량 65톤",
+  );
   await expect(now(page)).toContainText(
     "물이 줄고 있지만 아직 부족하지 않아요.",
   );
   await expect(now(page)).toContainText(
     "비가 오지 않으면 약 6일 뒤 건조 단계에 들어가요.",
   );
-  await expect(now(page)).toContainText("최근 7일: 비 3 mm · 증발 수요 24 mm");
+  await expect(now(page)).toContainText("최근 7일: 비 3 mm · 증발 수요 24톤");
   await expect(
     page.getByText(
       "※ 작물과 관계없이 겉토양 50 cm만 본 값이에요. 작물별 관수 판단은 작물을 고르세요.",
@@ -157,7 +159,9 @@ test("물(작물 공통): 토양 물 상태 카드·건조 예상일·토양 변
   await expect(page).toHaveURL(/\/water\?st=101&crop=common&soil=sand$/);
   await expect(now(page)).toContainText("건조");
   await expect(now(page)).toContainText("토양 속 남은 물 20%");
-  await expect(now(page)).toContainText("남은 물 6 / 담을 수 있는 물 30 mm");
+  await expect(now(page)).toContainText(
+    "남은 물 6 / 토양수분 최대 저장량 30톤",
+  );
 
   // 추정값 토양(사질식양토)을 고르면 '추정값' 배지와 Saxton & Rawls 문구가 보인다
   await now(page)
@@ -310,9 +314,9 @@ test("물(작물 공통): 마우스를 올리면 ETc 없는 값 상자가 뜨고
   await expect(tip).toContainText("증발 수요");
   await expect(tip).not.toContainText("작물이 쓴 물");
 
-  // 오른쪽 끝 근처 = 어제 (설정값 그대로: 33.8 mm, 남은 물 48%)
+  // 오른쪽 끝 근처 = 어제 (설정값 그대로: DB 33.8 mm → 33.8톤, 남은 물 48%)
   await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2);
-  await expect(tip).toContainText("34 mm / 건조 시작 26 mm");
+  await expect(tip).toContainText("33.8톤 / 건조 시작 26톤");
   await expect(tip).toContainText("흙 속 남은 물");
   await expect(tip).toContainText("48%");
 
