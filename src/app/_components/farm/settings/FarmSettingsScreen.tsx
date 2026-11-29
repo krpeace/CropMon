@@ -26,6 +26,7 @@ import {
 } from "@/services/farm-view";
 
 import { Icon } from "../../ui/Icon";
+import { refreshFarmContext } from "../../shell/farm-context-store";
 import { showToast } from "../../ui/Toast";
 import { GuestCard } from "../GuestCard";
 import { AddressField } from "./AddressField";
@@ -171,6 +172,7 @@ export function FarmSettingsScreen({
       });
       if (res.status === 204) {
         showToast(saved ? "저장했어요" : "농장을 등록했어요");
+        refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
         router.push(from);
         router.refresh();
         return;

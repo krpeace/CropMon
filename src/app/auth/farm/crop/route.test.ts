@@ -69,6 +69,7 @@ const season = (id: string, cropId: string, editable: boolean) => ({
 });
 const kc = (id: string, cropId: string, isDefault: boolean) => ({
   kcSetId: id,
+  setNo: 1,
   cropId,
   name: id,
   note: "",

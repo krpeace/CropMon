@@ -38,6 +38,7 @@ const SEASON = {
 };
 const set = (id: string, mid: number, isDefault: boolean) => ({
   kcSetId: id,
+  setNo: 1,
   cropId: "apple",
   name: id,
   note: "n",

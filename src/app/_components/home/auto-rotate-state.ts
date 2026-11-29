@@ -22,6 +22,14 @@ export function shouldRunRotation({
   return desktop && auto && visible && !sheet && !popover && pos !== null;
 }
 
+/** 단추로 고른 값. 내 농장을 볼 때와 지역 보기를 따로 기억한다(고른 적 없으면 null). */
+export type RotateChoice = { mine: boolean | null; region: boolean | null };
+
+/** 자동 전환 켬/끔: 지역 보기 · 비회원은 켜진 채, **내 농장을 보면 꺼진 채** 시작한다 (이슈 #220). */
+export function autoRotateOn(viewingMine: boolean, choice: RotateChoice) {
+  return viewingMine ? (choice.mine ?? false) : (choice.region ?? true);
+}
+
 export type RefreshCondition = {
   isHidden: boolean;
   lastRefreshedAt: number;
