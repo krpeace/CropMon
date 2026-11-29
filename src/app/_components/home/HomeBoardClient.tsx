@@ -103,7 +103,7 @@ export function HomeBoardClient({
 
   return (
     <>
-      <HomeNotice fontSizeHref={href("/font-size")} />
+      <HomeNotice fontSizeHref={href("/font-size")} from={href("/")} />
 
       <div className="flex flex-wrap items-end gap-4 pt-1.5 pb-0.5">
         <FlipItem
