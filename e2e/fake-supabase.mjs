@@ -245,6 +245,8 @@ for (const s of scenarios) {
       dr_mm: dr,
       status: on ? statusOf(dr, s.raw_mm) : "dormant",
       filled: (s.stn_id === "189" || s.stn_id === "146") && d >= add(today, -3),
+      ks: 1,
+      etc_adj_mm: on ? 1.8 + (i % 5) * 0.45 : null,
     });
   }
 }
@@ -835,7 +837,13 @@ const authState = {
   farmCalc: null, // { requested_at, done_at } | null
   farmWater: null, // { taw_mm, raw_mm } | null
   farmSeason: null, // 지금 작기 줄 { start_date, end_date, start_source } | null (이슈 #219)
-  farmLogs: [], // 관수 기록 날짜
+  farmLogs: [], // 관수 기록: 날짜 글 또는 { date, volume_l }
+  // 내 농장 물 화면 (이슈 #221)
+  farmPastSeason: null, // 지난 작기 줄 { farm_season_id, start_date, end_date } | null
+  farmDaily: null, // farm_water_daily 줄들 | null (null 이면 farmWater 한 줄)
+  farmOutlook: [],
+  farmSummary: null,
+  confirmCalls: 0, // confirm_this_season_start 횟수
   startError: null, // set_this_season_start 거절 흉내 { code, message } | null
   startCalls: [], // set_this_season_start 에 온 날짜
   kakaoSearches: [], // { params, authorization } — 우리 서버가 카카오에 보낸 것
@@ -941,6 +949,11 @@ async function handleAuthRoutes(req, res, url) {
     authState.farmWater = null;
     authState.farmSeason = null;
     authState.farmLogs = [];
+    authState.farmPastSeason = null;
+    authState.farmDaily = null;
+    authState.farmOutlook = [];
+    authState.farmSummary = null;
+    authState.confirmCalls = 0;
     authState.startError = null;
     authState.startCalls = [];
     authState.kakaoSearches = [];
@@ -1015,10 +1028,15 @@ async function handleAuthRoutes(req, res, url) {
       if ("water" in body) authState.farmWater = body.water;
       if ("season" in body) authState.farmSeason = body.season;
       if ("logs" in body) authState.farmLogs = body.logs;
+      if ("pastSeason" in body) authState.farmPastSeason = body.pastSeason;
+      if ("daily" in body) authState.farmDaily = body.daily;
+      if ("outlook" in body) authState.farmOutlook = body.outlook;
+      if ("summary" in body) authState.farmSummary = body.summary;
       if ("startError" in body) authState.startError = body.startError;
     }
     json(200, {
       startCalls: authState.startCalls,
+      confirmCalls: authState.confirmCalls,
       writes: authState.farmWrites,
       kakao: authState.kakaoSearches,
     });
@@ -1069,6 +1087,35 @@ async function handleAuthRoutes(req, res, url) {
       json(400, authState.startError);
       return true;
     }
+    // DB 함수처럼: 지금 작기 줄을 "올해만"으로 바꾸고 확인 시각을 남기고, 다시 계산을 요청한다
+    const at = new Date().toISOString();
+    if (authState.farmSeason) {
+      authState.farmSeason = {
+        ...authState.farmSeason,
+        start_date: body.p_start,
+        start_source: "this_year",
+        start_confirmed_at: at,
+      };
+    }
+    if (authState.farmCalc) {
+      authState.farmCalc = { ...authState.farmCalc, requested_at: at };
+    }
+    res.writeHead(204);
+    res.end();
+    return true;
+  }
+  if (url.pathname === "/rest/v1/rpc/confirm_this_season_start") {
+    if (!bearerUser(req)) {
+      json(401, { code: "28000", message: "not authenticated" });
+      return true;
+    }
+    authState.confirmCalls += 1;
+    if (authState.farmSeason) {
+      authState.farmSeason = {
+        ...authState.farmSeason,
+        start_confirmed_at: new Date().toISOString(),
+      };
+    }
     res.writeHead(204);
     res.end();
     return true;
@@ -1080,6 +1127,8 @@ async function handleAuthRoutes(req, res, url) {
       "farms",
       "farm_calc_status",
       "farm_water_daily",
+      "farm_water_outlook",
+      "farm_water_outlook_summary",
     ].some((t) => url.pathname === `/rest/v1/${t}`)
   ) {
     const user = bearerUser(req);
@@ -1088,21 +1137,59 @@ async function handleAuthRoutes(req, res, url) {
       return true;
     }
     const mine = authState.farms.get(user.id);
+    // "eq.값" · "gte.값" · "lt.값" · "lte.값" 거르기 (날짜 · 번호 글 비교)
+    const passes = (row, column) => {
+      const raw = url.searchParams.get(column);
+      if (raw === null || row[column] === undefined) return true;
+      const [op, ...rest] = raw.split(".");
+      const want = rest.join(".");
+      const have = String(row[column]);
+      if (op === "eq") return have === want;
+      if (op === "gte") return have >= want;
+      if (op === "lte") return have <= want;
+      if (op === "lt") return have < want;
+      return true;
+    };
     if (url.pathname === "/rest/v1/farm_seasons") {
-      json(
-        200,
-        mine && authState.farmSeason
-          ? [{ farm_season_id: "season-1", ...authState.farmSeason }]
-          : [],
-      );
+      const lines = [
+        authState.farmPastSeason,
+        authState.farmSeason && {
+          farm_season_id: "season-1",
+          start_confirmed_at: null,
+          ...authState.farmSeason,
+        },
+      ].filter(Boolean);
+      json(200, mine ? lines.filter((r) => passes(r, "end_date")) : []);
       return true;
     }
     if (url.pathname === "/rest/v1/irrigation_logs") {
-      json(200, mine ? authState.farmLogs.map((date) => ({ date })) : []);
+      const logs = authState.farmLogs.map((log) =>
+        typeof log === "string" ? { date: log, volume_l: 1000 } : log,
+      );
+      json(200, mine ? logs.filter((r) => passes(r, "date")) : []);
+      return true;
+    }
+    if (url.pathname === "/rest/v1/farm_water_outlook") {
+      json(200, mine ? authState.farmOutlook : []);
+      return true;
+    }
+    if (url.pathname === "/rest/v1/farm_water_outlook_summary") {
+      json(200, mine && authState.farmSummary ? [authState.farmSummary] : []);
       return true;
     }
     if (url.pathname === "/rest/v1/farm_calc_status") {
       json(200, mine && authState.farmCalc ? [authState.farmCalc] : []);
+      return true;
+    }
+    if (url.pathname === "/rest/v1/farm_water_daily" && authState.farmDaily) {
+      json(
+        200,
+        mine
+          ? authState.farmDaily.filter(
+              (r) => passes(r, "farm_season_id") && passes(r, "date"),
+            )
+          : [],
+      );
       return true;
     }
     if (url.pathname === "/rest/v1/farm_water_daily") {

@@ -6,7 +6,6 @@ import { parseSelection, withSelection } from "@/domain/selection";
 import {
   koreanDate,
   parseWaterQuery,
-  splitDayLabel,
   withWaterQuery,
 } from "@/domain/water-outlook";
 import { getStation, STATION_ENTRIES } from "@/services/shell";
@@ -17,11 +16,12 @@ import { MetaBox } from "../shell/MetaBox";
 import { WaterFarmPromo } from "../home/WaterFarmPromo";
 import { PageHead } from "../shell/PageHead";
 import { Grid } from "../ui/Grid";
-import { Icon } from "../ui/Icon";
-import { DayPicker } from "./DayPicker";
-import { CommonNowCard, NowCard, SoilBubble } from "./NowCard";
+import { DayNav } from "./DayNav";
+import { FarmWaterGate } from "./FarmWaterGate";
+import { CommonNowCard, NowCard } from "./NowCard";
 import { OutlookCard } from "./OutlookCard";
 import { SeasonCard } from "./SeasonCard";
+import { SoilBubble } from "./SoilBubble";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -31,6 +31,8 @@ type Props = {
  * 물 화면 (시안 그대로): 기준 날짜 → 재배 방식 → ① 지금 상태 · ② 앞으로 3일 → ③ 작기 돌아보기 → 자료 상자.
  * 값은 DB(데이터 계약 v1.3)에서 읽는다 (결정 0008·0009).
  * 주소창(searchParams)을 읽는 부분은 <Suspense> 안에 둔다 (cacheComponents 규칙).
+ * 여기서 그리는 것은 **지역 보기**(공개 값, 로그인 정보를 읽지 않음)다. 회원이 내 농장을 보면 `FarmWaterGate` 가
+ * 브라우저에서 내 농장 본문으로 바꿔 그린다 (이슈 #221, 결정 0081).
  */
 export function WaterBoard({ searchParams }: Props) {
   return (
@@ -52,10 +54,10 @@ async function ResolvedWaterBoard({ searchParams }: Props) {
   const base = withWaterQuery(selection, {});
 
   return (
-    <>
+    <FarmWaterGate selection={selection} query={query}>
       <PageHead page="water" meta={view.meta} />
       <WaterFarmPromo from={withSelection("/water", selection)} />
-      {view.day && <DayNav view={view} base={base} selection={selection} />}
+      {view.day && <DayNav day={view.day} base={base} selection={selection} />}
       {view.cultivation.length > 1 && (
         <Cultivation view={view} selection={selection} query={query} />
       )}
@@ -97,8 +99,8 @@ async function ResolvedWaterBoard({ searchParams }: Props) {
               </section>
             )}
             <SoilBubble
-              farmHref={withSelection("/my-farm", selection)}
-              text={view.commonNow?.basisText}
+              selection={selection}
+              commonText={view.commonNow?.basisText}
             />
           </div>
           <OutlookCard outlook={view.outlook} selection={selection} />
@@ -115,6 +117,7 @@ async function ResolvedWaterBoard({ searchParams }: Props) {
           crop={selection.crop}
           base={base}
           today={view.day.today}
+          span={view.seasonSpan}
           soil={
             view.commonNow
               ? {
@@ -127,98 +130,7 @@ async function ResolvedWaterBoard({ searchParams }: Props) {
       )}
 
       <MetaBox meta={view.meta} />
-    </>
-  );
-}
-
-const ROUND_BTN =
-  "bg-fill/12 flex size-12 flex-none items-center justify-center rounded-full";
-
-function DayNav({
-  view,
-  base,
-  selection,
-}: {
-  view: WaterView;
-  base: string;
-  selection: Parameters<typeof withWaterQuery>[0];
-}) {
-  const day = view.day!;
-  const { date: dayDate, tag: dayTag } = splitDayLabel(day.label, day.isToday);
-  const href = (d: string) =>
-    withWaterQuery(selection, { date: d >= day.today ? null : d });
-  return (
-    <nav
-      aria-label="기준 날짜"
-      className="rounded-card bg-card big:flex-wrap flex items-center gap-2 p-1.5"
-    >
-      {day.prev ? (
-        <Link
-          href={href(day.prev)}
-          scroll={false}
-          aria-label="전날"
-          className={ROUND_BTN}
-        >
-          <Icon
-            name="chevron"
-            size={20}
-            strokeWidth={2.4}
-            className="rotate-180"
-          />
-        </Link>
-      ) : (
-        <span aria-hidden="true" className={`${ROUND_BTN} opacity-35`}>
-          <Icon
-            name="chevron"
-            size={20}
-            strokeWidth={2.4}
-            className="rotate-180"
-          />
-        </span>
-      )}
-      <div className="relative flex min-w-0 flex-1 flex-col items-center py-0.5">
-        <span className="text-13 text-ink-2/80">기준 날짜 · 눌러서 고르기</span>
-        {/* 날짜는 한 줄(줄바꿈 금지), 자리가 모자라면 "오늘" 꼬리표만 아래로 (이슈 #172) */}
-        <span className="flex flex-wrap justify-center gap-x-1.5">
-          <span
-            data-testid="day-date"
-            className="text-19 font-bold whitespace-nowrap"
-          >
-            {dayDate}
-          </span>
-          {dayTag && <span className="text-19 font-bold">{dayTag}</span>}
-        </span>
-        <DayPicker
-          base={base}
-          value={day.date}
-          min={day.min}
-          today={day.today}
-        />
-      </div>
-      {!day.isToday && (
-        <Link
-          href={base}
-          scroll={false}
-          className="bg-brand text-16 big:order-last big:basis-full big:justify-center flex h-12 flex-none items-center rounded-full px-4 font-bold text-white"
-        >
-          오늘로
-        </Link>
-      )}
-      {day.next ? (
-        <Link
-          href={href(day.next)}
-          scroll={false}
-          aria-label="다음날"
-          className={ROUND_BTN}
-        >
-          <Icon name="chevron" size={20} strokeWidth={2.4} />
-        </Link>
-      ) : (
-        <span aria-hidden="true" className={`${ROUND_BTN} opacity-35`}>
-          <Icon name="chevron" size={20} strokeWidth={2.4} />
-        </span>
-      )}
-    </nav>
+    </FarmWaterGate>
   );
 }
 

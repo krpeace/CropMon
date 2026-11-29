@@ -274,7 +274,7 @@ describe("오늘", () => {
       { hour: "17", available: false, selected: false },
     ]);
     expect(v.outlook?.need?.text).toBe("내일(10/26 월)");
-    expect(v.outlook?.advice).toBe("1,000㎡당 66.1톤 (공급 69.6톤)");
+    expect(v.outlook?.advice).toBe("1,000㎡당 66.1톤 (공급\u00a069.6톤)");
     expect(v.outlook?.days.map((d) => [d.rel, d.kind, d.statusLabel])).toEqual([
       ["오늘", "예보", "주의"],
       ["내일", "예보", "관수 필요"],

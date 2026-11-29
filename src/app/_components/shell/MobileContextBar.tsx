@@ -23,6 +23,7 @@ import type {
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
 import { useFarmContext } from "./farm-context-store";
+import { useChipDot } from "./farm-dot-store";
 import { useCanGoBack } from "./nav-history";
 import { BottomSheet } from "./BottomSheet";
 import { LoginSlot } from "./LoginSlot";
@@ -87,7 +88,7 @@ export function MobileContextBar({
   const crop = selection?.crop ?? CROPS[0];
   const soil = selection?.soil ?? DEFAULT_SOIL;
   const station = selection ? getStation(selection.stationId) : null;
-  const selectedStatus: AnyWaterStatus | null = station
+  const regionStatus: AnyWaterStatus | null = station
     ? crop === "common"
       ? (statuses?.soil?.[soil]?.[station.id] ?? null)
       : (statuses?.[crop]?.[station.id] ?? null)
@@ -95,12 +96,19 @@ export function MobileContextBar({
   const info = cropInfo(crop, statuses, selection?.stationId);
   // 내 농장을 보는 중: 작물 칸에 집 아이콘 · "내 농장", 접힌 줄 앞에 "내 농장 ·" (이슈 #220, 시안 v0.4.6)
   const mine = isFarmView(selection, useFarmContext().farm);
+  // 내 농장 물 화면에서는 점이 농장 판정을 따른다. 계산 반영 중이면 회색 (이슈 #221)
+  const { status: selectedStatus, pending: reflecting } = useChipDot(
+    mine,
+    regionStatus,
+  );
 
-  const dotClass = isPending
-    ? "bg-fill/30 motion-safe:animate-pulse"
-    : selectedStatus
-      ? STATUS_DOT[selectedStatus]
-      : "bg-fill/30";
+  const dotClass = reflecting
+    ? "bg-fill/45"
+    : isPending
+      ? "bg-fill/30 motion-safe:animate-pulse"
+      : selectedStatus
+        ? STATUS_DOT[selectedStatus]
+        : "bg-fill/30";
   const foldLabel =
     context.kind === "title"
       ? `${context.title}, 위 바 펼치기`
@@ -265,13 +273,8 @@ export function MobileContextBar({
                       <span className="flex shrink-0 items-center gap-1.25 whitespace-nowrap">
                         <span
                           aria-hidden="true"
-                          className={`size-2 flex-none rounded-full ${
-                            isPending
-                              ? "bg-fill/30 motion-safe:animate-pulse"
-                              : selectedStatus
-                                ? STATUS_DOT[selectedStatus]
-                                : "bg-fill/30"
-                          }`}
+                          data-testid="chip-dot"
+                          className={`size-2 flex-none rounded-full ${dotClass}`}
                         />
                         <span
                           data-testid="station-name"
@@ -288,13 +291,15 @@ export function MobileContextBar({
                       </span>
                     </span>
                     <span className="sr-only">
-                      {isFailed
-                        ? "불러오지 못함"
-                        : isPending
-                          ? "판정 불러오는 중"
-                          : selectedStatus
-                            ? anyStatusLabel(selectedStatus)
-                            : "자료 없음"}
+                      {reflecting
+                        ? "계산 반영 중"
+                        : isFailed
+                          ? "불러오지 못함"
+                          : isPending
+                            ? "판정 불러오는 중"
+                            : selectedStatus
+                              ? anyStatusLabel(selectedStatus)
+                              : "자료 없음"}
                     </span>
                     <Icon
                       name="chevronDown"

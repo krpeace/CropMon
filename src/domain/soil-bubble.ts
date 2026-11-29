@@ -1,0 +1,81 @@
+/**
+ * 물 화면의 토성 말풍선 글 (이슈 #221, 시안 v0.4.6). 누가 어떤 값을 보는지에 따라 다음 할 일을 다르게 권한다.
+ */
+import { withSelection, type Selection } from "./selection";
+
+export type SoilBubbleInput = {
+  member: {
+    signedIn: boolean;
+    /** 농장을 등록했는가. 아직 모르면 null. */
+    registered: boolean | null;
+    /** 화면에서 볼 수 있는 내 농장의 선택값. */
+    farm: Selection | null;
+  };
+  selection: Selection;
+  /** 내 농장을 보는 중. */
+  farmView: boolean;
+  /** 작물 공통의 지금 말풍선 글. 작목 화면은 null. */
+  commonText: string | null;
+  /** 내 농장 작목 화면이 값을 계산한 토성. */
+  farmSoil: { basis: "farm" | "base"; name: string } | null;
+};
+
+export type SoilBubbleText = {
+  text: string;
+  link: { label: string; href: string } | null;
+};
+
+const LOAM = "토양은 양토로 계산했어요";
+const SETTINGS = "/farm/settings?from=%2Fwater";
+const settingsLink = { label: "농장 설정", href: SETTINGS };
+const plain = (text: string): SoilBubbleText => ({ text, link: null });
+
+export function soilBubble({
+  member,
+  selection,
+  farmView,
+  commonText,
+  farmSoil,
+}: SoilBubbleInput): SoilBubbleText {
+  if (commonText !== null) {
+    return farmView
+      ? {
+          text: `${commonText} 농장 설정에서 고른 흙이에요`,
+          link: settingsLink,
+        }
+      : plain(commonText);
+  }
+  if (!member.signedIn) {
+    return {
+      text: `${LOAM}. 내 밭 토성은 회원이 되면 12종 중에서 고를 수 있어요`,
+      link: { label: "미리보기", href: withSelection("/my-farm", selection) },
+    };
+  }
+  if (farmView && farmSoil) {
+    return {
+      text:
+        farmSoil.basis === "farm"
+          ? `토양은 ${farmSoil.name}로 계산했어요. 농장 설정에서 고른 흙이에요`
+          : `${LOAM}. 내 밭 흙의 종류를 알면 12종 중에서 고를 수 있어요`,
+      link: settingsLink,
+    };
+  }
+  // 내 농장을 보는데 계산한 토성을 모른다(못 읽음) — 권하는 말 없이
+  if (farmView) return plain(LOAM);
+  if (member.registered === false) {
+    return {
+      text: `${LOAM}. 내 농장을 등록하면 흙의 종류를 12종 중에서 고를 수 있어요`,
+      link: { label: "농장 등록", href: SETTINGS },
+    };
+  }
+  if (member.registered && member.farm) {
+    return {
+      text: `${LOAM}. 내 농장을 보면 내 밭 흙의 종류로 계산해요`,
+      link: {
+        label: "내 농장 보기",
+        href: withSelection("/water", member.farm),
+      },
+    };
+  }
+  return plain(LOAM);
+}

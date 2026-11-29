@@ -1,6 +1,14 @@
 import { waterNumber } from "@/domain/display";
+import {
+  crossesYear,
+  emptyDaysUntil,
+  futureNote,
+  seasonYearLabel,
+  yearMarks,
+  type SeasonSpan,
+} from "@/domain/season-axis";
 import type { Crop } from "@/domain/selection";
-import { dayLabel, FILLED_COPY } from "@/domain/water-outlook";
+import { addDays, dayLabel, FILLED_COPY } from "@/domain/water-outlook";
 import type { MonthRow } from "@/domain/water-verdict";
 import type { SeasonDay } from "@/services/water";
 
@@ -21,6 +29,7 @@ export function SeasonCard({
   base,
   today,
   soil,
+  span,
 }: {
   season: SeasonDay[];
   months: MonthRow[];
@@ -32,13 +41,32 @@ export function SeasonCard({
   today: string;
   /** 작물 공통일 때 고른 토양 (추정 토성이면 "추정값"을 붙인다). */
   soil?: { name: string; isEstimated: boolean };
+  /** 작기 시작 · 끝. 해를 넘는 작기면 가로축이 작기 전체가 된다 (이슈 #221). */
+  span?: SeasonSpan;
 }) {
   if (season.length === 0) return null;
   const common = crop === "common";
-  const ch = seasonChart(season, raw, taw, selected, common);
   const first = season[0].date;
   const last = season.at(-1)!.date;
-  const year = first.slice(0, 4);
+  const cross = crossesYear(span);
+  // 가로축 = 작기의 모든 날. 자료가 없는 날(아직 오지 않은 날 · 빠진 날)은 값 없이 칸만 둔다
+  const byDate = new Map(season.map((d) => [d.date, d]));
+  const days: SeasonDay[] = cross
+    ? emptyDaysUntil(addDays(span!.start, -1), span!.end).map(
+        (date) =>
+          byDate.get(date) ?? {
+            date,
+            etoMm: null,
+            etcMm: null,
+            rainMm: null,
+            drMm: null,
+            status: null,
+          },
+      )
+    : season;
+  const ch = seasonChart(days, raw, taw, selected, common);
+  const years = cross ? yearMarks(ch.months.map((m) => m.date)) : [];
+  const year = seasonYearLabel(span, first);
   const off = crop === "apple" ? "휴면기" : common ? "겨울철" : "작기 아님";
   const sel = season.find((d) => d.date === selected) ?? season.at(-1)!;
   const view = `0 0 ${ch.n} 100`;
@@ -101,7 +129,8 @@ export function SeasonCard({
         crop={crop}
         raw={raw}
         taw={taw}
-        days={season}
+        days={days}
+        lastDate={last}
       >
         <div className="text-12 text-ink-2/75 -mx-6.5 flex justify-between">
           <span>톤/일</span>
@@ -165,8 +194,14 @@ export function SeasonCard({
           ))}
           <Marker left={ch.sel} />
         </div>
-        <div className="text-12 text-ink-2/75 -mx-6.5 mt-1">부족한 물 톤</div>
-        <div data-plot="bottom" className="relative h-32.5">
+        <div
+          data-testid="season-axis-name"
+          className="text-12 text-ink-2/75 -mx-6.5 mt-1"
+        >
+          부족한 물 톤
+        </div>
+        {/* 고른 날 꼬리표는 축 이름 아래 자기 줄에 둔다 (v0.4.6 3-3) */}
+        <div data-plot="bottom" className="relative mt-5 h-32.5">
           <svg
             viewBox={view}
             preserveAspectRatio="none"
@@ -268,13 +303,14 @@ export function SeasonCard({
           )}
           <Marker left={ch.sel} />
           <span
+            data-testid="season-selected"
             className="text-12 bg-ink text-bg absolute -top-6 rounded-full px-1.75 py-0.5 font-bold whitespace-nowrap"
             style={{ left: ch.sel, transform: `translateX(${ch.selShift})` }}
           >
             {dayLabel(sel.date).replace(/ \(.\)$/, "")}
           </span>
         </div>
-        <div className="relative h-4.5">
+        <div className={`relative ${cross ? "h-9" : "h-4.5"}`}>
           {ch.months.map((m, i) => (
             <span
               key={m.label}
@@ -283,10 +319,21 @@ export function SeasonCard({
               style={{ left: m.left }}
             >
               <MonthLabel label={m.label} first={i === 0} />
+              {years[i] && (
+                <span data-testid="season-year" className="block font-bold">
+                  {years[i]}
+                </span>
+              )}
             </span>
           ))}
         </div>
       </ChartHover>
+
+      {cross && today < span!.end && (
+        <p className="text-13 text-ink-2/80 m-0 leading-snug">
+          {futureNote(today, span!.end)}
+        </p>
+      )}
 
       {ch.filledBand && (
         <p className="text-13 text-ink-2/80 m-0 leading-snug">
