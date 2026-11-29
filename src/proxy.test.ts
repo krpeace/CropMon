@@ -130,15 +130,15 @@ describe("proxy — 스위치를 켜면", () => {
   });
 
   it("쿠키가 없고 로그인 필요 주소이면 /?login=1&next=<원래 주소> 로 보낸다 (Supabase 호출 0)", async () => {
-    const res = await proxy(get("/farm/crop?st=105&crop=apple"));
+    const res = await proxy(get("/account?st=105&crop=apple"));
     expect(res.status).toBe(307);
     const location = new URL(res.headers.get("location")!);
     expect(location.pathname).toBe("/");
     expect(location.searchParams.get("login")).toBe("1");
     expect(location.searchParams.get("next")).toBe(
-      "/farm/crop?st=105&crop=apple",
+      "/account?st=105&crop=apple",
     );
-    for (const path of ["/farm/crop", "/account", "/account/withdraw"]) {
+    for (const path of ["/consent", "/account", "/account/withdraw"]) {
       const r = await proxy(get(path));
       expect(r.status, path).toBe(307);
     }
@@ -149,6 +149,9 @@ describe("proxy — 스위치를 켜면", () => {
     const res = await proxy(get("/farm/settings?st=105"));
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    const crop = await proxy(get("/farm/crop?st=105"));
+    expect(crop.headers.get("location")).toBeNull();
+    expect(crop.headers.get("x-middleware-rewrite")).toBeNull();
     expect(session).not.toHaveBeenCalled();
   });
 
@@ -180,12 +183,12 @@ describe("proxy — 스위치를 켜면", () => {
     const refreshed = NextResponse.next();
     refreshed.cookies.set("sb-abcdefgh-auth-token", "", { maxAge: 0 });
     session.mockResolvedValue({ response: refreshed, signedIn: false });
-    const res = await proxy(get("/farm/crop?st=105", COOKIE));
+    const res = await proxy(get("/account?st=105", COOKIE));
     expect(session).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(307);
     const location = new URL(res.headers.get("location")!);
     expect(location.searchParams.get("login")).toBe("1");
-    expect(location.searchParams.get("next")).toBe("/farm/crop?st=105");
+    expect(location.searchParams.get("next")).toBe("/account?st=105");
     expect(res.headers.get("set-cookie")).toContain("sb-abcdefgh-auth-token");
   });
 
@@ -309,7 +312,7 @@ describe("proxy — 표시 쿠키 (스위치 켬)", () => {
   });
 
   it("로그인 필요 주소를 비로그인으로 열어 보내는 응답에도 쿠키를 싣는다", async () => {
-    const res = await proxy(get("/farm/crop?st=105"));
+    const res = await proxy(get("/account?st=105"));
     expect(res.status).toBe(307);
     expect(valueOf(res)).toBe("a");
   });
@@ -347,8 +350,8 @@ describe("proxy — 로그인함 + 로그인 필요 주소: x-cm-next 요청 머
       response: NextResponse.next(),
       signedIn: true,
     });
-    await proxy(get("/farm/crop?st=105&crop=apple", COOKIE));
-    expect(seenHeader()).toBe("/farm/crop?st=105&crop=apple");
+    await proxy(get("/account?st=105&crop=apple", COOKIE));
+    expect(seenHeader()).toBe("/account?st=105&crop=apple");
   });
 
   it("밖에서 보낸 같은 이름의 머리는 믿지 않고 덮어쓴다", async () => {

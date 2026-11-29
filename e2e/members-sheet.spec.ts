@@ -285,28 +285,28 @@ test.describe("로그인 → 돌아옴 알림", () => {
 });
 
 test.describe("로그인 필요 주소 → 시트", () => {
-  test("/farm/crop 를 열면 /?login=1&next=… 로 가서 시트가 열리고, 로그인하면 그 주소로 간다", async ({
+  test("/account 를 열면 /?login=1&next=… 로 가서 시트가 열리고, 로그인하면 그 주소로 간다", async ({
     page,
   }) => {
-    await page.goto("/farm/crop?st=105");
+    await page.goto("/account?st=105");
     await expect(loginDialog(page)).toBeVisible();
-    expect(here(page)).toBe(`/?login=1&next=${enc("/farm/crop?st=105")}`);
+    expect(here(page)).toBe(`/?login=1&next=${enc("/account?st=105")}`);
     const kakao = loginDialog(page).getByRole("link", {
       name: "카카오 로그인",
     });
     await expect(kakao).toHaveAttribute(
       "href",
-      `/auth/login?provider=kakao&next=${enc("/farm/crop?st=105")}`,
+      `/auth/login?provider=kakao&next=${enc("/account?st=105")}`,
     );
     await kakao.click();
-    await page.waitForURL(/\/farm\/crop/);
-    await expect.poll(() => here(page)).toBe("/farm/crop?st=105");
+    await page.waitForURL(/\/account/);
+    await expect.poll(() => here(page)).toBe("/account?st=105");
   });
 
   test("닫으면 주소에서 login · next 가 지워지고, 새로고침해도 다시 안 열린다", async ({
     page,
   }) => {
-    await page.goto("/farm/crop");
+    await page.goto("/account");
     await expect(loginDialog(page)).toBeVisible();
     await loginDialog(page).getByRole("button", { name: "닫기" }).click();
     await expect(loginDialog(page)).toBeHidden();
