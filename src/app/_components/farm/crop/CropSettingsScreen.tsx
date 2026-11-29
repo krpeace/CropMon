@@ -40,14 +40,8 @@ const CHIP =
   "fz-cap text-12 rounded-full px-2 py-0.5 font-bold whitespace-nowrap";
 
 /** 작물 설정 화면의 갈래: 미등록 · 작물 공통 · 작물 농장(또는 잠긴 미리보기). */
-export function CropSettingsScreen({
-  view,
-  from,
-}: {
-  view: CropSettingsView;
-  from: string;
-}) {
-  if (view.kind === "farm") return <CropForm view={view} from={from} />;
+export function CropSettingsScreen({ view }: { view: CropSettingsView }) {
+  if (view.kind === "farm") return <CropForm view={view} />;
   return (
     <Frame>
       {view.kind === "unregistered" ? (
@@ -87,7 +81,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CropForm({ view, from }: { view: CropFarmView; from: string }) {
+function CropForm({ view }: { view: CropFarmView }) {
   const router = useRouter();
   const locked = view.lock !== null;
   const { season, kcSets, saved, current } = view;
@@ -172,7 +166,11 @@ function CropForm({ view, from }: { view: CropFarmView; from: string }) {
       if (res.status === 204) {
         showToast("저장했어요");
         refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
-        router.push(from);
+        // 저장 뒤 이 화면에 남아 저장된 값을 다시 읽는다 (11/30 시연 버그: 물 화면으로 넘어가던 것).
+        // 시작일 고르기는 저장된 값이 되었으니 비운다. `saving` 도 풀어야 한다 — 화면 상태가 남아 있으면
+        // (cacheComponents) 다시 왔을 때 저장 단추가 눌리지 않았다.
+        setStart(null);
+        setSaving(false);
         router.refresh();
         return;
       }

@@ -139,6 +139,7 @@ export function FarmSettingsScreen({
     zrM: input.zrM,
     soilOrRootDirty,
     calcPending: view.calcPending,
+    calcOk: view.calcOk,
     farmValue: view.farmValue,
     baseValue: dictionary.base[`${input.stnId}|${input.seasonTypeId}`] ?? null,
   });
@@ -173,6 +174,8 @@ export function FarmSettingsScreen({
       if (res.status === 204) {
         showToast(saved ? "저장했어요" : "농장을 등록했어요");
         refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
+        // 화면 상태가 남아 있으면(cacheComponents) 다시 왔을 때 저장 단추가 눌리지 않으므로 푼다 (11/30 시연 버그)
+        setSaving(false);
         router.push(from);
         router.refresh();
         return;

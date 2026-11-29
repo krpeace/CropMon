@@ -81,7 +81,8 @@ export type FarmWaterPayload = {
   confirm: StartConfirm | null;
   card: ConsumptionCard | null;
   /** 화면의 값을 계산한 토성. */
-  soil: { basis: "farm" | "base"; name: string };
+  /** `chosen` = 기본 조건 값일 때 농장에서 고른 흙 이름(말풍선이 언제 반영되는지 말하려고). */
+  soil: { basis: "farm" | "base"; name: string; chosen?: string };
   view: WaterView;
 };
 
@@ -93,7 +94,11 @@ export type FarmWaterDeps = {
 
 const REVIEW_BASE = "기본 조건 값이에요 · 지난 작기의 내 농장 값은 아직 없어요";
 
-const BASE_SOIL = { basis: "base" as const, name: SOIL_LABEL[DEFAULT_SOIL] };
+const baseSoil = (chosen: string) => ({
+  basis: "base" as const,
+  name: SOIL_LABEL[DEFAULT_SOIL],
+  chosen,
+});
 
 export async function buildFarmWater(
   input: FarmWaterInput,
@@ -204,7 +209,9 @@ export async function buildFarmWater(
         ? null
         : offseasonCopy(selection.crop, current.start, today),
       reviewNote: own ? null : REVIEW_BASE,
-      soil: own ? { basis: "farm", name: input.soilName } : BASE_SOIL,
+      soil: own
+        ? { basis: "farm", name: input.soilName }
+        : baseSoil(input.soilName),
       view: lookingBack
         ? review
         : { ...review, now: null, outlook: null, usedRow: null },
@@ -263,7 +270,9 @@ export async function buildFarmWater(
           past: !isToday,
           stage: row ? stageOn(row.date, current, curve) : null,
         }),
-    soil: mine ? { basis: "farm", name: input.soilName } : BASE_SOIL,
+    soil: mine
+      ? { basis: "farm", name: input.soilName }
+      : baseSoil(input.soilName),
     view,
   };
 }

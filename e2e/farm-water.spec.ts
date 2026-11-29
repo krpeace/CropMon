@@ -281,8 +281,9 @@ test("기본 조건 값: 처음 계산 중이면 한 줄 + 회색 점, 내 농�
   await expect(now(page)).toContainText("부족한 물");
   await expect(outlook(page)).not.toContainText("내 농장");
   await expect(meta(page)).toContainText("전주(146)");
+  // 흙을 이미 골랐으므로 "고를 수 있어요"가 아니라 언제 반영되는지 말한다 (11/30 시연 버그)
   await expect(bubble(page)).toContainText(
-    "토양은 양토로 계산했어요. 내 밭 흙의 종류를 알면",
+    "지금은 기본 조건인 양토로 계산했어요. 고른 흙(사양토)은 내 농장 값이 계산되면 반영돼요",
   );
   await expect(chipDot(page)).toHaveClass(/bg-fill\/45/);
   await shot(page, info, "base-light-100");

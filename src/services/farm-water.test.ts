@@ -284,7 +284,7 @@ describe("기본 조건 값", () => {
       "기본 조건 값이에요 · 같은 지점 · 재배 방식, 양토 · 작물 기본 뿌리 깊이 값이에요",
     );
     expect(p.view.rawMm).toBe(50);
-    expect(p.soil).toEqual({ basis: "base", name: "양토" });
+    expect(p.soil).toEqual({ basis: "base", name: "양토", chosen: "사양토" });
     expect(p.view.outlook?.advice ?? "").not.toContain("내");
     expect(p.dot).toBeNull();
     expect(p.view.now?.verdict.text).toBe("오늘은 관수 불필요");
@@ -397,6 +397,8 @@ describe("작기 전", () => {
     expect(p.card).toBeNull();
     expect(p.confirm).toBeNull();
     expect(p.dot).toBe("dormant");
+    // 고른 흙을 함께 넘겨 말풍선이 "고를 수 있어요" 대신 언제 반영되는지 말한다 (11/30 시연 버그)
+    expect(p.soil).toEqual({ basis: "base", name: "양토", chosen: "사양토" });
   });
 
   it("지난 작기의 농장 줄이 있으면 그것으로 돌아본다", async () => {

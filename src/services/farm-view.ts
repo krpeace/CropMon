@@ -24,6 +24,8 @@ export type FarmSettingsView = {
   /** 그 값의 계산 날짜(한국 날짜). 값이 없으면 null. */
   farmCalculated: string | null;
   calcPending: boolean;
+  /** 마지막 계산이 성공했다(`result = 'ok'`). 물그릇이 "작기가 시작되면 계산해요"를 고르는 데 쓴다. */
+  calcOk: boolean;
   guestNote: string | null;
 };
 

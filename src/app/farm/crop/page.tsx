@@ -4,7 +4,6 @@ import { Suspense } from "react";
 
 import { membersEnabledNow } from "@/app/_lib/members";
 import { createSupabaseServerClient } from "@/app/_lib/supabase/server-client";
-import { validateRedirectPath } from "@/domain/auth";
 import { needsConsent } from "@/domain/legal";
 import { parseSelection } from "@/domain/selection";
 import { koreanDate } from "@/domain/water-outlook";
@@ -38,9 +37,6 @@ async function Crop({ searchParams }: { searchParams: Search }) {
   if (!(await membersEnabledNow())) notFound();
   const params = await searchParams;
   const selection = parseSelection(params, STATION_ENTRIES);
-  const from = validateRedirectPath(
-    typeof params.from === "string" ? params.from : null,
-  );
 
   const client = await createSupabaseServerClient();
   const user = await readUserFromClaims(client);
@@ -62,5 +58,5 @@ async function Crop({ searchParams }: { searchParams: Search }) {
       </p>
     );
   }
-  return <CropSettingsScreen view={view} from={from} />;
+  return <CropSettingsScreen view={view} />;
 }

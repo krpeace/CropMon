@@ -47,6 +47,26 @@ describe("토성 말풍선 (이슈 #221, 시안 v0.4.6 회원 문장)", () => {
       link: { label: "농장 설정", href: "/farm/settings?from=%2Fwater" },
     });
   });
+  it("기본 조건 값인데 농장에서 흙을 이미 골랐으면 '고를 수 있어요'가 아니라 언제 반영되는지 (11/30 시연 버그)", () => {
+    expect(
+      of({
+        farmView: true,
+        farmSoil: { basis: "base", name: "양토", chosen: "사양토" },
+      }),
+    ).toEqual({
+      text: "지금은 기본 조건인 양토로 계산했어요. 고른 흙(사양토)은 내 농장 값이 계산되면 반영돼요",
+      link: { label: "농장 설정", href: "/farm/settings?from=%2Fwater" },
+    });
+    expect(
+      of({
+        farmView: true,
+        farmSoil: { basis: "base", name: "양토", chosen: "양토" },
+      }),
+    ).toEqual({
+      text: "토양은 양토로 계산했어요. 농장 설정에서 고른 흙과 같아요",
+      link: { label: "농장 설정", href: "/farm/settings?from=%2Fwater" },
+    });
+  });
   it("등록한 회원의 지역 보기는 내 농장으로 가는 길", () => {
     expect(of()).toEqual({
       text: "토양은 양토로 계산했어요. 내 농장을 보면 내 밭 흙의 종류로 계산해요",
