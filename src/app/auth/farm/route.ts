@@ -12,6 +12,7 @@ import {
   type FarmInput,
   validateFarmInput,
 } from "@/domain/farm-settings";
+import { koreanDate } from "@/domain/water-outlook";
 import { STATIONS } from "@/infra/stations";
 import {
   insertFarm,
@@ -21,6 +22,7 @@ import {
   type WriteResult,
 } from "@/infra/supabase/farm";
 import { readFarmSeasons } from "@/infra/supabase/farm-dictionary";
+import { readFarmContext } from "@/services/farm-context";
 
 const MAX_BODY = 8 * 1024;
 
@@ -38,7 +40,9 @@ const CODE: Record<WriteResult, number> = {
 };
 
 /**
- * `GET /auth/farm` — `{ registered }` (이슈 #218, 결정 0078). 종합 · 물의 "농장 등록 권하기" 카드가 읽는다. 캐시하지 않는다.
+ * `GET /auth/farm` — 미등록 `{ registered: false }`, 등록 `{ registered: true, farm }` (이슈 #218 · #220, 결정 0078 · 0080).
+ * "농장 등록 권하기" 카드와 "내 농장 맥락"(칩 · 시트 · 기본값)이 읽는다. `farm` 은 화면에 쓰는 값만이고(좌표 · 면적 없음),
+ * 기본값을 잡을 수 없는 농장이면 null. **본인 것만**(쿠키 세션 + RLS), 캐시하지 않는다.
  * 스위치 끔 404 · 비로그인 401 · 동의 전 403 · DB 오류 502.
  */
 export async function GET(): Promise<Response> {
@@ -49,7 +53,15 @@ export async function GET(): Promise<Response> {
   if (member.status !== 200) return status(member.status);
   const read = await readMyFarm(member.supabase);
   if (!read.ok) return status(502);
-  return json(200, { registered: read.farm !== null });
+  if (!read.farm) return json(200, { registered: false });
+  return json(200, {
+    registered: true,
+    farm: await readFarmContext(
+      member.supabase,
+      read.farm,
+      koreanDate(new Date().toISOString()),
+    ),
+  });
 }
 
 /** 고른 지점 · 작형이 농장에서 쓸 수 있는 것인지. 틀리면 칸 이름. DB 도 작형을 다시 검사한다. */

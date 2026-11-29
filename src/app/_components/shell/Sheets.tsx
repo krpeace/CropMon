@@ -21,11 +21,13 @@ import {
   removeSearchKeys,
 } from "@/domain/login-sheet";
 import { legalHref } from "@/domain/legal";
+import { hasSelectionQuery } from "@/domain/farm-context";
 import { parseSelection, withSelection } from "@/domain/selection";
 import { STATION_ENTRIES } from "@/services/shell";
 
 import { Badge } from "../ui/Badge";
 import { Icon } from "../ui/Icon";
+import { useLinkSelection } from "./farm-context-store";
 import { BottomSheet } from "./BottomSheet";
 import { useMembersState } from "./members-state";
 import { ROW, SoonRow, ThemeRow } from "./MoreList";
@@ -258,8 +260,17 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 시트 안 링크의 선택값: 주소 값, 없으면 회원은 내 농장 (이슈 #220). */
+function useSheetSelection() {
+  const params = useSearchParams();
+  return useLinkSelection(
+    parseSelection(params, STATION_ENTRIES),
+    hasSelectionQuery(params),
+  );
+}
+
 function ComingSoonLogin({ onClose }: { onClose: () => void }) {
-  const selection = parseSelection(useSearchParams(), STATION_ENTRIES);
+  const selection = useSheetSelection();
   return (
     <div className="flex flex-col items-center gap-3 pt-2 pb-1 text-center">
       <Image
@@ -538,7 +549,7 @@ function NavRow({
  * 로그아웃은 `POST /auth/signout` 폼이다(링크 미리 불러오기로 로그아웃되지 않게, 결정 0061). 끝나면 지금 보던 화면으로 돌아온다.
  */
 function AccountBody({ next, onClose }: { next: string; onClose: () => void }) {
-  const selection = parseSelection(useSearchParams(), STATION_ENTRIES);
+  const selection = useSheetSelection();
   return (
     <div className="flex flex-col gap-3">
       <ul className={GROUP}>

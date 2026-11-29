@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { shouldRefreshData, shouldRunRotation } from "./auto-rotate-state";
+import {
+  autoRotateOn,
+  shouldRefreshData,
+  shouldRunRotation,
+} from "./auto-rotate-state";
 
 describe("shouldRunRotation — 종합 화면 자동 순환 실행 조건", () => {
   it("기본 상태(auto 켜짐, visible, 창 닫힘, 대표 지점 안)에서는 실행된다", () => {
@@ -127,5 +131,21 @@ describe("shouldRefreshData — 30분 주기 자료 갱신 판정", () => {
         intervalMs: INTERVAL_MS,
       }),
     ).toBe(false);
+  });
+});
+
+describe("autoRotateOn — 내 농장을 보면 꺼진 채 시작 (이슈 #220)", () => {
+  const none = { mine: null, region: null };
+
+  it("지역 보기 · 비회원은 지금처럼 켜진 채, 내 농장은 꺼진 채 시작", () => {
+    expect(autoRotateOn(false, none)).toBe(true);
+    expect(autoRotateOn(true, none)).toBe(false);
+  });
+
+  it("단추로 고른 것은 보고 있는 쪽에만 남는다", () => {
+    expect(autoRotateOn(true, { mine: true, region: null })).toBe(true);
+    expect(autoRotateOn(false, { mine: true, region: null })).toBe(true);
+    expect(autoRotateOn(false, { mine: null, region: false })).toBe(false);
+    expect(autoRotateOn(true, { mine: null, region: true })).toBe(false);
   });
 });

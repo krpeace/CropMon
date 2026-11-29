@@ -17,6 +17,8 @@ export type CropSeason = {
 
 export type KcSet = {
   kcSetId: string;
+  /** 주소창 `?kc=` 번호 (DB `set_no`). */
+  setNo: number;
   cropId: string;
   name: string;
   note: string;
@@ -75,6 +77,7 @@ export async function readCropDictionary(
           })),
         kcSets: ((kcSets.data ?? []) as Row[]).map((r) => ({
           kcSetId: String(r.kc_set_id),
+          setNo: Number(r.set_no),
           cropId: String(r.crop_id),
           name: String(r.name_ko),
           note: typeof r.note === "string" ? r.note : "",

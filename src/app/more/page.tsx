@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { hasSelectionQuery } from "@/domain/farm-context";
 import { parseSelection } from "@/domain/selection";
 import { STATION_ENTRIES } from "@/services/shell";
 
@@ -22,8 +23,13 @@ async function ResolvedMore({
 }: {
   searchParams: PageProps<"/more">["searchParams"];
 }) {
-  const selection = parseSelection(await searchParams, STATION_ENTRIES);
-  return <MoreScreen selection={selection} />;
+  const params = await searchParams;
+  return (
+    <MoreScreen
+      selection={parseSelection(params, STATION_ENTRIES)}
+      fromAddress={hasSelectionQuery(params)}
+    />
+  );
 }
 
 /**
@@ -33,15 +39,17 @@ async function ResolvedMore({
  */
 function MoreScreen({
   selection,
+  fromAddress,
 }: {
   selection: ReturnType<typeof parseSelection> | null;
+  fromAddress?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-title leading-title tracking-title max-desktop:sr-only m-0 pt-1.5 font-bold">
         더보기
       </h1>
-      <MoreList selection={selection} />
+      <MoreList selection={selection} fromAddress={fromAddress} />
     </div>
   );
 }

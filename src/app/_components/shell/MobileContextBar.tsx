@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 
+import { isFarmView } from "@/domain/farm-context";
 import { screenContext } from "@/domain/menus";
 import {
   CROPS,
@@ -21,6 +22,7 @@ import type {
 
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
+import { useFarmContext } from "./farm-context-store";
 import { useCanGoBack } from "./nav-history";
 import { BottomSheet } from "./BottomSheet";
 import { LoginSlot } from "./LoginSlot";
@@ -91,6 +93,8 @@ export function MobileContextBar({
       : (statuses?.[crop]?.[station.id] ?? null)
     : null;
   const info = cropInfo(crop, statuses, selection?.stationId);
+  // 내 농장을 보는 중: 작물 칸에 집 아이콘 · "내 농장", 접힌 줄 앞에 "내 농장 ·" (이슈 #220, 시안 v0.4.6)
+  const mine = isFarmView(selection, useFarmContext().farm);
 
   const dotClass = isPending
     ? "bg-fill/30 motion-safe:animate-pulse"
@@ -101,7 +105,7 @@ export function MobileContextBar({
     context.kind === "title"
       ? `${context.title}, 위 바 펼치기`
       : station
-        ? `${CROP_LABEL[crop]} ${station.name} ${station.id}, 위 바 펼치기`
+        ? `${mine ? "내 농장 " : ""}${CROP_LABEL[crop]} ${station.name} ${station.id}, 위 바 펼치기`
         : "위 바 펼치기";
 
   const goBack = () => {
@@ -192,18 +196,37 @@ export function MobileContextBar({
                     </>
                   ) : (
                     <span className="flex h-6 min-w-0 flex-1 flex-wrap items-center gap-x-1.25 overflow-hidden text-left">
-                      <span
-                        data-testid="crop-name"
-                        className="text-17 shrink-0 leading-6 font-bold whitespace-nowrap"
-                      >
-                        {CROP_LABEL[crop]}
+                      <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+                        {mine && (
+                          <span
+                            data-testid="chip-house"
+                            className="text-brand-ink flex flex-none"
+                          >
+                            <Icon name="home" size={17} />
+                          </span>
+                        )}
+                        <span
+                          data-testid="crop-name"
+                          className="text-17 leading-6 font-bold"
+                        >
+                          {CROP_LABEL[crop]}
+                        </span>
                       </span>
-                      <span
-                        data-testid="crop-sub"
-                        className="text-14 text-ink-2/85 leading-6 font-medium whitespace-nowrap"
-                      >
-                        {info.short}
-                      </span>
+                      {/* 작물 공통은 이름이 길어 집 아이콘만 두고 "내 농장"은 화면 읽기로 */}
+                      {mine && crop === "common" ? (
+                        <span className="sr-only">내 농장</span>
+                      ) : (
+                        <span
+                          data-testid="crop-sub"
+                          className={`text-14 leading-6 whitespace-nowrap ${
+                            mine
+                              ? "text-brand-ink font-bold"
+                              : "text-ink-2/85 font-medium"
+                          }`}
+                        >
+                          {mine ? "내 농장" : info.short}
+                        </span>
+                      )}
                     </span>
                   )}
                   <Icon
@@ -309,6 +332,12 @@ export function MobileContextBar({
               <span>불러오는 중</span>
             ) : (
               <>
+                {mine && (
+                  <>
+                    <span className="text-brand-ink">내 농장</span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
                 <span>{CROP_LABEL[crop]}</span>
                 <span aria-hidden="true">·</span>
                 <span

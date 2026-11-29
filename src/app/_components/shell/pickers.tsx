@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { isFarmView } from "@/domain/farm-context";
 import {
   CROPS,
   CROP_LABEL,
@@ -25,6 +26,8 @@ import type {
 
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
+import { useFarmContext } from "./farm-context-store";
+import { FarmRow, PickCheck } from "./FarmRow";
 
 export function anyStatusLabel(st: AnyWaterStatus): string {
   return st in SOIL_WATER_LABEL
@@ -97,6 +100,8 @@ export function RegionPickerBody({
   const crop: Crop = selection?.crop ?? CROPS[0];
   const soil = selection?.soil ?? DEFAULT_SOIL;
   const selectedId = selection?.stationId ?? STATION_IDS[0];
+  // 내 농장을 보고 있으면 ✓ 는 맨 위 "내 농장" 줄에만 (이슈 #220)
+  const mine = isFarmView(selection, useFarmContext().farm);
   const { sections } = listRegionPicker(crop, statuses, query, soil);
   const flatItems = sections.flatMap((s) => s.items);
 
@@ -122,6 +127,12 @@ export function RegionPickerBody({
 
   return (
     <>
+      <FarmRow
+        pathname={pathname}
+        selection={selection}
+        onClose={onClose}
+        className="px-3 pt-3"
+      />
       <div className="border-ink-2/12 border-b-(length:--hairline) p-3 pb-2.5">
         <div className="rounded-input bg-fill/12 focus-within:bg-card focus-within:shadow-focus fh-44 flex items-center gap-2 px-3">
           <Icon name="search" size={18} className="text-ink-2/60 shrink-0" />
@@ -200,7 +211,7 @@ export function RegionPickerBody({
               {section.items.map((item) => {
                 flatCursor += 1;
                 const itemIndex = flatCursor;
-                const selected = item.id === selectedId;
+                const selected = !mine && item.id === selectedId;
                 const active = itemIndex === activeIndex;
                 return (
                   <button
@@ -249,14 +260,7 @@ export function RegionPickerBody({
                                   : "자료 없음"
                             }`}
                       </span>
-                      {selected && (
-                        <Icon
-                          name="check"
-                          size={18}
-                          strokeWidth={2.5}
-                          className="text-brand-ink"
-                        />
-                      )}
+                      {selected && <PickCheck />}
                     </div>
                   </button>
                 );
@@ -296,16 +300,24 @@ export function CropPickerBody({
 }) {
   const currentCrop = selection?.crop ?? CROPS[0];
   const stationId = selection?.stationId ?? STATION_IDS[0];
+  const mine = isFarmView(selection, useFarmContext().farm);
 
   return (
     <>
+      <FarmRow
+        pathname={pathname}
+        selection={selection}
+        onClose={onClose}
+        showStatus
+        className="mb-2"
+      />
       <div
         role="listbox"
         aria-label="작물 목록"
         className="flex flex-col gap-0.5"
       >
         {CROPS.map((c) => {
-          const selected = c === currentCrop;
+          const selected = !mine && c === currentCrop;
           const info = cropInfo(c, statuses, stationId);
           return (
             <Link
@@ -338,14 +350,7 @@ export function CropPickerBody({
                   </span>
                 )}
               </div>
-              {selected && (
-                <Icon
-                  name="check"
-                  size={18}
-                  strokeWidth={2.5}
-                  className="text-brand-ink shrink-0"
-                />
-              )}
+              {selected && <PickCheck />}
             </Link>
           );
         })}

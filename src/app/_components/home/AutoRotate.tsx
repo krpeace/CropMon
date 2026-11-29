@@ -13,7 +13,11 @@ import { STATION_IDS } from "@/services/shell";
 
 import { useSheet } from "../shell/sheet-context";
 import { Icon } from "../ui/Icon";
-import { shouldRunRotation } from "./auto-rotate-state";
+import {
+  autoRotateOn,
+  shouldRunRotation,
+  type RotateChoice,
+} from "./auto-rotate-state";
 
 const INTERVAL_MS = 5000;
 const DESKTOP_QUERY = `(min-width: ${DESKTOP_MIN_WIDTH}px)`;
@@ -34,13 +38,29 @@ const getServerDesktop = () => false;
  */
 export function AutoRotate({
   selection,
+  viewingMine = false,
+  waiting = false,
   onRotate,
 }: {
   selection: Selection;
+  /** 사용자가 고른 화면이 내 농장인가(자동 전환이 지나가는 지역은 빼고). 그러면 꺼진 채 시작한다 (이슈 #220). */
+  viewingMine?: boolean;
+  /** 내 농장 맥락을 읽는 중. 답을 알기 전에는 다음 지역으로 넘기지 않는다. */
+  waiting?: boolean;
   onRotate?: (next: Selection) => void;
 }) {
   const { sheet, popover } = useSheet();
-  const [auto, setAuto] = useState(true);
+  const [choice, setChoice] = useState<RotateChoice>({
+    mine: null,
+    region: null,
+  });
+  // 내 농장으로 (다시) 들어오면 꺼진 채로 되돌린다 (렌더 중 맞추기: React 공식 패턴)
+  const [wasMine, setWasMine] = useState(viewingMine);
+  if (wasMine !== viewingMine) {
+    setWasMine(viewingMine);
+    if (viewingMine) setChoice((c) => ({ ...c, mine: null }));
+  }
+  const auto = autoRotateOn(viewingMine, choice);
   const [visible, setVisible] = useState(
     typeof document !== "undefined" ? !document.hidden : true,
   );
@@ -54,7 +74,7 @@ export function AutoRotate({
   const pos = rotationPosition(selection, STATION_IDS);
   const running = shouldRunRotation({
     desktop,
-    auto,
+    auto: auto && !waiting,
     visible,
     sheet: !!sheet,
     popover: !!popover,
@@ -98,7 +118,12 @@ export function AutoRotate({
         </span>
         <button
           type="button"
-          onClick={() => setAuto(!auto)}
+          onClick={() =>
+            setChoice((c) => ({
+              ...c,
+              [viewingMine ? "mine" : "region"]: !auto,
+            }))
+          }
           className={`text-16 fh-44 flex cursor-pointer items-center gap-2 rounded-full pr-4.5 pl-3.5 font-bold whitespace-nowrap ${
             auto ? "bg-brand text-white" : "bg-fill/14 text-ink"
           }`}
