@@ -17,6 +17,14 @@ export type KcCurve = {
 
 export type KcPoint = { date: string; kc: number };
 
+/**
+ * 물 계수를 **글자로** 보일 때의 표시 함수 하나: 소수 둘째 자리 반올림(절반은 올림).
+ * DB(croplib-dp)는 반올림하지 않은 값을 준다 — 말풍선 · 꼬리표 · "같음" 비교는 이 함수를 쓰고, 그래프 좌표는 받은 값 그대로 쓴다.
+ */
+export const kcText = (value: number): string =>
+  // 부동소수 오차(1.005 * 100 = 100.4999…)에 흔들리지 않게 아주 작은 값을 더한다
+  (Math.round(value * 100 + 1e-9) / 100).toFixed(2);
+
 /** 시작(ini) → 발육 시작(ini) → 중기 시작(mid) → 후기 시작(mid) → 끝(end). */
 export function curvePoints(c: KcCurve): KcPoint[] {
   return [
