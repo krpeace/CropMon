@@ -178,6 +178,15 @@ function stageStarts({
   return days ? seasonDates(season.start, days).stageStarts : null;
 }
 
+/** 그날의 생육 단계 이름 (이슈 #221 계산 카드). 작기 밖이거나 모르면 null. 날짜 비교 · 더하기만. */
+export function stageNameOn(input: StatusInput): string | null {
+  const { today: date, season, labels } = input;
+  if (!season || date < season.start || date > season.end) return null;
+  const starts = stageStarts({ ...input, season });
+  if (!starts || labels.length !== starts.length) return null;
+  return labels[starts.findLastIndex((start) => start <= date)] || null;
+}
+
 export function farmStatusLine(input: StatusInput): string | null {
   const { today, season, labels } = input;
   if (!season || today > season.end) return null;

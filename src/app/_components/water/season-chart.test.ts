@@ -54,6 +54,33 @@ describe("seasonChart", () => {
   });
 });
 
+describe("월 눈금 겹침 (이슈 #221: 작기가 달 끝에 시작할 때)", () => {
+  const run = (start: string, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      date: new Date(Date.parse(start) + i * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+      etoMm: 1,
+      etcMm: 1,
+      rainMm: 0,
+      drMm: 1,
+      status: "normal" as const,
+    }));
+  const labels = (start: string, count: number) =>
+    seasonChart(run(start, count), 65, 130, start).months.map((m) => m.label);
+
+  it("첫 달이 며칠뿐이고 다음 달 글자와 붙으면 첫 달 글자를 뺀다", () => {
+    expect(labels("2026-11-28", 190).slice(0, 2)).toEqual(["12월", "1월"]);
+  });
+  it("첫 달이 보름 이상이거나 칸이 넉넉하면 둔다", () => {
+    expect(labels("2026-11-10", 190)[0]).toBe("11월");
+    expect(labels("2026-04-28", 8)).toEqual(["4월", "5월"]);
+  });
+  it("1월 1일부터 1년을 그려도 1월은 남는다", () => {
+    expect(labels("2026-01-01", 365)[0]).toBe("1월");
+  });
+});
+
 describe("dayIndexAt", () => {
   // 상자 폭 352 = 안쪽 300 + 좌우 눈금 칸 26px 씩
   it("눈금 칸을 뺀 안쪽에서 날짜 칸 번호를 찾는다", () => {

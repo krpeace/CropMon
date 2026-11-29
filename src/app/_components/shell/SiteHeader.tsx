@@ -31,6 +31,7 @@ import type {
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
 import { useFarmContext } from "./farm-context-store";
+import { useChipDot } from "./farm-dot-store";
 import { useMenus } from "./menu-store";
 import { LoginSlot } from "./LoginSlot";
 import { MobileContextBar } from "./MobileContextBar";
@@ -192,7 +193,7 @@ function SelectionBar({
   const soil = selection?.soil ?? DEFAULT_SOIL;
   const chips = listStationChips(crop, statuses, soil);
   const station = selection ? getStation(selection.stationId) : null;
-  const selectedStatus: AnyWaterStatus | null = station
+  const regionStatus: AnyWaterStatus | null = station
     ? crop === "common"
       ? (statuses?.soil?.[soil]?.[station.id] ?? null)
       : (statuses?.[crop]?.[station.id] ?? null)
@@ -200,6 +201,11 @@ function SelectionBar({
   const isNonRepSelected = Boolean(station && !station.isRepresentative);
 
   const mine = isFarmView(selection, useFarmContext().farm);
+  // 내 농장 물 화면에서는 점이 농장 판정을 따른다. 계산 반영 중이면 회색 (이슈 #221)
+  const { status: selectedStatus, pending: reflecting } = useChipDot(
+    mine,
+    regionStatus,
+  );
   const { popover, setPopover } = useSheet();
   const [anchor, setAnchor] = useState<"wide" | "compact">("wide");
   // 휴대폰(폭 1024 미만)의 작물·지역 고르기 판은 맥락 바(MobileContextBar)가 맡는다 (이슈 #155).
@@ -426,7 +432,7 @@ function SelectionBar({
                       <span
                         aria-hidden="true"
                         className={`size-2 rounded-full ${
-                          isPending
+                          isPending && !reflecting
                             ? "bg-white/55 motion-safe:animate-pulse dark:bg-white/10"
                             : selectedStatus
                               ? STATUS_DOT[selectedStatus]
@@ -438,13 +444,15 @@ function SelectionBar({
                         {station.id}
                       </span>
                       <span className="sr-only">
-                        {isFailed
-                          ? "불러오지 못함"
-                          : isPending
-                            ? "판정 불러오는 중"
-                            : selectedStatus
-                              ? anyStatusLabel(selectedStatus)
-                              : "자료 없음"}
+                        {reflecting
+                          ? "계산 반영 중"
+                          : isFailed
+                            ? "불러오지 못함"
+                            : isPending
+                              ? "판정 불러오는 중"
+                              : selectedStatus
+                                ? anyStatusLabel(selectedStatus)
+                                : "자료 없음"}
                       </span>
                     </>
                   ) : (
@@ -506,11 +514,13 @@ function SelectionBar({
                 <span
                   aria-hidden="true"
                   className={`size-2 shrink-0 rounded-full ${
-                    isPending
-                      ? "bg-fill/30 motion-safe:animate-pulse"
-                      : selectedStatus
-                        ? STATUS_DOT[selectedStatus]
-                        : "bg-fill/30"
+                    reflecting
+                      ? "bg-fill/45"
+                      : isPending
+                        ? "bg-fill/30 motion-safe:animate-pulse"
+                        : selectedStatus
+                          ? STATUS_DOT[selectedStatus]
+                          : "bg-fill/30"
                   }`}
                 />
                 {/* 지점 이름은 넘치면 "…", 지점번호는 다 들어가면 보이고 안 들어가면 통째로 숨긴다 (위 작물 버튼과 같은 방식). 데스크톱은 칸을 없애(contents) 지금 모양 그대로 */}
@@ -526,13 +536,15 @@ function SelectionBar({
                   </span>
                 </span>
                 <span className="sr-only">
-                  {isFailed
-                    ? "불러오지 못함"
-                    : isPending
-                      ? "판정 불러오는 중"
-                      : selectedStatus
-                        ? anyStatusLabel(selectedStatus)
-                        : "자료 없음"}
+                  {reflecting
+                    ? "계산 반영 중"
+                    : isFailed
+                      ? "불러오지 못함"
+                      : isPending
+                        ? "판정 불러오는 중"
+                        : selectedStatus
+                          ? anyStatusLabel(selectedStatus)
+                          : "자료 없음"}
                 </span>
                 <Icon
                   name="chevronDown"

@@ -74,6 +74,9 @@ export type BalanceRow = {
   dr_mm: number | null;
   status: string;
   filled: boolean;
+  /** 스트레스 계수(0~1)와 그것을 반영한 작물이 쓴 물 — "물 소비량 계산" 카드(이슈 #221)가 그대로 보여 준다. */
+  ks?: number | null;
+  etc_adj_mm?: number | null;
 };
 
 export type SoilTypeRow = {
@@ -133,7 +136,8 @@ export const COLUMNS = {
     "target_date,lead_day,etc_mm,etc_err_mm,rain_fcst_mm,pop_pct,rain_expected_mm,dr_center_mm,dr_early_mm,dr_late_mm,status",
   water_outlook_summary:
     "horizon_days,start_date,dr_start_mm,status_start,need_center_in,need_early_in,need_late_in,advice_net_mm,advice_gross_mm,etc_sum_mm,etc_sum_err_mm,rain_sum_mm,rain_expected_sum_mm",
-  water_balance_daily: "date,kc,eto_mm,etc_mm,rain_mm,dr_mm,status,filled",
+  water_balance_daily:
+    "date,kc,eto_mm,etc_mm,rain_mm,dr_mm,status,filled,ks,etc_adj_mm",
   soil_types: "soil_code,name_ko,is_default,is_estimated,sort_order",
   soil_water_daily:
     "date,eto_mm,rain_mm,eto_7d_mm,rain_7d_mm,dp_mm,dr_mm,taw_mm,raw_mm,aw_pct,status,days_to_dry,filled",

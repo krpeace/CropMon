@@ -30,6 +30,7 @@ export function ChartHover({
   raw,
   taw,
   days,
+  lastDate,
   children,
 }: {
   base: string;
@@ -38,6 +39,8 @@ export function ChartHover({
   raw: number;
   taw: number;
   days: SeasonDay[];
+  /** 자료가 있는 마지막 날. 그 뒤(해를 넘는 작기의 빈 칸)는 값 상자도 이동도 없다. */
+  lastDate: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -101,7 +104,7 @@ export function ChartHover({
   const onLink = (e: React.SyntheticEvent) =>
     (e.target as Element).closest("[data-hover-link]") != null;
 
-  const cur = hover && days[hover.i] ? hover : null;
+  const cur = hover && days[hover.i]?.date <= lastDate ? hover : null;
   const day = cur ? days[cur.i] : null;
   const info = cur && day ? hoverInfo(day, crop, raw) : null;
 
@@ -232,7 +235,7 @@ export function ChartHover({
         if (kind.current !== "mouse" || onLink(e)) return;
         const i = indexOf(e);
         const d = i == null ? null : days[i]?.date;
-        if (d) router.push(href(d), { scroll: false });
+        if (d && d <= lastDate) router.push(href(d), { scroll: false });
       }}
     >
       {children}

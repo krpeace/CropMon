@@ -11,9 +11,12 @@ import { STATUS_BADGE } from "../ui/status";
 export function OutlookCard({
   outlook,
   selection,
+  emptyText = "이 날의 전망 자료가 아직 없어요.",
 }: {
   outlook: Outlook | null;
   selection: Selection;
+  /** 전망이 없을 때 "자료 없음" 뒤에 적는 말. */
+  emptyText?: string;
 }) {
   const borrowed =
     outlook?.need != null && !FORECAST_CALIBRATED.includes(selection.stationId);
@@ -52,7 +55,7 @@ export function OutlookCard({
           <span className="fz-cap bg-dormant-bg text-dormant-fg mr-2 rounded-full px-2.5 py-1 font-bold">
             자료 없음
           </span>
-          이 날의 전망 자료가 아직 없어요.
+          {emptyText}
         </p>
       ) : (
         <>

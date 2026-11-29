@@ -19,6 +19,9 @@ export const yE = (v: number) => 100 - (Math.min(v, ETO_MAX) / ETO_MAX) * 92;
 export const yDr = (v: number, taw: number) => 100 - (v / taw) * 94;
 
 const EDGE = 26; // 좌우 눈금 칸(px)
+/** 첫 달이 이 날수보다 짧고, 가로 폭의 이 비율도 못 차지하면 글자가 겹친다. */
+const FIRST_MONTH_DAYS = 15;
+const FIRST_MONTH_ROOM = 0.09;
 
 /** 그래프 상자 안 x(px, 상자 왼쪽 기준) → 날짜 칸 번호. 눈금 칸을 빼고, 밖이면 양 끝에 붙인다. 날이 없으면 null. */
 export function dayIndexAt(x: number, width: number, n: number) {
@@ -202,15 +205,22 @@ export function seasonChart(
   // 고른 날이 작기 자료에 없으면(오늘처럼 아직 관측 전) 마지막 날에 표시한다
   const found = rows.findIndex((r) => r.date === selected);
   const sel = found < 0 ? rows.length - 1 : found;
-  const months: { label: string; left: string }[] = [];
-  rows.forEach((r, d) => {
-    if (d === 0 || r.date.slice(5, 7) !== rows[d - 1].date.slice(5, 7)) {
-      months.push({
-        label: `${Number(r.date.slice(5, 7))}월`,
-        left: `${(d / n) * 100}%`,
-      });
-    }
-  });
+  const starts = rows.flatMap((r, d) =>
+    d === 0 || r.date.slice(5, 7) !== rows[d - 1].date.slice(5, 7) ? [d] : [],
+  );
+  // 첫 달이 며칠뿐이라 다음 달 글자와 붙으면 첫 달 글자를 뺀다 (작기가 달 끝에 시작할 때, 이슈 #221)
+  if (
+    starts.length > 1 &&
+    starts[1] < FIRST_MONTH_DAYS &&
+    starts[1] / n < FIRST_MONTH_ROOM
+  ) {
+    starts.shift();
+  }
+  const months = starts.map((d) => ({
+    label: `${Number(rows[d].date.slice(5, 7))}월`,
+    left: `${(d / n) * 100}%`,
+    date: rows[d].date,
+  }));
   return {
     n,
     eto: line(

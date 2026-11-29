@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 
-import { daysInMonth, type StartChoice } from "@/domain/crop-settings";
+import {
+  daysInMonth,
+  startInYearOf,
+  type StartChoice,
+} from "@/domain/crop-settings";
 import { monthDay } from "@/domain/datetime";
 import { topicParticle } from "@/domain/selection";
 
@@ -24,6 +28,7 @@ export function StartSheet({
   startEvent,
   yearlyMmdd,
   initial,
+  latest,
   onPick,
   onClose,
 }: {
@@ -32,6 +37,8 @@ export function StartSheet({
   yearlyMmdd: string | null;
   /** 처음 골라 둘 달과 [올해만 | 매년]. */
   initial: { month: number; scope: StartChoice["scope"] };
+  /** 물 화면: `date`(오늘)까지만 고른다. `base` 는 지금 작기 시작일(고른 달 · 날의 연도를 정한다). */
+  latest?: { date: string; base: string };
   onPick: (choice: StartChoice) => void;
   onClose: () => void;
 }) {
@@ -41,6 +48,9 @@ export function StartSheet({
   const [scope, setScope] = useState<StartChoice["scope"]>(initial.scope);
   const yearly = yearlyMmdd ? monthDay(`2000-${yearlyMmdd}`) : null;
   const mmdd = day === null ? null : `${pad(month)}-${pad(day)}`;
+  const tooLate = (m: number, d: number) =>
+    latest !== undefined &&
+    startInYearOf(`${pad(m)}-${pad(d)}`, latest.base) > latest.date;
 
   return (
     <PickerSheet title="올해 작기 시작일" onClose={onClose}>
@@ -60,12 +70,13 @@ export function StartSheet({
                 key={m}
                 type="button"
                 aria-pressed={m === month}
+                disabled={tooLate(m, 1)}
                 onClick={() => {
                   setMonth(m);
                   setDay(null);
                   setStep("day");
                 }}
-                className={`${tile(m === month)} text-20 h-15`}
+                className={`${tile(m === month)} text-20 h-15 disabled:cursor-default disabled:opacity-35`}
               >
                 {m}월
               </button>
@@ -91,8 +102,9 @@ export function StartSheet({
                   key={d}
                   type="button"
                   aria-pressed={d === day}
+                  disabled={tooLate(month, d)}
                   onClick={() => setDay(d)}
-                  className={`${tile(d === day)} text-18 h-11`}
+                  className={`${tile(d === day)} text-18 h-11 disabled:cursor-default disabled:opacity-35`}
                 >
                   {d}
                 </button>
@@ -120,6 +132,11 @@ export function StartSheet({
               </button>
             ))}
           </div>
+          {latest && (
+            <p className="text-13 text-ink-2/80 m-0 mt-1.5 leading-snug">
+              오늘까지만 고를 수 있어요
+            </p>
+          )}
           <p className="text-13 text-ink-2/80 m-0 mt-1.5 min-h-5 leading-snug">
             {scope === "this"
               ? yearly && `내년에는 다시 ${yearly}로 시작해요`

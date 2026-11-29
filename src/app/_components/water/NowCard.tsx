@@ -1,7 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 
-import { waterNumber, waterTons } from "@/domain/display";
+import { NBSP, waterNumber, waterTons } from "@/domain/display";
 import type { Selection } from "@/domain/selection";
 import type {
   CommonNowCard as CommonNow,
@@ -45,8 +44,8 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
       {now.active && now.drMm != null && now.gauge && (
         <>
           <div className="text-19 text-ink-2/92">
-            부족한 물 <b className="text-ink">{waterTons(now.drMm)}</b> / 관수
-            시작점 {waterTons(now.rawMm)}
+            부족한 물 <b className="text-ink">{waterTons(now.drMm)}</b> /{" "}
+            {`관수${NBSP}시작점${NBSP}${waterTons(now.rawMm)}`}
           </div>
           <div className="flex flex-col gap-1.5 pt-1">
             <div
@@ -299,43 +298,6 @@ export function CommonNowCard({
         ※ 작물과 관계없이 겉토양 50 cm만 본 값이에요. 작물별 관수 판단은 작물을
         고르세요.
       </p>
-    </div>
-  );
-}
-
-/** 토성·계산근거 안내 말풍선 (시안 그대로). */
-export function SoilBubble({
-  farmHref,
-  text,
-}: {
-  farmHref: string;
-  text?: string;
-}) {
-  return (
-    <div className="flex items-end gap-2.5">
-      <Image
-        src="/brand/mon.png"
-        alt=""
-        width={165}
-        height={196}
-        className="block h-auto w-11.5 flex-none"
-      />
-      <div className="bg-bubble text-16 text-mint-ink flex-1 rounded-[20px_20px_20px_6px] px-4 py-3.5 leading-loose text-pretty">
-        {text ? (
-          text
-        ) : (
-          <>
-            토양은 양토로 계산했어요. 내 밭 토성은 회원이 되면 12종 중에서 고를
-            수 있어요{" "}
-            <Link
-              href={farmHref}
-              className="text-brand-ink hit-44 font-bold whitespace-nowrap underline"
-            >
-              미리보기
-            </Link>
-          </>
-        )}
-      </div>
     </div>
   );
 }
