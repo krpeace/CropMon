@@ -223,7 +223,9 @@ test("시작일 시트: 달 → 날(닫히지 않음) → 올해만/매년 → �
   await shot(page, info, "start-pending");
 
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
+  // 저장 뒤 작물 설정에 남는다 (11/30 시연 버그: 물 화면으로 넘어가던 것)
+  await expect(page.getByText("저장했어요")).toBeVisible();
+  await expect(page).toHaveURL(/\/farm\/crop/);
   const f = await fake(request);
   expect(f.writes.map((w) => w.method)).toEqual(["RPC"]);
   expect(f.startCalls).toEqual([`${START.slice(0, 4)}-${next.slice(5)}`]);
@@ -261,7 +263,11 @@ test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저
   await shot(page, info, "changed");
 
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/water\?/);
+  await expect(page.getByText("저장했어요")).toBeVisible();
+  await expect(page).toHaveURL(/\/farm\/crop/);
+  // 저장 뒤 다시 고치면 저장 단추를 또 누를 수 있다 (11/30 시연 버그: 두 번째 저장이 안 눌리던 것)
+  await page.getByRole("button", { name: "과실 비대기 하루 늘리기" }).click();
+  await expect(saveButton(page)).toBeEnabled();
   expect((await fake(request)).writes).toEqual([
     {
       method: "PATCH",

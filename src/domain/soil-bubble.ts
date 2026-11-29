@@ -17,7 +17,8 @@ export type SoilBubbleInput = {
   /** 작물 공통의 지금 말풍선 글. 작목 화면은 null. */
   commonText: string | null;
   /** 내 농장 작목 화면이 값을 계산한 토성. */
-  farmSoil: { basis: "farm" | "base"; name: string } | null;
+  /** `chosen` = 기본 조건 값일 때 농장에서 고른 흙 이름. */
+  farmSoil: { basis: "farm" | "base"; name: string; chosen?: string } | null;
 };
 
 export type SoilBubbleText = {
@@ -52,13 +53,17 @@ export function soilBubble({
     };
   }
   if (farmView && farmSoil) {
-    return {
-      text:
-        farmSoil.basis === "farm"
-          ? `토양은 ${farmSoil.name}로 계산했어요. 농장 설정에서 고른 흙이에요`
-          : `${LOAM}. 내 밭 흙의 종류를 알면 12종 중에서 고를 수 있어요`,
-      link: settingsLink,
-    };
+    const { basis, name, chosen } = farmSoil;
+    // 기본 조건 값인데 흙을 이미 골랐으면 "고를 수 있어요"가 아니라 언제 반영되는지 (11/30 시연 버그)
+    const text =
+      basis === "farm"
+        ? `토양은 ${name}로 계산했어요. 농장 설정에서 고른 흙이에요`
+        : !chosen
+          ? `${LOAM}. 내 밭 흙의 종류를 알면 12종 중에서 고를 수 있어요`
+          : chosen === name
+            ? `토양은 ${name}로 계산했어요. 농장 설정에서 고른 흙과 같아요`
+            : `지금은 기본 조건인 ${name}로 계산했어요. 고른 흙(${chosen})은 내 농장 값이 계산되면 반영돼요`;
+    return { text, link: settingsLink };
   }
   // 내 농장을 보는데 계산한 토성을 모른다(못 읽음) — 권하는 말 없이
   if (farmView) return plain(LOAM);
