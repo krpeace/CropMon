@@ -8,6 +8,7 @@ import {
   KC_TICKS,
   type KcCurve,
   kcGeometry,
+  kcText,
   type KcPoint,
 } from "@/domain/kc-curve";
 import type { CropFarmView, KcSet } from "@/services/crop-view";
@@ -165,7 +166,7 @@ export function WaterCalendar({
               top: `${g.y(shown.mid)}%`,
             }}
           >
-            {shown.mid.toFixed(2)}
+            {kcText(shown.mid)}
           </span>
           {today && (
             <>

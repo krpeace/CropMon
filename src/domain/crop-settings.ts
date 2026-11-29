@@ -4,6 +4,7 @@
  * 물 계수는 만들지 않는다.
  */
 import { monthDay, tenDayPeriod } from "./datetime";
+import { kcText } from "./kc-curve";
 import { addDays } from "./water-outlook";
 
 export type StageDays = [number, number, number, number];
@@ -88,8 +89,8 @@ export function peakBubble(
   adjusted: number,
   stageName: string,
 ): PeakBubble {
-  const a = standard.toFixed(2);
-  const b = adjusted.toFixed(2);
+  const a = kcText(standard);
+  const b = kcText(adjusted);
   if (a === b) return { kind: "same", text: SAME_AS_STANDARD };
   return {
     kind: "adjusted",
