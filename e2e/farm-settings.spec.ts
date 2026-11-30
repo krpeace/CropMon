@@ -112,7 +112,7 @@ test("비회원: 로그인으로 보내지 않고 잠긴 미리보기 — 칸은
   request,
 }, info) => {
   await page.goto(`${SETTINGS}?st=101&crop=apple`);
-  await expect(heading(page, "농장 설정")).toBeVisible();
+  await expect(heading(page, "내 농장 설정")).toBeVisible();
   const guest = page.getByRole("region", { name: "로그인 안내" });
   await expect(guest).toContainText("로그인하면 내 밭에 맞춰 바꿀 수 있어요");
   await expect(guest).toContainText(
@@ -157,7 +157,7 @@ test("동의 전: 미리보기와 '동의하러 가기' (동의 화면으로 강
   await request.post(`${FAKE}/scenario`, { data: { consentMode: "needed" } });
   await signIn(page, "/water?st=101");
   await page.goto(`${SETTINGS}?st=101&crop=apple`);
-  await expect(heading(page, "농장 설정")).toBeVisible();
+  await expect(heading(page, "내 농장 설정")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "동의하러 가기" }),
   ).toHaveAttribute("href", /^\/consent\?next=/);
@@ -226,8 +226,9 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
   await shot(page, info, "furrow");
 
   await saveButton(page, "농장 등록").click();
-  await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
+  // 저장(등록) 뒤 이 화면에 머문다 (이슈 #235)
   await expect(page.getByTestId("toast")).toHaveText("농장을 등록했어요");
+  expect(new URL(page.url()).pathname).toBe("/farm/settings");
 
   const { writes, kakao } = await fakeFarm(request);
   expect(writes.map((w) => w.method)).toEqual(["POST"]);
@@ -279,7 +280,7 @@ test("키 없는 길(검색 실패): 적은 주소를 그대로 두고 지점을
   await page.getByRole("button", { name: "평" }).click();
   await page.getByRole("textbox", { name: "관수 면적" }).fill("300");
   await saveButton(page, "농장 등록").click();
-  await expect(page).toHaveURL(/\/water\?/);
+  await expect(page.getByTestId("toast")).toHaveText("농장을 등록했어요");
   expect((await fakeFarm(request)).writes[0].body).toMatchObject({
     address: "검색 실패 주소 1",
     lat: null,
@@ -316,13 +317,13 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
     },
   });
   await openSettings(page);
-  await expect(heading(page, "농장 설정")).toBeVisible();
+  await expect(heading(page, "내 농장 설정")).toBeVisible();
   await expect(page.getByText("필수")).toHaveCount(0);
   await expect(
-    page.getByRole("link", {
-      name: "작기 시작일 4월 1일 · 작물 설정에서 바꿔요 ›",
+    page.getByRole("button", {
+      name: "작기 시작일 4월 1일 · 올해 작기에서 바꿔요 ›",
     }),
-  ).toHaveAttribute("href", /^\/farm\/crop/);
+  ).toBeVisible();
   await expect(saveButton(page)).toBeDisabled();
 
   await openBowl(page);
@@ -358,7 +359,8 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await page.getByRole("button", { name: "m²" }).click();
 
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
+  await expect(page.getByTestId("toast")).toHaveText("저장했어요");
+  expect(new URL(page.url()).pathname).toBe("/farm/settings");
   expect((await fakeFarm(request)).writes).toEqual([
     { method: "PATCH", body: { zr_m: 0.8 } },
   ]);
@@ -382,7 +384,7 @@ test("작형과 뿌리 깊이를 함께 바꾸면 두 번에 나눠 저장해 �
     .getByRole("button", { name: /^0\.3 m/ })
     .click();
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/water\?/);
+  await expect(page.getByTestId("toast")).toHaveText("저장했어요");
   const { writes } = await fakeFarm(request);
   expect(writes.map((w) => Object.keys(w.body))).toEqual([
     [
@@ -612,12 +614,14 @@ test("권하기 카드: 농장을 등록한 회원에게는 없고, 비회원은
   await expect(page.getByText(PROMO)).toHaveCount(0);
 });
 
-test("사용자 메뉴 '농장 설정'은 지금 화면을 from 으로 싣고, 데모 화면의 '내 밭에 맞추기'도 같은 곳", async ({
+test("사용자 메뉴 '내 농장 설정'은 지금 화면을 from 으로 싣고, 데모 화면의 '내 밭에 맞추기'도 같은 곳", async ({
   page,
 }) => {
   await signIn(page, "/water?st=101&crop=apple");
   await page.locator("header").getByRole("button", { name: "내 계정" }).click();
-  await sheet(page, "내 계정").getByRole("link", { name: "농장 설정" }).click();
+  await sheet(page, "내 계정")
+    .getByRole("link", { name: /^내 농장 설정/ })
+    .click();
   await expect(heading(page, "농장 등록")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("from")).toContain("/water");
 

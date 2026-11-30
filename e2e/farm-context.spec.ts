@@ -275,7 +275,7 @@ test("설정 · 더보기 화면의 주소는 바꾸지 않고, 거기서 누르
   await seedFarm(request);
   await signIn(page, "/farm/settings");
   await expect(
-    page.getByRole("heading", { level: 1, name: "농장 설정" }),
+    page.getByRole("heading", { level: 1, name: "내 농장 설정" }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/farm\/settings$/);
 
@@ -321,7 +321,9 @@ test("미등록 회원: 기본값은 그대로, 시트 맨 위 '내 농장 등�
     .click();
   await page.getByRole("textbox", { name: "관수 면적" }).fill("3300");
   await page.getByRole("button", { name: "농장 등록", exact: true }).click();
-  // 새로고침 없이: 저장 뒤 맥락을 다시 읽는다
+  // 등록 뒤 이 화면에 머문다 (#235). 새로고침 없이: 저장 뒤 맥락을 다시 읽어, 물 탭으로 가면 내 농장이 기본
+  await expect(page.getByTestId("toast")).toHaveText("농장을 등록했어요");
+  await tab(page, "물").click();
   await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
   await expect(chipHouse(page)).toHaveCount(1);
 });

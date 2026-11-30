@@ -429,7 +429,12 @@ test("확인 줄 [다른 날이었어요]: 올해만 · 오늘까지 → 저장 
   const picked = add(TODAY, -3);
   const month = Number(picked.slice(5, 7));
   const day = Number(picked.slice(8));
-  await sheet.getByRole("button", { name: `${month}월`, exact: true }).click();
+  // 한 시트 (이슈 #235): 작기 시작 달에서 열리고, 고를 날의 달까지 [다음 달]
+  let shown = Number(FRESH.start_date.slice(5, 7));
+  while (shown !== month) {
+    await sheet.getByRole("button", { name: "다음 달" }).click();
+    shown = (shown % 12) + 1;
+  }
   await expect(
     sheet.getByRole("button", { name: "올해만 이 날로" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -438,12 +443,14 @@ test("확인 줄 [다른 날이었어요]: 올해만 · 오늘까지 → 저장 
   if (tomorrow.slice(0, 7) === picked.slice(0, 7)) {
     await expect(
       sheet.getByRole("button", {
-        name: String(Number(tomorrow.slice(8))),
+        name: ko(tomorrow),
         exact: true,
       }),
     ).toBeDisabled();
   }
-  await sheet.getByRole("button", { name: String(day), exact: true }).click();
+  await sheet
+    .getByRole("button", { name: `${month}월 ${day}일`, exact: true })
+    .click();
   await shot(page, info, "confirm-sheet");
   await sheet
     .getByRole("button", { name: `${month}월 ${day}일로 고르기` })

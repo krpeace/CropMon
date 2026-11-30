@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
   daysInMonth,
@@ -13,15 +13,15 @@ import { topicParticle } from "@/domain/selection";
 import { PickerSheet } from "../settings/PickerSheet";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const TILE =
-  "rounded-row flex cursor-pointer items-center justify-center font-bold tabular-nums";
-const tile = (on: boolean) =>
-  `${TILE} ${on ? "bg-brand-ink text-card" : "bg-tile text-ink"}`;
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+const NAV =
+  "bg-tile text-brand-ink text-20 flex size-11 flex-none cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-default disabled:opacity-35";
 
 /**
- * 올해 작기 시작일 시트 (이슈 #219): ① 달 12칸 → ② 날 칸 → "올해만 이 날로 / 매년 이 날로" + [○월 ○일로 고르기].
- * 날을 눌러도 닫히지 않는다. 연도는 받지 않고 2월은 28일까지다. 범위(기본 ±60일)는 저장할 때 DB 가 검사한다.
- * 150% 에서도 한 화면에 들어가게 칸 높이는 글씨를 따라 크게 늘리지 않는다.
+ * 올해 작기 시작일 시트 — **한 시트** (이슈 #235, 시안 v0.4.8 13절. 예전 #219 의 ① 달 → ② 날 두 단계를 합침):
+ * 제목 · (있으면) 작은 그래프 · 한 달 날짜(앞 달 / 다음 달) · 올해만/매년 · [○월 ○일로 고르기].
+ * 날을 눌러도 닫히지 않는다. 2월은 28일까지다(연도를 받지 않는 "MM-DD"). 요일 자리는 `yearOf` 해의 달력에 맞춘다.
+ * 범위(기본 ±60일)는 저장할 때 DB 가 검사한다. 물 화면(`latest`)은 오늘까지만 고른다.
  */
 export function StartSheet({
   cropName,
@@ -29,129 +29,148 @@ export function StartSheet({
   yearlyMmdd,
   initial,
   latest,
+  yearOf,
+  graph,
   onPick,
   onClose,
 }: {
   cropName: string;
   startEvent: string;
   yearlyMmdd: string | null;
-  /** 처음 골라 둘 달과 [올해만 | 매년]. */
-  initial: { month: number; scope: StartChoice["scope"] };
+  /** 처음 보여 줄 달 · (있으면) 골라 둘 날과 [올해만 | 매년]. */
+  initial: { month: number; day?: number; scope: StartChoice["scope"] };
   /** 물 화면: `date`(오늘)까지만 고른다. `base` 는 지금 작기 시작일(고른 달 · 날의 연도를 정한다). */
   latest?: { date: string; base: string };
+  /** 요일 자리를 맞출 날짜(그 해). 없으면 `latest.base`, 그것도 없으면 요일 줄 없이. */
+  yearOf?: string;
+  /** 시트 위의 작은 물 소비 달력. */
+  graph?: ReactNode;
   onPick: (choice: StartChoice) => void;
   onClose: () => void;
 }) {
   const [month, setMonth] = useState(initial.month);
-  const [step, setStep] = useState<"month" | "day">("month");
-  const [day, setDay] = useState<number | null>(null);
+  const [picked, setPicked] = useState<{ m: number; d: number } | null>(
+    initial.day ? { m: initial.month, d: initial.day } : null,
+  );
   const [scope, setScope] = useState<StartChoice["scope"]>(initial.scope);
   const yearly = yearlyMmdd ? monthDay(`2000-${yearlyMmdd}`) : null;
-  const mmdd = day === null ? null : `${pad(month)}-${pad(day)}`;
   const tooLate = (m: number, d: number) =>
     latest !== undefined &&
     startInYearOf(`${pad(m)}-${pad(d)}`, latest.base) > latest.date;
+  const base = yearOf ?? latest?.base;
+  // 요일 자리: 그 해 그 달 1일의 요일만큼 비운다 (날짜 더하기 없음)
+  const lead = base
+    ? new Date(
+        Date.UTC(
+          Number(startInYearOf(`${pad(month)}-01`, base).slice(0, 4)),
+          month - 1,
+          1,
+        ),
+      ).getUTCDay()
+    : 0;
+  const mmdd = picked ? `${pad(picked.m)}-${pad(picked.d)}` : null;
 
   return (
     <PickerSheet title="올해 작기 시작일" onClose={onClose}>
-      <p className="text-14 text-ink-2/85 m-0 mb-2 leading-snug">
+      <p className="text-14 text-ink-2/85 m-0 mb-1.5 leading-snug">
         {cropName}
         {topicParticle(cropName)} {startEvent}부터 작기를 세요
         {yearly && ` · 매년 기본 ${yearly}`}
       </p>
-      {step === "month" ? (
-        <>
-          <p className="text-15 text-ink-2/85 m-0 mb-1.5 font-bold">
-            ① 달을 골라요
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={m === month}
-                disabled={tooLate(m, 1)}
-                onClick={() => {
-                  setMonth(m);
-                  setDay(null);
-                  setStep("day");
-                }}
-                className={`${tile(m === month)} text-20 h-15 disabled:cursor-default disabled:opacity-35`}
-              >
-                {m}월
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="text-15 text-ink-2/85 m-0 mb-1.5 flex items-center gap-2 font-bold">
-            <button
-              type="button"
-              onClick={() => setStep("month")}
-              className="text-brand-ink hit-44 cursor-pointer font-bold"
+      {graph && <div className="rounded-box bg-tile mb-2 p-2">{graph}</div>}
+      <div className="mb-1 flex items-center gap-2">
+        <button
+          type="button"
+          aria-label="앞 달"
+          disabled={month <= 1}
+          onClick={() => setMonth((m) => m - 1)}
+          className={NAV}
+        >
+          ‹
+        </button>
+        <b className="text-19 flex-1 text-center">{month}월</b>
+        <button
+          type="button"
+          aria-label="다음 달"
+          disabled={month >= 12 || tooLate(month + 1, 1)}
+          onClick={() => setMonth((m) => m + 1)}
+          className={NAV}
+        >
+          ›
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {base &&
+          WEEKDAYS.map((w) => (
+            <span
+              key={w}
+              aria-hidden="true"
+              className="text-12 text-ink-2/70 text-center"
             >
-              ‹ {month}월
-            </button>
-            ② 날을 골라요
-          </p>
-          <div className="grid grid-cols-6 gap-1.5">
-            {Array.from({ length: daysInMonth(month) }, (_, i) => i + 1).map(
-              (d) => (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={d === day}
-                  disabled={tooLate(month, d)}
-                  onClick={() => setDay(d)}
-                  className={`${tile(d === day)} text-18 h-11 disabled:cursor-default disabled:opacity-35`}
-                >
-                  {d}
-                </button>
-              ),
-            )}
-          </div>
-          <div
-            role="group"
-            aria-label="언제부터"
-            className="bg-fill/14 mt-2.5 flex gap-0.5 rounded-[14px] p-0.75"
-          >
-            {(["this", "yearly"] as const).map((s) => (
+              {w}
+            </span>
+          ))}
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={`lead-${i}`} aria-hidden="true" />
+        ))}
+        {Array.from({ length: daysInMonth(month) }, (_, i) => i + 1).map(
+          (d) => {
+            const on = picked?.m === month && picked.d === d;
+            return (
               <button
-                key={s}
+                key={d}
                 type="button"
-                aria-pressed={scope === s}
-                onClick={() => setScope(s)}
-                className={`text-15 min-h-11 flex-1 cursor-pointer rounded-[11px] font-bold ${
-                  scope === s
-                    ? "bg-seg text-ink shadow-segment"
-                    : "text-ink-2/80"
+                aria-label={`${month}월 ${d}일`}
+                aria-pressed={on}
+                disabled={tooLate(month, d)}
+                onClick={() => setPicked({ m: month, d })}
+                className={`rounded-row text-17 flex h-10 cursor-pointer items-center justify-center font-bold tabular-nums disabled:cursor-default disabled:opacity-35 ${
+                  on ? "bg-brand-ink text-card" : "text-ink"
                 }`}
               >
-                {s === "this" ? "올해만 이 날로" : "매년 이 날로"}
+                {d}
               </button>
-            ))}
-          </div>
-          {latest && (
-            <p className="text-13 text-ink-2/80 m-0 mt-1.5 leading-snug">
-              오늘까지만 고를 수 있어요
-            </p>
-          )}
-          <p className="text-13 text-ink-2/80 m-0 mt-1.5 min-h-5 leading-snug">
-            {scope === "this"
-              ? yearly && `내년에는 다시 ${yearly}로 시작해요`
-              : "내년부터도 이 날로 시작해요"}
-          </p>
+            );
+          },
+        )}
+      </div>
+      <div
+        role="group"
+        aria-label="언제부터"
+        className="bg-fill/14 mt-2 flex gap-0.5 rounded-[14px] p-0.75"
+      >
+        {(["this", "yearly"] as const).map((s) => (
           <button
+            key={s}
             type="button"
-            disabled={mmdd === null}
-            onClick={() => mmdd && onPick({ scope, mmdd })}
-            className="bg-brand-ink text-card text-18 fh-52 mt-1.5 w-full cursor-pointer rounded-full font-bold disabled:cursor-default disabled:opacity-45"
+            aria-pressed={scope === s}
+            onClick={() => setScope(s)}
+            className={`text-15 min-h-11 flex-1 cursor-pointer rounded-[11px] font-bold ${
+              scope === s ? "bg-seg text-ink shadow-segment" : "text-ink-2/80"
+            }`}
           >
-            {day === null ? "날을 골라 주세요" : `${month}월 ${day}일로 고르기`}
+            {s === "this" ? "올해만 이 날로" : "매년 이 날로"}
           </button>
-        </>
+        ))}
+      </div>
+      {latest && (
+        <p className="text-13 text-ink-2/80 m-0 mt-1.5 leading-snug">
+          오늘까지만 고를 수 있어요
+        </p>
       )}
+      <p className="text-13 text-ink-2/80 m-0 mt-1 min-h-5 leading-snug">
+        {scope === "this"
+          ? yearly && `내년에는 다시 ${yearly}로 시작해요`
+          : "내년부터도 이 날로 시작해요"}
+      </p>
+      <button
+        type="button"
+        disabled={mmdd === null}
+        onClick={() => mmdd && onPick({ scope, mmdd })}
+        className="bg-brand-ink text-card text-18 fh-52 mt-1 w-full cursor-pointer rounded-full font-bold disabled:cursor-default disabled:opacity-45"
+      >
+        {picked ? `${picked.m}월 ${picked.d}일로 고르기` : "날을 골라 주세요"}
+      </button>
     </PickerSheet>
   );
 }

@@ -29,17 +29,21 @@ const updatedText = (at: string | null) => {
  * 물 소비 달력의 그래프 · 말풍선 · 출처 (이슈 #219, 결정 0079). **물 계수를 만들지 않는다** —
  * `view.curve`(DB 꼭짓점)가 있으면 그 값, 없으면 저장된 재배 방식의 표값(`crop_kc_sets`)을 다섯 점에 놓고 잇는다.
  * `shown` 은 지금 그리는 선, `faded` 는 저장 전(옛 그림을 흐리게)이다.
+ * 「내 농장 설정」(이슈 #235)에서는 그래프만 탭 아래에 붙여 두고(`compact` 358×122 쯤), 범례 · 말풍선 · 출처는
+ * `WaterCalendarNotes` 가 아래 칸에 그린다.
  */
 export function WaterCalendar({
   view,
   shown,
   savedSet,
   faded,
+  compact = false,
 }: {
   view: CropFarmView;
   shown: KcCurve;
   savedSet: KcSet;
   faded: boolean;
+  compact?: boolean;
 }) {
   const vertex = view.curve;
   const points = curvePoints(shown);
@@ -66,23 +70,15 @@ export function WaterCalendar({
   })();
   const marks = [shown.dates.dev, shown.dates.mid, shown.dates.late];
   const edges = [shown.dates.start, ...marks, shown.dates.end].map(g.x);
-  const bubble = vertex
-    ? peakBubble(
-        savedSet.mid,
-        vertex.mid,
-        view.season.stageLabels[2] ?? STAGE_FAO[2],
-      )
-    : null;
-  const provisional = vertex !== null && (!vertex.midFinal || !vertex.endFinal);
 
   return (
     <div className="relative flex flex-col gap-2.5">
       <div
         data-testid="kc-calendar"
         data-faded={faded ? "true" : "false"}
-        className={`flex flex-col gap-2.5 ${faded ? "opacity-35" : ""}`}
+        className={`flex flex-col ${compact ? "gap-1" : "gap-2.5"} ${faded ? "opacity-35" : ""}`}
       >
-        <div className="relative mt-6 ml-7 h-37.5">
+        <div className={`relative mt-6 ml-7 ${compact ? "h-19" : "h-37.5"}`}>
           {KC_TICKS.map((v) => (
             <span
               key={v}
@@ -199,69 +195,99 @@ export function WaterCalendar({
             </span>
           ))}
         </div>
-        <div className="bg-fill/10 relative ml-7 h-7 overflow-hidden rounded-[9px]">
-          {STAGE_FAO.map((name, i) => (
-            <span
-              key={name}
-              className={`fz-cap text-12 border-card absolute inset-y-0 flex items-center justify-center overflow-hidden border-l font-bold whitespace-nowrap ${
-                i === 2 ? "bg-emerald/20" : ""
-              }`}
-              style={{
-                left: `${edges[i]}%`,
-                width: `${edges[i + 1] - edges[i]}%`,
-              }}
-            >
-              {name}
-            </span>
-          ))}
-        </div>
-        <div className="text-13 text-ink-2/88 flex flex-col gap-1">
-          <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="bg-brand-ink h-0.75 w-4.5" />
-            {savedSet.name} (저장된 값)
-          </span>
-          {others.length > 0 && (
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true" className="bg-ink-2/45 h-0.5 w-4.5" />
-              다른 재배 방식 (비교)
-            </span>
-          )}
-        </div>
-        {provisional && (
-          <p className="text-13 text-ink-2/80 m-0 leading-snug">
-            {PROVISIONAL_NOTE}
-          </p>
+        {!compact && (
+          <>
+            <div className="bg-fill/10 relative ml-7 h-7 overflow-hidden rounded-[9px]">
+              {STAGE_FAO.map((name, i) => (
+                <span
+                  key={name}
+                  className={`fz-cap text-12 border-card absolute inset-y-0 flex items-center justify-center overflow-hidden border-l font-bold whitespace-nowrap ${
+                    i === 2 ? "bg-emerald/20" : ""
+                  }`}
+                  style={{
+                    left: `${edges[i]}%`,
+                    width: `${edges[i + 1] - edges[i]}%`,
+                  }}
+                >
+                  {name}
+                </span>
+              ))}
+            </div>
+          </>
         )}
-        <div className="rounded-box bg-tile flex flex-col gap-0.5 px-3.5 py-3">
-          {bubble === null ? (
-            <span className="text-14 text-ink-2/85">
-              {view.calcPhase === "pending"
-                ? `${NO_VERTEX_NOTE} · ${CALC_DURATION}`
-                : NO_VERTEX_NOTE}
-            </span>
-          ) : bubble.kind === "same" ? (
-            <span className="text-14 text-ink-2/85">{bubble.text}</span>
-          ) : (
-            <>
-              <span className="text-14 text-ink-2/85 font-bold">
-                {bubble.title}
-              </span>
-              <b className="text-17 tabular-nums">{bubble.line}</b>
-              <span className="text-14 text-ink-2/85">{bubble.text}</span>
-            </>
-          )}
-        </div>
-        <p className="text-13 text-ink-2/75 m-0">
-          {vertex
-            ? `FAO-56 · ${view.stationLabel} 기상 보정 · ${updatedText(view.updated)}`
-            : "FAO-56 표준값"}
-        </p>
       </div>
       {faded && (
-        <span className="bg-card shadow-panel text-16 absolute top-20 left-1/2 -translate-x-1/2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap">
+        <span
+          className={`bg-card shadow-panel text-16 absolute left-1/2 -translate-x-1/2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap ${compact ? "top-8" : "top-20"}`}
+        >
           저장하면 다시 그려요
         </span>
       )}
+    </div>
+  );
+}
+
+/** 물 소비 달력의 범례 · 잠정 안내 · 말풍선 · 출처 (프로젝트 규칙 6). 그래프와 떨어져 있어도 같은 값을 말한다. */
+export function WaterCalendarNotes({
+  view,
+  savedSet,
+}: {
+  view: CropFarmView;
+  savedSet: KcSet;
+}) {
+  const vertex = view.curve;
+  const others = view.kcSets.filter((k) => k.kcSetId !== savedSet.kcSetId);
+  const bubble = vertex
+    ? peakBubble(
+        savedSet.mid,
+        vertex.mid,
+        view.season.stageLabels[2] ?? STAGE_FAO[2],
+      )
+    : null;
+  const provisional = vertex !== null && (!vertex.midFinal || !vertex.endFinal);
+  return (
+    <div data-testid="kc-notes" className="flex flex-col gap-2.5">
+      <div className="text-13 text-ink-2/88 flex flex-col gap-1">
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className="bg-brand-ink h-0.75 w-4.5" />
+          {savedSet.name} (저장된 값)
+        </span>
+        {others.length > 0 && (
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="bg-ink-2/45 h-0.5 w-4.5" />
+            다른 재배 방식 (비교)
+          </span>
+        )}
+      </div>
+      {provisional && (
+        <p className="text-13 text-ink-2/80 m-0 leading-snug">
+          {PROVISIONAL_NOTE}
+        </p>
+      )}
+      <div className="rounded-box bg-tile flex flex-col gap-0.5 px-3.5 py-3">
+        {bubble === null ? (
+          <span className="text-14 text-ink-2/85">
+            {view.calcPhase === "pending"
+              ? `${NO_VERTEX_NOTE} · ${CALC_DURATION}`
+              : NO_VERTEX_NOTE}
+          </span>
+        ) : bubble.kind === "same" ? (
+          <span className="text-14 text-ink-2/85">{bubble.text}</span>
+        ) : (
+          <>
+            <span className="text-14 text-ink-2/85 font-bold">
+              {bubble.title}
+            </span>
+            <b className="text-17 tabular-nums">{bubble.line}</b>
+            <span className="text-14 text-ink-2/85">{bubble.text}</span>
+          </>
+        )}
+      </div>
+      <p className="text-13 text-ink-2/75 m-0">
+        {vertex
+          ? `FAO-56 · ${view.stationLabel} 기상 보정 · ${updatedText(view.updated)}`
+          : "FAO-56 표준값"}
+      </p>
     </div>
   );
 }
