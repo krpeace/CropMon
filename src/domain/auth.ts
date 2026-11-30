@@ -20,6 +20,8 @@ export const LOGIN_REQUIRED_PATHS: readonly string[] = ["/account", "/consent"];
 export const MEMBERS_ONLY_PATHS: readonly string[] = [
   "/farm/settings",
   "/farm/crop",
+  // 알림 센터 · 알림 설정 (이슈 #240) — 비회원도 보지만 회원제를 켰을 때만 있다
+  "/notifications",
   ...LOGIN_REQUIRED_PATHS,
 ];
 

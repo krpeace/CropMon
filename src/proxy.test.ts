@@ -401,6 +401,8 @@ describe("proxy — 스위치 끔: 로그인 필요 목록은 없는 주소로 �
       "/consent?next=%2Fwater",
       "/farm/settings",
       "/farm/crop",
+      "/notifications",
+      "/notifications/settings",
       "/%61ccount",
     ]) {
       const res = await proxy(get(path, COOKIE));

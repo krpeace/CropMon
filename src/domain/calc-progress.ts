@@ -30,6 +30,9 @@ export function calcDoneNotice(
 
 /* ── 진행 부품 (이슈 #239, 시안 15절) ── */
 
+/** 저장 바의 끝 · 실패 칩이 평소 글로 돌아가기까지 (긴 잠깐 알림과 같은 길이, #240). 결과는 알림 센터에 남는다. */
+export const BAR_RESULT_MS = 7_000;
+
 /** 「보통」 구간의 끝이자 막대가 다 차는 때. 넘으면 늦어짐. */
 export const CALC_SLOW_MS = 4 * 60_000;
 

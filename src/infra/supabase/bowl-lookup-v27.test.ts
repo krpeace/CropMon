@@ -29,10 +29,11 @@ const body =
   )?.[1] ?? "";
 
 describe("farm_bowl_lookup 표 (v2.7)", () => {
-  it("마이그레이션 파일이 있고 가장 마지막 파일이다", () => {
+  it("마이그레이션 파일이 있고 바로 뒤는 v2.8 이다 (그 사이에 다른 파일 없음)", () => {
     expect(SQL.length).toBeGreaterThan(0);
-    expect(readdirSync(join(ROOT, "supabase/migrations")).sort().at(-1)).toBe(
-      NAME,
+    const files = readdirSync(join(ROOT, "supabase/migrations")).sort();
+    expect(files[files.indexOf(NAME) + 1]).toBe(
+      "20261201000000_data_contract_v2_8_notifications.sql",
     );
   });
 

@@ -216,6 +216,9 @@ const EXTRA_SCREENS: Record<string, ScreenContext> = {
   // 회원 정보 · 회원 탈퇴 확인 (이슈 #195)
   "/account": { kind: "title", title: "회원 정보", back: true },
   "/account/withdraw": { kind: "title", title: "회원 탈퇴", back: true },
+  // 알림 센터 · 알림 설정 (이슈 #240)
+  "/notifications": { kind: "title", title: "알림", back: true },
+  "/notifications/settings": { kind: "title", title: "알림 설정", back: true },
 };
 
 /**

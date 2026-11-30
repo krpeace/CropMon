@@ -571,30 +571,34 @@ test.describe("알리기 카드를 그대로 두고", () => {
   // 공통 준비가 넣는 "글씨 크기 카드 닫음" 기록을 끈다
   test.use({ showNotice: true });
 
-  test("권하기 카드: 미등록 회원의 종합 · 물 맨 위, 닫으면 다시 안 뜨고 글씨 크기 카드가 이어진다", async ({
+  test("권하기 카드: 미등록 회원의 물 맨 위(종합의 카드는 알림 센터로 옮김), 닫으면 다시 안 뜬다", async ({
     page,
   }, info) => {
+    // 켠 서버의 종합에는 알리기 카드가 없다 (이슈 #240, 결정 0085)
     await signIn(page, "/?st=101&crop=apple");
-    await expect(page.getByText(PROMO)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(PROMO)).toBeHidden();
     await expect(page.getByText(FONT)).toBeHidden();
-    await expect(
-      page.getByRole("link", { name: "농장 등록", exact: true }),
-    ).toHaveAttribute(
-      "href",
-      `${SETTINGS}?from=${encodeURIComponent("/?st=101&crop=apple")}`,
-    );
-    await shot(page, info, "promo-home");
 
     await page.goto("/water?st=101&crop=apple");
     await expect(page.getByText(PROMO)).toBeVisible();
+    await expect(
+      page
+        .locator('[data-notice="farmPromo"]')
+        .getByRole("link", { name: "농장 등록", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      `${SETTINGS}?from=${encodeURIComponent("/water?st=101&crop=apple")}`,
+    );
+    await shot(page, info, "promo-water");
+
     await page
       .locator('[data-notice="farmPromo"]')
       .getByRole("button", { name: "닫기" })
       .click();
     await expect(page.getByText(PROMO)).toBeHidden();
-    await page.goto("/?st=101&crop=apple");
+    await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(page.getByText(FONT)).toBeVisible();
     await expect(page.getByText(PROMO)).toHaveCount(0);
   });
 });
