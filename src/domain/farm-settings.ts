@@ -340,9 +340,15 @@ export type Bowl = {
   /** 흐리게(22%). */
   faded: boolean;
   pill: string | null;
-  /** 숫자의 출처: 내 농장 계산 결과 · 기본 계산 조건. */
-  basis: "farm" | "base" | null;
+  /** 숫자의 출처: 내 농장 계산 결과 · 기본 계산 조건 · 저장 전 미리보기(물그릇 값 표, #238). */
+  basis: "farm" | "base" | "preview" | null;
+  /** 저장 전 미리보기일 때만: 바꾸기 전에 보이던 숫자(없으면 저장된 흙 · 뿌리의 표 값). */
+  preview?: { saved: TawRaw | null };
 };
+
+/** 물그릇 값 표(`farm_bowl_lookup`)의 열쇠: 작물 | 흙 | 뿌리 깊이(소수 한 자리). */
+export const bowlKey = (cropId: string, soilCode: string, zrM: number) =>
+  `${cropId}|${soilCode}|${zrM.toFixed(1)}`;
 
 export const PILL_RECALC = "저장하면 다시 계산해요";
 export const PILL_FIRST = "저장하면 계산해요";
@@ -374,9 +380,25 @@ export function bowlState(i: {
   calcOk: boolean;
   farmValue: TawRaw | null;
   baseValue: TawRaw | null;
+  /** 지금 고른 작물 · 흙 · 뿌리 깊이의 표 값 (#238). 줄이 없거나 못 읽으면 null. */
+  lookup?: TawRaw | null;
+  /** 저장된 작물 · 흙 · 뿌리 깊이의 표 값. */
+  savedLookup?: TawRaw | null;
 }): Bowl {
   const basis = i.registered ? "farm" : "base";
   const value = i.registered ? i.farmValue : i.isCommon ? null : i.baseValue;
+  // 저장 전 미리보기 (#238): 바꾼 조합의 줄이 표에 있으면 그 값 그대로 — 새 숫자를 만들지 않는다
+  const isDefaultInput = i.soilCode === "loam" && i.zrM === null;
+  const changed = i.registered ? i.soilOrRootDirty : !isDefaultInput;
+  if (changed && i.lookup) {
+    return {
+      value: i.lookup,
+      faded: false,
+      pill: null,
+      basis: "preview",
+      preview: { saved: value ?? i.savedLookup ?? null },
+    };
+  }
   const show = (faded: boolean, pill: string | null): Bowl => ({
     value,
     faded,

@@ -16,6 +16,18 @@ import {
 import type { FarmDictionary } from "@/services/farm-view";
 
 import { Icon } from "../../ui/Icon";
+import { useTween } from "../../ui/use-tween";
+
+const tawKey = (v: { taw: number; raw: number } | null) =>
+  v ? `${v.taw}|${v.raw}` : "none";
+const mixTaw = (
+  a: { taw: number; raw: number } | null,
+  b: { taw: number; raw: number } | null,
+  t: number,
+) =>
+  a && b
+    ? { taw: a.taw + (b.taw - a.taw) * t, raw: a.raw + (b.raw - a.raw) * t }
+    : b;
 
 /** 그릇 높이(px): 최대 저장량에 비례해 보여 주기만 한다(130 mm 가 234px). */
 const bowlHeight = (taw: number) => Math.max(72, Math.min(236, taw * 1.8));
@@ -63,6 +75,10 @@ export function SoilRootCard({
   const soil = dictionary.soils.find((s) => s.code === input.soilCode);
   const isDefault = input.soilSource === "default" && input.zrM === null;
   const value = bowl.value;
+  // 그릇 높이 · 관수 시작점 선만 옮겨 그린다(0.56초, 움직임 줄이기는 바로). 숫자 글자는 처음부터 끝 값 (#238 · #245)
+  const drawn = useTween(value, tawKey, mixTaw, 560) ?? value;
+  const saved = bowl.preview?.saved ?? null;
+  const diff = saved && value ? value.taw - saved.taw : 0;
 
   return (
     <section
@@ -106,27 +122,60 @@ export function SoilRootCard({
               data-faded={bowl.faded ? "true" : "false"}
               className={`flex flex-col gap-3 ${bowl.faded ? "opacity-22" : ""}`}
             >
-              <div className="flex min-h-59 items-end gap-4">
-                <div
-                  aria-hidden="true"
-                  className="border-ink-2/45 relative w-21 flex-none overflow-hidden rounded-b-[18px] border-2 border-t-0 bg-[linear-gradient(to_bottom,rgb(0_122_255/0.18),rgb(0_122_255/0.42))]"
-                  style={{ height: value ? bowlHeight(value.taw) : 236 }}
+              {bowl.preview && (
+                <span
+                  data-testid="bowl-preview-chip"
+                  className="bg-lime/30 text-brand-ink text-12 fz-cap flex items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 font-bold"
                 >
-                  {value && value.taw > 0 && (
-                    <span
-                      className="border-warn absolute inset-x-0 border-t-3 border-dashed"
-                      style={{ top: `${(value.raw / value.taw) * 100}%` }}
+                  <span
+                    aria-hidden="true"
+                    className="bg-brand-ink motion-safe:animate-kc-blink size-1.75 rounded-full"
+                  />
+                  저장 전 미리보기
+                </span>
+              )}
+              <div className="flex min-h-59 items-end gap-4">
+                <div className="relative flex-none">
+                  {saved && (
+                    // 바꾸기 전(저장된) 그릇 — 회색 점선
+                    <div
+                      aria-hidden="true"
+                      data-testid="bowl-ghost"
+                      className="border-ink-2/50 absolute bottom-0 left-0 w-21 rounded-b-[18px] border-2 border-t-0 border-dashed"
+                      style={{ height: bowlHeight(saved.taw) }}
                     />
                   )}
+                  <div
+                    aria-hidden="true"
+                    className="border-ink-2/45 relative w-21 overflow-hidden rounded-b-[18px] border-2 border-t-0 bg-[linear-gradient(to_bottom,rgb(0_122_255/0.18),rgb(0_122_255/0.42))]"
+                    style={{ height: drawn ? bowlHeight(drawn.taw) : 236 }}
+                  >
+                    {drawn && drawn.taw > 0 && (
+                      <span
+                        className="border-warn absolute inset-x-0 border-t-3 border-dashed"
+                        style={{ top: `${(drawn.raw / drawn.taw) * 100}%` }}
+                      />
+                    )}
+                  </div>
                 </div>
                 {value && (
                   <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
                     <span className="text-14 text-ink-2/85">
                       토양수분 최대 저장량
                     </span>
-                    <b className="text-24 tabular-nums">
+                    <b data-testid="bowl-taw" className="text-24 tabular-nums">
                       {waterTons(value.taw)}
                     </b>
+                    {saved && (
+                      <span
+                        data-testid="bowl-saved"
+                        className="text-14 text-ink-2/85"
+                      >
+                        저장된 값 {waterTons(saved.taw)}
+                        {diff !== 0 &&
+                          ` · ${diff > 0 ? "+" : "−"}${waterTons(Math.abs(diff))}`}
+                      </span>
+                    )}
                     <FarmTotal mm={value.taw} area={farmAreaM2} />
                     <b className="text-17 text-warn mt-3">
                       관수 시작점 {waterTons(value.raw)}
@@ -139,14 +188,18 @@ export function SoilRootCard({
                 )}
               </div>
               <p className="text-14 text-ink-2/85 m-0 leading-snug">
-                {value && basisInput && (
-                  <BasisLine
-                    input={basisInput}
-                    dictionary={dictionary}
-                    base={bowl.basis === "base"}
-                    calculated={bowl.faded ? undefined : calculated}
-                  />
-                )}{" "}
+                {bowl.preview
+                  ? // 미리보기 숫자를 그날 계산한 값처럼 보이지 않게 (프로젝트 규칙 6)
+                    "저장하면 이 흙 · 뿌리 깊이로 다시 계산해요."
+                  : value &&
+                    basisInput && (
+                      <BasisLine
+                        input={basisInput}
+                        dictionary={dictionary}
+                        base={bowl.basis === "base"}
+                        calculated={bowl.faded ? undefined : calculated}
+                      />
+                    )}{" "}
                 {WATER_BASIS}
               </p>
             </div>
@@ -195,6 +248,11 @@ export function SoilRootCard({
               />
             )}
           </dl>
+          {common && (
+            <p className="text-14 text-ink-2/85 m-0 pt-2">
+              작물 공통은 뿌리 깊이 0.5 m 로 계산해요
+            </p>
+          )}
           <button
             type="button"
             onClick={onReset}

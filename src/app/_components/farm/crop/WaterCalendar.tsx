@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 
 import { CALC_DURATION } from "@/domain/calc-progress";
 import { peakBubble, STAGE_FAO } from "@/domain/crop-settings";
@@ -14,8 +14,10 @@ import {
   kcText,
   type KcPoint,
 } from "@/domain/kc-curve";
-import { axisWindow, easeOutCubic, tweenCurve } from "@/domain/kc-preview";
+import { axisWindow, tweenCurve } from "@/domain/kc-preview";
 import type { CropFarmView, KcSet } from "@/services/crop-view";
+
+import { useTween } from "../../ui/use-tween";
 
 export const PROVISIONAL_NOTE =
   "점선: 아직 그 시기가 오지 않아 표준 날씨로 맞춘 값이에요";
@@ -267,40 +269,13 @@ export function WaterCalendar({
   );
 }
 
-const REDUCE = "(prefers-reduced-motion: reduce)";
-
 /** 곡선을 글자 하나로 (같은 선인지 가르기 · 반짝 key). */
 const curveKey = (c: KcCurve) =>
   `${c.ini}|${c.mid}|${c.end}|${c.dates.start}|${c.dates.dev}|${c.dates.mid}|${c.dates.late}|${c.dates.end}`;
 
-/**
- * 도착할 선이 바뀌면 지금 그린 선에서 그 선까지 `ms` 동안 easeOutCubic 으로 옮겨 그린다 (이슈 #237).
- * 처음 그릴 때는 움직이지 않고, 움직임 줄이기 기기에서는 바로 바뀐다. 값은 두 선 사이로만 옮긴다(새 값 없음).
- */
-function useTweenedCurve(target: KcCurve, ms: number): KcCurve {
-  const key = curveKey(target);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 같은 선이면 같은 것으로 본다
-  const stable = useMemo(() => target, [key]);
-  const [drawn, setDrawn] = useState(stable);
-  const last = useRef(stable);
-  useEffect(() => {
-    const from = last.current;
-    if (curveKey(from) === curveKey(stable)) return;
-    const reduce = window.matchMedia(REDUCE).matches;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (now: number) => {
-      const p = reduce ? 1 : Math.min(1, (now - t0) / ms);
-      const next = tweenCurve(from, stable, easeOutCubic(p));
-      last.current = next;
-      setDrawn(next);
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [stable, ms]);
-  return drawn;
-}
+/** 도착할 선이 바뀌면 옮겨 그린다 — 움직임 규칙은 물그릇과 같은 `useTween` 한 곳 (#238). */
+const useTweenedCurve = (target: KcCurve, ms: number) =>
+  useTween(target, curveKey, tweenCurve, ms);
 
 /**
  * 물 소비 달력의 범례 · 바꿈 칩 · 잠정 안내 · 말풍선 · 출처 (프로젝트 규칙 6). 그래프와 떨어져 있어도 같은 값을 말한다.
