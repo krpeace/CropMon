@@ -48,11 +48,12 @@ const getServerSnapshot = () => null;
 export function ToastHost() {
   const toast = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   // 휴대폰의 아래 시트가 열려 있으면(`holds`) 알림이 시트의 단추를 가리지 않게 위쪽에 띄운다 (이슈 #193 — 로그인 직후 시트와 알림이 겹침)
+  // 화면 아래에 저장 바가 있으면(`--toast-lift`, 내 농장 설정 #235) 그 위로 올린다
   const { holds } = useSheet();
   const position =
     holds > 0
       ? "top-[calc(env(safe-area-inset-top)+12px)]"
-      : "bottom-[calc(var(--tabbar-h)+var(--tabbar-safe-bottom)+12px)] desktop:bottom-6";
+      : "bottom-[calc(var(--tabbar-h)+var(--tabbar-safe-bottom)+12px+var(--toast-lift,0px))] desktop:bottom-[calc(24px+var(--toast-lift,0px))]";
   return (
     <div
       role="status"

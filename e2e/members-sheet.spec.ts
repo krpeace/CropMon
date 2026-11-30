@@ -342,17 +342,16 @@ test.describe("내 계정 시트 · 로그아웃", () => {
         els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()),
       );
     expect(labels.map((t) => t.replace(/준비 중|›/g, "").trim())).toEqual([
+      // 7줄 (시안 v0.4.8, 이슈 #235): 「농장 설정」 「작물 설정」은 「내 농장 설정」 하나로, 「알림 설정」은 알림 센터로
       "알림",
-      "농장 설정",
-      "작물 설정",
+      "내 농장 설정밭 · 흙 · 올해 작기",
       "화면 구성",
       "글씨 크기",
       "다크 모드",
       "회원 정보",
-      "알림 설정",
       "로그아웃",
     ]);
-    for (const soon of ["알림", "알림 설정"]) {
+    for (const soon of ["알림"]) {
       const row = dialog.getByRole("button", {
         name: `${soon} 준비 중`,
         exact: true,
@@ -366,13 +365,10 @@ test.describe("내 계정 시트 · 로그아웃", () => {
     await expect(
       dialog.getByRole("link", { name: /글씨 크기/ }),
     ).toHaveAttribute("href", /^\/font-size/);
-    // 농장 설정은 이슈 #218(결정 0078)부터 화면이 있는 줄이다. 저장하면 돌아올 곳(from)을 싣는다
+    // 내 농장 설정 (이슈 #218 · #219 → #235 한 화면). 연 화면(from)을 싣는다
     await expect(
-      dialog.getByRole("link", { name: /농장 설정/ }),
+      dialog.getByRole("link", { name: /내 농장 설정/ }),
     ).toHaveAttribute("href", /^\/farm\/settings\?from=/);
-    await expect(
-      dialog.getByRole("link", { name: /작물 설정/ }),
-    ).toHaveAttribute("href", /^\/farm\/crop\?from=/);
     // 회원 정보는 이슈 #195(결정 0067)부터 화면이 있는 줄이다
     await expect(
       dialog.getByRole("link", { name: /회원 정보/ }),

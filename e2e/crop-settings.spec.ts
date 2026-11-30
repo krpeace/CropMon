@@ -3,7 +3,8 @@ import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { calcToasts, recordToasts, watchCalc } from "./calc-watch";
 import { e2eToday, expect, test } from "./fixtures";
 
-// 작물 설정 (이슈 #219, 결정 0079) — 스위치 "켬" 서버(3101), 휴대폰 390. 가짜 Supabase 상태가 전역이라 serial.
+// 작물 설정 (이슈 #219, 결정 0079) → 「내 농장 설정」의 「올해 작기」 탭 (이슈 #235, 결정 0083).
+// 옛 주소 /farm/crop 으로 열어 넘김까지 함께 본다. 스위치 "켬" 서버(3101), 휴대폰 390. 가짜 Supabase 상태가 전역이라 serial.
 
 test.describe.configure({ mode: "serial" });
 test.use({ baseURL: "http://localhost:3101" });
@@ -86,6 +87,17 @@ async function open(page: Page, next = CROP) {
 }
 
 const calendar = (page: Page) => page.getByTestId("kc-calendar");
+/** 범례 · 말풍선 · 출처 (그래프는 탭 아래에 붙고, 이 글들은 아래 칸에 있다 — #235). */
+const notes = (page: Page) => page.getByTestId("kc-notes");
+/** 한 시트(#235)에서 날짜 고르기: 1월까지 거슬러 간 뒤 그 달까지 넘긴다. */
+async function pickDate(s: ReturnType<Page["getByRole"]>, iso: string) {
+  const back = s.getByRole("button", { name: "앞 달" });
+  while (await back.isEnabled()) await back.click();
+  for (let m = 1; m < Number(iso.slice(5, 7)); m += 1) {
+    await s.getByRole("button", { name: "다음 달" }).click();
+  }
+  await s.getByRole("button", { name: ko(iso), exact: true }).click();
+}
 const sheet = (page: Page, name: string) =>
   page.getByRole("dialog", { name, exact: true });
 const saveButton = (page: Page) =>
@@ -118,7 +130,7 @@ test("사과 · 작기 중 · 꼭짓점 있음: 선 · 말풍선 숫자가 DB �
   await seed(request);
   await open(page);
   await expect(
-    page.getByRole("heading", { level: 1, name: "작물 설정" }),
+    page.getByRole("heading", { level: 1, name: "내 농장 설정" }),
   ).toBeVisible();
   expect(await segments(page)).toEqual([
     {
@@ -138,13 +150,13 @@ test("사과 · 작기 중 · 꼭짓점 있음: 선 · 말풍선 숫자가 DB �
   await expect(page.getByTestId("kc-peak")).toHaveText("1.17");
   await expect(page.getByTestId("kc-today")).toBeVisible();
   await expect(page.getByTestId("kc-other")).toHaveCount(3);
-  await expect(calendar(page)).toContainText("최대 물 요구기 · 과실 비대기");
-  await expect(calendar(page)).toContainText("표준 1.20 → 지역 보정 1.17");
-  await expect(calendar(page)).toContainText("표준보다 물 소모를 적게 보정");
-  await expect(calendar(page)).toContainText(
+  await expect(notes(page)).toContainText("최대 물 요구기 · 과실 비대기");
+  await expect(notes(page)).toContainText("표준 1.20 → 지역 보정 1.17");
+  await expect(notes(page)).toContainText("표준보다 물 소모를 적게 보정");
+  await expect(notes(page)).toContainText(
     "아직 그 시기가 오지 않아 표준 날씨로 맞춘 값이에요",
   );
-  await expect(calendar(page)).toContainText(
+  await expect(notes(page)).toContainText(
     "FAO-56 · 춘천(101) 기상 보정 · 8/13 02:40 갱신",
   );
   await expect(page.getByTestId("season-line")).toContainText("지금 작기");
@@ -163,15 +175,13 @@ test("꼭짓점이 없거나 계산 반영 중이면 표값 + '지역 보정값�
   ]) {
     await seed(request, { calc });
     await open(page);
-    await expect(calendar(page)).toContainText(
-      "지역 보정값은 계산 뒤에 보여요",
-    );
+    await expect(notes(page)).toContainText("지역 보정값은 계산 뒤에 보여요");
     // 걸리는 시간은 반영 중일 때만 (이슈 #230)
-    await expect(calendar(page).getByText(/보통 2~4분 걸려요/)).toHaveCount(
+    await expect(notes(page).getByText(/보통 2~4분 걸려요/)).toHaveCount(
       calc ? 1 : 0,
     );
-    await expect(calendar(page)).not.toContainText("지역 보정 1.");
-    await expect(calendar(page)).toContainText("FAO-56 표준값");
+    await expect(notes(page)).not.toContainText("지역 보정 1.");
+    await expect(notes(page)).toContainText("FAO-56 표준값");
     await expect(page.getByTestId("kc-peak")).toHaveText("1.20");
     expect((await segments(page))[0].points).toBe(
       `${START}:0.5 ${add(START, 30)}:0.5`,
@@ -180,7 +190,7 @@ test("꼭짓점이 없거나 계산 반영 중이면 표값 + '지역 보정값�
   await shot(page, info, "no-vertex");
 });
 
-test("시작일 시트: 달 → 날(닫히지 않음) → 올해만/매년 → 고르기, 저장 전 표시와 관수 기록 경고", async ({
+test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 → 날(닫히지 않음) → 올해만/매년 → 고르기, 저장 전 표시와 관수 기록 경고", async ({
   page,
   request,
 }, info) => {
@@ -193,14 +203,16 @@ test("시작일 시트: 달 → 날(닫히지 않음) → 올해만/매년 → �
   await expect(s).toContainText(
     "사과는 싹 튼 날부터 작기를 세요 · 매년 기본 4월 1일",
   );
+  // 지금 작기 시작일이 골라진 채 그 달로 열린다
+  await expect(
+    s.getByRole("button", { name: ko(START), exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    s.getByRole("button", { name: `${ko(START)}로 고르기` }),
+  ).toBeEnabled();
   // 지금 줄 시작 5일 뒤를 고른다
   const next = add(START, 5);
-  await s
-    .getByRole("button", { name: `${Number(next.slice(5, 7))}월`, exact: true })
-    .click();
-  await s
-    .getByRole("button", { name: String(Number(next.slice(8))), exact: true })
-    .click();
+  await pickDate(s, next);
   await expect(s).toBeVisible();
   await expect(
     s.getByRole("button", { name: "올해만 이 날로" }),
@@ -230,7 +242,7 @@ test("시작일 시트: 달 → 날(닫히지 않음) → 올해만/매년 → �
   await saveButton(page).click();
   // 저장 뒤 작물 설정에 남는다 (11/30 시연 버그: 물 화면으로 넘어가던 것)
   await expect(page.getByText("저장했어요")).toBeVisible();
-  await expect(page).toHaveURL(/\/farm\/crop/);
+  await expect(page).toHaveURL(/\/farm\/settings\?.*tab=season/);
   const f = await fake(request);
   expect(f.writes.map((w) => w.method)).toEqual(["RPC"]);
   expect(f.startCalls).toEqual([`${START.slice(0, 4)}-${next.slice(5)}`]);
@@ -261,15 +273,14 @@ test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저
 
   await page.getByRole("button", { name: /^올해 시작 / }).click();
   const start = sheet(page, "올해 작기 시작일");
-  await start.getByRole("button", { name: "4월", exact: true }).click();
-  await start.getByRole("button", { name: "10", exact: true }).click();
+  await pickDate(start, `${START.slice(0, 4)}-04-10`);
   await start.getByRole("button", { name: "매년 이 날로" }).click();
   await start.getByRole("button", { name: "4월 10일로 고르기" }).click();
   await shot(page, info, "changed");
 
   await saveButton(page).click();
   await expect(page.getByText("저장했어요")).toBeVisible();
-  await expect(page).toHaveURL(/\/farm\/crop/);
+  await expect(page).toHaveURL(/\/farm\/settings\?.*tab=season/);
   // 저장 뒤 다시 고치면 저장 단추를 또 누를 수 있다 (11/30 시연 버그: 두 번째 저장이 안 눌리던 것)
   await page.getByRole("button", { name: "과실 비대기 하루 늘리기" }).click();
   await expect(saveButton(page)).toBeEnabled();
@@ -300,14 +311,16 @@ test("올해만이 거절되면 화면에 머물고, 앞의 저장은 남았다�
   await page.getByRole("button", { name: "신초·유과기 하루 줄이기" }).click();
   await page.getByRole("button", { name: /^올해 시작 / }).click();
   const s = sheet(page, "올해 작기 시작일");
-  await s.getByRole("button", { name: "1월", exact: true }).click();
-  await s.getByRole("button", { name: "5", exact: true }).click();
+  await pickDate(s, `${START.slice(0, 4)}-01-05`);
   await s.getByRole("button", { name: "1월 5일로 고르기" }).click();
   await saveButton(page).click();
-  await expect(page.locator('p[role="alert"]')).toHaveText(
-    "다른 설정은 저장했어요. 올해 시작일은 바꾸지 못했어요: 이 날로 하면 작기가 이미 끝나요",
-  );
-  expect(new URL(page.url()).pathname).toBe("/farm/crop");
+  await expect(
+    page.getByText(
+      "다른 설정은 저장했어요. 올해 시작일은 바꾸지 못했어요: 이 날로 하면 작기가 이미 끝나요",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/farm/settings");
   expect((await fake(request)).writes.map((w) => w.method)).toEqual([
     "PATCH",
     "RPC",
@@ -376,11 +389,12 @@ test("고랭지배추: 단계 일수는 못 고치고, 재배 방식이 하나�
 });
 
 test("미등록 회원 · 작물 공통 농장", async ({ page, request }, info) => {
+  // 미등록은 「올해 작기」 탭 없이 농장 등록 화면 (#235)
   await open(page);
-  await expect(page.getByText("내 농장을 먼저 등록해 주세요")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "농장 등록하기" }),
-  ).toHaveAttribute("href", /^\/farm\/settings/);
+    page.getByRole("heading", { level: 1, name: "농장 등록" }),
+  ).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await shot(page, info, "unregistered");
   await seed(request, {
     farm: { ...FARM, crop_id: "common", season_type_id: null },
@@ -415,28 +429,26 @@ test("비회원: 잠긴 미리보기 — 로그인으로 보내지 않고 칸은
   expect((await fake(request)).writes).toEqual([]);
 });
 
-test("사용자 메뉴 '작물 설정'과 농장 설정의 시작일 줄이 이 화면으로 온다", async ({
+test("밭 · 흙의 작기 시작일 줄이 「올해 작기」 탭을 연다", async ({
   page,
   request,
 }) => {
   await seed(request);
-  await open(page, FROM);
-  await page.locator("header").getByRole("button", { name: "내 계정" }).click();
-  await sheet(page, "내 계정").getByRole("link", { name: "작물 설정" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "작물 설정" }),
-  ).toBeVisible();
-  await page.goto("/farm/settings");
+  await open(page, "/farm/settings");
   await page
-    .getByRole("link", { name: /작기 시작일 4월 1일 · 작물 설정에서 바꿔요/ })
+    .getByRole("button", { name: /작기 시작일 4월 1일 · 올해 작기에서 바꿔요/ })
     .click();
-  await expect(page).toHaveURL(/\/farm\/crop/);
+  await expect(page.getByRole("tab", { name: /^올해 작기/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByTestId("start-headline")).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {
   for (const step of ["normal", "xxlarge"] as const) {
     const name = `${theme}-${step === "normal" ? 100 : 150}`;
-    test(`${name}: 화면이 가로로 넘치지 않고, 시작일 시트 두 단계가 스크롤 없이 한 화면 (캡처)`, async ({
+    test(`${name}: 화면이 가로로 넘치지 않고, 시작일 시트가 스크롤 없이 한 화면 (캡처)`, async ({
       page,
       request,
     }, info) => {
@@ -458,15 +470,12 @@ for (const theme of ["light", "dark"] as const) {
             .filter((d) => getComputedStyle(d).overflowY === "auto")
             .every((d) => d.scrollHeight <= d.clientHeight + 1),
         );
-      expect(await fits(), "① 달 단계").toBe(true);
+      expect(await fits(), "열자마자").toBe(true);
+      // 31일까지 있는 달 (날 칸이 가장 많다)
+      await pickDate(s, `${START.slice(0, 4)}-01-31`);
+      expect(await fits(), "31일 달").toBe(true);
       await page.screenshot({
-        path: info.outputPath(`crop-matrix-month-${name}.png`),
-      });
-      await s.getByRole("button", { name: "1월", exact: true }).click();
-      await s.getByRole("button", { name: "31", exact: true }).click();
-      expect(await fits(), "② 날 단계").toBe(true);
-      await page.screenshot({
-        path: info.outputPath(`crop-matrix-day-${name}.png`),
+        path: info.outputPath(`crop-matrix-sheet-${name}.png`),
       });
     });
   }
@@ -490,7 +499,7 @@ test("반영 중 → 끝남: 새로 고침 없이 보정값 그래프 + 알림 �
   await recordToasts(page);
   const asked = watchCalc(page);
   await open(page);
-  await expect(calendar(page)).toContainText(
+  await expect(notes(page)).toContainText(
     "지역 보정값은 계산 뒤에 보여요 · 보통 2~4분 걸려요",
   );
   await shot(page, info, "calc-pending");
@@ -501,8 +510,8 @@ test("반영 중 → 끝남: 새로 고침 없이 보정값 그래프 + 알림 �
 
   await seed(request, { calc: FINISHED });
   await page.clock.runFor(31_000);
-  await expect(calendar(page)).toContainText("지역 보정 1.17");
-  await expect(calendar(page)).not.toContainText("보통 2~4분");
+  await expect(notes(page)).toContainText("지역 보정 1.17");
+  await expect(notes(page)).not.toContainText("보통 2~4분");
   await expect(page.getByText("바꿈", { exact: true })).toHaveCount(1);
   await expect(saveButton(page)).toBeEnabled();
   await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
@@ -532,12 +541,12 @@ test("저장하면 반영 중이 되고, 끝나면 알림 한 번 (보정값이 
     .click();
   await seed(request, { calc: REQUESTED });
   await saveButton(page).click();
-  await expect(calendar(page)).toContainText("보통 2~4분 걸려요");
+  await expect(notes(page)).toContainText("보통 2~4분 걸려요");
   expect(await calcToasts(page)).toEqual([]);
 
   await seed(request, { calc: { ...FINISHED, ...BLANK } });
   await page.clock.runFor(31_000);
-  await expect(calendar(page)).not.toContainText("보통 2~4분");
+  await expect(notes(page)).not.toContainText("보통 2~4분");
   await expect.poll(() => calcToasts(page)).toEqual(["계산이 끝났어요"]);
 });
 
@@ -548,16 +557,11 @@ test("다른 화면에 갔다 온 사이에 끝났으면 알림이 없다", asyn
   await seed(request, { calc: REQUESTED });
   await recordToasts(page);
   await open(page);
-  await expect(calendar(page)).toContainText("보통 2~4분 걸려요");
-  await page
-    .getByRole("link", { name: "작목·작형은 농장 설정에서 바꿔요 ›" })
-    .click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "농장 설정" }),
-  ).toBeVisible();
+  await expect(notes(page)).toContainText("보통 2~4분 걸려요");
+  await page.goto("/water?st=101&crop=apple");
   await seed(request, { calc: FINISHED });
-  await page.getByRole("link", { name: /작물 설정에서 바꿔요/ }).click();
-  await expect(calendar(page)).toContainText("지역 보정 1.17");
+  await page.goto("/farm/settings?tab=season");
+  await expect(notes(page)).toContainText("지역 보정 1.17");
   expect(await calcToasts(page)).toEqual([]);
 });
 
@@ -574,6 +578,6 @@ test("dark-150: 반영 중 그래프 안내가 넘치지 않는다 (캡처)", as
     );
   });
   await open(page);
-  await expect(calendar(page)).toContainText("보통 2~4분 걸려요");
+  await expect(notes(page)).toContainText("보통 2~4분 걸려요");
   await shot(page, info, "calc-pending-dark-150");
 });
