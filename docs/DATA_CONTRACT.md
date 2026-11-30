@@ -282,6 +282,7 @@ croplib-dp 물수지 수집기는 `scenarios`를 읽기만 하고 새로 만들�
 1. **12월 중순까지(늦어도 12/31)** 새 마이그레이션 `supabase/migrations/YYYYMMDD000000_seed_scenarios_<새해>.sql`을 더합니다. 전년 시드 파일을 복사해 `scenario_id` 끝의 `-<전년>`, `season_year`, `season_start`·`season_end`의 연도만 `<새해>`로 바꿉니다.
    - 날짜 주의: 작기 시작이 3/1 이전인 작형이 생기면 윤년에 끝 날짜를 생육단계 일수로 다시 계산합니다(지금 작형인 사과 4/1·여름배추 7/1 시작은 윤년이어도 시작·끝 날짜가 같음).
 2. `src/infra/supabase/seed.test.ts`에 `describeAnnualScenarios(<새해>, ...)` 시험을 더해 전년 줄과 맞대어 연도만 다른지 확인합니다.
+   - 시험을 먼저 돌릴 때만 새해 파일 한 개를 `existsSync`로 감싸고, 파일을 더한 커밋에서 되돌립니다. 다른 시드 파일은 감싸지 않습니다(파일이 지워지거나 이름이 바뀌면 시험이 바로 실패해야 함).
 3. 서울 DB의 SQL Editor에서 적용 전후 조회로 줄 수와 값을 확인합니다:
    ```sql
    -- (1) 적용 전후 연도별 줄 수 확인 (대표 10곳만 있을 때는 n = 50, n_default = 20 / 대표 밖 87곳 시드 SQL 실행 뒤에는 n = 224, n_default = 194)
