@@ -32,6 +32,7 @@ import {
 
 import { Icon } from "../../ui/Icon";
 import { refreshFarmContext } from "../../shell/farm-context-store";
+import { inResult, useTwoColumn } from "../two-column";
 import { GuestCard } from "../GuestCard";
 import { AddressField } from "./AddressField";
 import {
@@ -68,7 +69,11 @@ export type FieldReport = {
   ready: boolean;
 };
 
-export type PanelHandle = { submit: () => Promise<"ok" | "failed"> };
+export type PanelHandle = {
+  submit: () => Promise<"ok" | "failed">;
+  /** 저장 전 값으로 되돌린다 (PC 저장 바의 [되돌리기], #236). */
+  revert: () => void;
+};
 
 /**
  * 「내 농장 설정」의 **밭 · 흙** 칸 (이슈 #218 · #235, 결정 0078 · 0083). 휴대폰 먼저. 값은 저장만 하고 계산은 DB · croplib-dp 가 한다.
@@ -79,13 +84,17 @@ export function FieldPanel({
   onReport,
   onOpenSeason,
   handleRef,
+  resultEl,
 }: {
   view: FarmSettingsView;
   onReport: (report: FieldReport) => void;
   /** 「올해 작기」 탭으로 (작기 시작일 줄). */
   onOpenSeason: () => void;
   handleRef: Ref<PanelHandle>;
+  /** PC 2단의 결과 열 자리 (흙과 뿌리를 옮겨 그린다, #236). */
+  resultEl: HTMLElement | null;
 }) {
+  const twoCol = useTwoColumn();
   const { mode, dictionary, saved } = view;
   const locked = mode === "preview" || mode === "consent";
   const [input, setInput] = useState<FarmInput>(view.draft);
@@ -211,8 +220,18 @@ export function FieldPanel({
         }
         return "failed";
       },
+      revert: () => {
+        setInput(view.draft);
+        setAreaDraft(
+          view.draft.areaM2 > 0
+            ? areaText(view.draft.areaM2, view.draft.areaUnit)
+            : "",
+        );
+        setSheet(null);
+        setError(null);
+      },
     }),
-    [input],
+    [input, view.draft],
   );
 
   const startText = cropSame ? monthDayText(view.startMmdd) : null;
@@ -363,30 +382,34 @@ export function FieldPanel({
         </div>
       </fieldset>
 
-      {/* 흙과 뿌리는 잠긴 미리보기에서도 펼쳐 볼 수 있다. 값 고르기만 잠근다 */}
-      <div className={locked ? "opacity-55" : ""}>
-        <SoilRootCard
-          open={open}
-          onToggle={() => setOpen((o) => !o)}
-          bowl={bowl}
-          input={input}
-          basisInput={basisInput}
-          calculated={
-            bowl.basis === "base"
-              ? (dictionary.baseCalculated[input.stnId] ?? null)
-              : view.farmCalculated
-          }
-          dictionary={dictionary}
-          farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
-          locked={locked}
-          pending={saved !== null && view.calcPending}
-          onPickSoil={() => setSheet("soil")}
-          onPickRoot={() => setSheet("root")}
-          onReset={() =>
-            patch({ soilCode: "loam", soilSource: "default", zrM: null })
-          }
-        />
-      </div>
+      {/* 흙과 뿌리는 잠긴 미리보기에서도 펼쳐 볼 수 있다. 값 고르기만 잠근다.
+          PC 2단에서는 결과 열로 옮겨 그린다 — 옮기기 전(첫 그림)에는 칸 안에 있되 2단 화면에서는 CSS 가 숨긴다 (#236) */}
+      {inResult(
+        twoCol ? resultEl : null,
+        <div className={locked ? "opacity-55" : ""}>
+          <SoilRootCard
+            open={open}
+            onToggle={() => setOpen((o) => !o)}
+            bowl={bowl}
+            input={input}
+            basisInput={basisInput}
+            calculated={
+              bowl.basis === "base"
+                ? (dictionary.baseCalculated[input.stnId] ?? null)
+                : view.farmCalculated
+            }
+            dictionary={dictionary}
+            farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
+            locked={locked}
+            pending={saved !== null && view.calcPending}
+            onPickSoil={() => setSheet("soil")}
+            onPickRoot={() => setSheet("root")}
+            onReset={() =>
+              patch({ soilCode: "loam", soilSource: "default", zrM: null })
+            }
+          />
+        </div>,
+      )}
 
       {!locked && (
         <>
