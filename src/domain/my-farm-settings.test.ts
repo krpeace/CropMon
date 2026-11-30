@@ -6,6 +6,7 @@ import {
   cropItems,
   farmItems,
   parseTab,
+  isTwoColumn,
   peakWindow,
   saveOutcome,
   savePlan,
@@ -163,38 +164,26 @@ describe("savePlan — 저장 한 번의 순서", () => {
   });
 });
 
-describe("saveOutcome — 저장 뒤 알림", () => {
+describe("saveOutcome — 저장 뒤 알림 (올해 작기 값 남김은 그 칸이 스스로 한다)", () => {
   it("모두 성공", () => {
     expect(saveOutcome({ farm: "ok", crop: "ok" }, false)).toEqual({
       toast: "저장했어요",
-      keepCrop: false,
     });
     expect(saveOutcome({ farm: "ok" }, true)).toEqual({
       toast: "농장을 등록했어요",
-      keepCrop: false,
     });
-    expect(saveOutcome({ crop: "ok" }, false)).toEqual({
-      toast: "저장했어요",
-      keepCrop: false,
-    });
+    expect(saveOutcome({ crop: "ok" }, false)).toEqual({ toast: "저장했어요" });
   });
 
   it("밭 · 흙은 됐고 올해 작기가 실패하면 그 말을 하고 올해 작기 값은 남긴다", () => {
     expect(saveOutcome({ farm: "ok", crop: "failed" }, false)).toEqual({
       toast: "밭 · 흙은 저장했어요. 올해 작기는 저장하지 못했어요",
-      keepCrop: true,
     });
   });
 
   it("첫 저장이 실패하면 알림 없이 (화면의 오류 줄이 말한다)", () => {
-    expect(saveOutcome({ farm: "failed" }, false)).toEqual({
-      toast: null,
-      keepCrop: true,
-    });
-    expect(saveOutcome({ crop: "failed" }, false)).toEqual({
-      toast: null,
-      keepCrop: true,
-    });
+    expect(saveOutcome({ farm: "failed" }, false)).toEqual({ toast: null });
+    expect(saveOutcome({ crop: "failed" }, false)).toEqual({ toast: null });
   });
 });
 
@@ -203,5 +192,16 @@ describe("peakWindow — 물을 가장 많이 쓰는 때", () => {
     expect(peakWindow({ mid: "2026-07-02", late: "2026-10-01" })).toBe(
       "물을 가장 많이 쓰는 때 7월 2일 ~ 9월 30일",
     );
+  });
+});
+
+describe("isTwoColumn — PC 2단 (#236)", () => {
+  it("폭 1024 이상이고 큰 글씨(130% 이상)가 아니면 2단", () => {
+    expect(isTwoColumn({ width: 1024, big: false })).toBe(true);
+    expect(isTwoColumn({ width: 1440, big: false })).toBe(true);
+  });
+  it("1024 미만이거나 큰 글씨면 1단 + 탭", () => {
+    expect(isTwoColumn({ width: 1023, big: false })).toBe(false);
+    expect(isTwoColumn({ width: 1440, big: true })).toBe(false);
   });
 });

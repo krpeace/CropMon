@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 import {
   canStep,
@@ -35,7 +36,8 @@ import { refreshFarmContext } from "../../shell/farm-context-store";
 import type { PanelHandle } from "../settings/FieldPanel";
 import { GuestCard } from "../GuestCard";
 import { OptionRow, PickerSheet } from "../settings/PickerSheet";
-import { StartSheet } from "./StartSheet";
+import { useTwoColumn } from "../two-column";
+import { StartPicker, StartSheet } from "./StartSheet";
 import { WaterCalendar, WaterCalendarNotes } from "./WaterCalendar";
 
 const LINK =
@@ -55,15 +57,25 @@ export function SeasonPanel({
   lockedNote,
   onReport,
   handleRef,
+  resultEl,
 }: {
   view: CropSettingsView;
   lockedNote: string | null;
   onReport: (items: string[]) => void;
   handleRef: Ref<PanelHandle>;
+  /** PC 2단의 결과 열 자리 (물 소비 달력을 옮겨 그린다, #236). */
+  resultEl: HTMLElement | null;
 }) {
   if (lockedNote) return <p className={NOTE}>{lockedNote}</p>;
   if (view.kind === "farm") {
-    return <CropForm view={view} onReport={onReport} handleRef={handleRef} />;
+    return (
+      <CropForm
+        view={view}
+        onReport={onReport}
+        handleRef={handleRef}
+        resultEl={resultEl}
+      />
+    );
   }
   return (
     <div className="flex flex-col gap-3">
@@ -87,12 +99,18 @@ function CropForm({
   view,
   onReport,
   handleRef,
+  resultEl,
 }: {
   view: CropFarmView;
   onReport: (items: string[]) => void;
   handleRef: Ref<PanelHandle>;
+  resultEl: HTMLElement | null;
 }) {
   const locked = view.lock !== null;
+  const twoCol = useTwoColumn();
+  const target = twoCol ? resultEl : null;
+  // PC 카드 안 달력을 저장 · 되돌리기 뒤 저장된 날로 다시 그린다
+  const [pickerKey, setPickerKey] = useState(0);
   const { season, kcSets, saved, current } = view;
   const defaultSet = kcSets.find((k) => k.isDefault) ?? kcSets[0];
   const setOf = (id: string | null) =>
@@ -188,6 +206,7 @@ function CropForm({
             refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
             // 시작일 고르기는 저장된 값이 되었으니 비운다 (11/30 시연 버그: 저장 뒤 이 화면에 남는다)
             setStart(null);
+            setPickerKey((k) => k + 1);
             return "ok";
           }
           const body = (await res.json().catch(() => null)) as {
@@ -207,8 +226,32 @@ function CropForm({
         }
         return "failed";
       },
+      revert: () => {
+        setKcId(setOf(saved.kcSetId).kcSetId);
+        setDays(savedDays);
+        setStart(null);
+        setSheet(null);
+        setError(null);
+        setPickerKey((k) => k + 1);
+      },
     }),
-    [input],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setOf 는 kcSets 로 정해진다
+    [input, saved, savedDays, kcSets],
+  );
+
+  const graphHead = (
+    <div className="flex items-center gap-2">
+      <h2 className="text-17 m-0 flex-1 font-bold">물 소비 달력</h2>
+      <span className="text-14 text-ink-2/80">
+        {season.name}
+        {locked ? ` · ${view.stationLabel} 기본값` : " · 내 농장"}
+      </span>
+    </div>
+  );
+  const peak = (
+    <p data-testid="peak-window" className="text-14 text-ink-2/85 m-0">
+      {peakWindow(curve.dates)}
+    </p>
   );
 
   return (
@@ -220,29 +263,42 @@ function CropForm({
           next={SETTINGS}
         />
       )}
-      {/* 휴대폰: 탭 아래에 붙어 있는 작은 물 소비 달력 (시안 v0.4.8 13절 「결과 고정」) */}
-      <section
-        aria-label="올해 물 소비 그래프"
-        className={`rounded-card bg-card max-desktop:sticky max-desktop:top-13 z-10 flex flex-col gap-1.5 px-3.5 py-3 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.4)] ${locked ? "opacity-55" : ""}`}
-      >
-        <div className="flex items-center gap-2">
-          <h2 className="text-17 m-0 flex-1 font-bold">물 소비 달력</h2>
-          <span className="text-14 text-ink-2/80">
-            {season.name}
-            {locked ? ` · ${view.stationLabel} 기본값` : " · 내 농장"}
-          </span>
-        </div>
-        <WaterCalendar
-          view={view}
-          shown={curve}
-          savedSet={savedSet}
-          faded={graphDirty}
-          compact
-        />
-        <p data-testid="peak-window" className="text-14 text-ink-2/85 m-0">
-          {peakWindow(curve.dates)}
-        </p>
-      </section>
+      {target ? (
+        // PC 2단: 결과 열에 물 소비 달력 전체 (그래프 · 가장 많이 쓰는 때 · 범례 · 말풍선 · 출처, #236)
+        createPortal(
+          <section
+            aria-label="올해 물 소비 그래프"
+            className={`rounded-card bg-card flex flex-col gap-2.5 p-5 ${locked ? "opacity-55" : ""}`}
+          >
+            {graphHead}
+            <WaterCalendar
+              view={view}
+              shown={curve}
+              savedSet={savedSet}
+              faded={graphDirty}
+            />
+            {peak}
+            <WaterCalendarNotes view={view} savedSet={savedSet} />
+          </section>,
+          target,
+        )
+      ) : (
+        // 휴대폰: 탭 아래에 붙어 있는 작은 물 소비 달력 (시안 v0.4.8 13절 「결과 고정」). 2단 화면의 첫 그림에서는 CSS 가 숨긴다
+        <section
+          aria-label="올해 물 소비 그래프"
+          className={`rounded-card bg-card max-desktop:sticky max-desktop:top-13 two-col:hidden z-10 flex flex-col gap-1.5 px-3.5 py-3 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.4)] ${locked ? "opacity-55" : ""}`}
+        >
+          {graphHead}
+          <WaterCalendar
+            view={view}
+            shown={curve}
+            savedSet={savedSet}
+            faded={graphDirty}
+            compact
+          />
+          {peak}
+        </section>
+      )}
 
       <fieldset
         disabled={locked}
@@ -264,8 +320,11 @@ function CropForm({
             <>
               <button
                 type="button"
-                onClick={() => setSheet({ kind: "start", scope: "this" })}
-                className="rounded-box bg-tile flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
+                // PC 2단은 시트 없이 아래 달력에서 바로 고른다
+                onClick={() =>
+                  !twoCol && setSheet({ kind: "start", scope: "this" })
+                }
+                className="rounded-box bg-tile two-col:cursor-default flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span
@@ -279,7 +338,7 @@ function CropForm({
                     {startSubline(source, yearly)}
                   </span>
                 </span>
-                <span className="text-16 text-brand-ink flex-none font-bold">
+                <span className="text-16 text-brand-ink two-col:hidden flex-none font-bold">
                   바꾸기
                 </span>
               </button>
@@ -297,13 +356,31 @@ function CropForm({
                   <span className="text-16">{line.text}</span>
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => setSheet({ kind: "start", scope: "this" })}
-                className={LINK}
-              >
-                올해 실제 {season.startEvent}로 바꾸기 ›
-              </button>
+              {twoCol ? (
+                <StartPicker
+                  key={pickerKey}
+                  yearlyMmdd={saved.yearlyMmdd}
+                  initial={{
+                    month: Number(nextStart.slice(5, 7)),
+                    day: Number(nextStart.slice(8, 10)),
+                    scope: start?.scope ?? "this",
+                  }}
+                  yearOf={base}
+                  mode="live"
+                  onPick={(choice) => {
+                    setStart(choice);
+                    setError(null);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSheet({ kind: "start", scope: "this" })}
+                  className={LINK}
+                >
+                  올해 실제 {season.startEvent}로 바꾸기 ›
+                </button>
+              )}
             </>
           ) : (
             <p className="text-16 text-ink-2/85 m-0">
@@ -429,9 +506,11 @@ function CropForm({
               </span>
             </button>
           </div>
-          <div className="border-ink-2/15 border-t-(length:--hairline) pt-3">
-            <WaterCalendarNotes view={view} savedSet={savedSet} />
-          </div>
+          {!target && (
+            <div className="border-ink-2/15 two-col:hidden border-t-(length:--hairline) pt-3">
+              <WaterCalendarNotes view={view} savedSet={savedSet} />
+            </div>
+          )}
         </section>
       </fieldset>
 

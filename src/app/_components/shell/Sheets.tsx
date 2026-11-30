@@ -261,7 +261,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 }
 
 /** 시트 안 링크의 선택값: 주소 값, 없으면 회원은 내 농장 (이슈 #220). */
-function useSheetSelection() {
+export function useSheetSelection() {
   const params = useSearchParams();
   return useLinkSelection(
     parseSelection(params, STATION_ENTRIES),
@@ -515,10 +515,11 @@ function LoginBody({
 
 // ── 내 계정 시트 (로그인함) ──────────────────────────────────────────────────────────
 
-const GROUP = "rounded-card bg-tile m-0 flex list-none flex-col px-4 py-0.5";
+export const GROUP =
+  "rounded-card bg-tile m-0 flex list-none flex-col px-4 py-0.5";
 
 /** 이미 있는 화면으로 가는 줄. 눌러 이동하면 시트를 닫는다. */
-function NavRow({
+export function NavRow({
   href,
   icon,
   label,

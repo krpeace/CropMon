@@ -89,29 +89,26 @@ export function savePlan(dirty: {
 export type StepResult = "ok" | "failed";
 
 /**
- * 저장 뒤 잠깐 알림과, 올해 작기에서 고친 값을 화면에 남길지.
- * 첫 저장이 실패하면 알림 없이(화면 오류 줄) 둘 다 남는다. 밭 · 흙만 되고 올해 작기가 실패하면 그렇게 말하고 올해 작기 값은 남긴다.
+ * 저장 뒤 잠깐 알림. 첫 저장이 실패하면 알림 없이(그 칸의 오류 줄이 말한다), 밭 · 흙만 되고 올해 작기가 실패하면 그렇게 말한다.
+ * 고친 값을 화면에 남기는 것은 각 칸이 스스로 한다(성공한 칸만 저장된 값으로 바뀜, #243 검토).
  */
 export function saveOutcome(
   results: Partial<Record<SaveStep, StepResult>>,
   registering: boolean,
-): { toast: string | null; keepCrop: boolean } {
+): { toast: string | null } {
   const ran = (["farm", "crop"] as const).filter((s) => results[s]);
   const first = ran[0];
-  if (!first || results[first] === "failed") {
-    return { toast: null, keepCrop: true };
-  }
+  if (!first || results[first] === "failed") return { toast: null };
   if (results.crop === "failed") {
-    return {
-      toast: "밭 · 흙은 저장했어요. 올해 작기는 저장하지 못했어요",
-      keepCrop: true,
-    };
+    return { toast: "밭 · 흙은 저장했어요. 올해 작기는 저장하지 못했어요" };
   }
-  return {
-    toast: registering ? "농장을 등록했어요" : "저장했어요",
-    keepCrop: false,
-  };
+  return { toast: registering ? "농장을 등록했어요" : "저장했어요" };
 }
+
+/** PC 2단 기준 (#236): 폭 1024 이상(`desktop`)이고 큰 글씨(130% 이상, `data-fz-big`)가 아닐 때. CSS 변형 `two-col` 과 같은 규칙이다. */
+export const TWO_COLUMN_MIN_WIDTH = 1024;
+export const isTwoColumn = (screen: { width: number; big: boolean }) =>
+  screen.width >= TWO_COLUMN_MIN_WIDTH && !screen.big;
 
 /** 작목을 바꿔 올해 작기에서 고친 값을 지웠을 때 한 번 띄우는 알림. */
 export const SEASON_EDITS_CLEARED =
