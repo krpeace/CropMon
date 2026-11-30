@@ -19,6 +19,7 @@
 - `requested_at` 은 회원의 저장만 쓰지 않는다. croplib-dp 가 부르는 `sync_all_farm_seasons()` 가 새 해 작기 줄을 만들면 `farm_seasons_touch` 가 요청을 만든다. 그래서 `farm_calc_status.user_requested` 를 두고 **`requested_at` 이 바뀔 때 = (`auth.uid()` 있음) 또는 (대기 중인 회원 요청 위의 요청)** 으로 정한다. `touch_farm_calc` 는 고치지 않는다(그 함수는 오류를 삼키므로 새 트리거는 오류를 낼 곳이 없게 썼다).
 - croplib-dp 의 쓰기는 `INSERT … ON CONFLICT` 라 BEFORE INSERT 가 먼저 불린다. 트리거를 `insert or update of requested_at` 에 걸고, INSERT 는 `requested_at` 이 있을 때만 손댄다. croplib-dp 가 할 일은 없다.
 - 알림 넣기가 실패해도 계산 결과 저장은 막지 않는다 — 예외 잡기는 알림 insert 한 문장만 감싼다.
+- **관수 기록 저장도 회원 요청이다**(`irrigation_logs_touch` → `touch_farm_calc`). 그 계산이 끝나면 「계산 끝」 알림이 한 줄 쌓인다(하루 한 번 기록하면 하루 한 줄). 물 화면의 「오늘 물 줬어요 · 계산 반영 중」과 같은 흐름이라 맞는 동작으로 두고, 많으면 「내 농장 계산 결과」 스위치로 끈다(검토 의견).
 
 ## 설정 · 보관
 
