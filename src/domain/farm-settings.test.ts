@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { NBSP } from "./display";
 import {
+  bowlKey,
   areaText,
   bowlState,
   buildInsert,
@@ -367,5 +368,76 @@ describe("고정 문구 (이슈 #218 · 시안 v0.4.7)", () => {
       "토심이 깊고 잘 자란 작물",
       "매우 깊은 토심 · 뿌리가 깊은 다년생",
     ]);
+  });
+});
+
+describe("물그릇 미리보기 (이슈 #238) — farm_bowl_lookup 값 그대로, 화면은 곱하지 않는다", () => {
+  const registered = {
+    registered: true,
+    isCommon: false,
+    soilCode: "sandy_loam",
+    zrM: null as number | null,
+    soilOrRootDirty: true,
+    calcPending: false,
+    calcOk: true,
+    farmValue: { taw: 130, raw: 65 } as { taw: number; raw: number } | null,
+    baseValue: null,
+    lookup: { taw: 70, raw: 35 } as { taw: number; raw: number } | null,
+    savedLookup: { taw: 130, raw: 65 } as { taw: number; raw: number } | null,
+  };
+
+  it("bowlKey: 작물 | 흙 | 뿌리 깊이(소수 한 자리)", () => {
+    expect(bowlKey("apple", "loam", 1)).toBe("apple|loam|1.0");
+    expect(bowlKey("apple", "loam", 0.8)).toBe("apple|loam|0.8");
+  });
+
+  it("바꾼 조합이 표에 있으면 흐리지 않고 표 값, 저장된 값 = 바꾸기 전 보이던 농장 값", () => {
+    expect(bowlState(registered)).toEqual({
+      value: { taw: 70, raw: 35 },
+      faded: false,
+      pill: null,
+      basis: "preview",
+      preview: { saved: { taw: 130, raw: 65 } },
+    });
+  });
+
+  it("농장 값 = 표 값이면 같은 숫자 (croplib-dp 같은 함수)", () => {
+    const s = bowlState({
+      ...registered,
+      farmValue: { taw: 130, raw: 65 },
+      savedLookup: { taw: 130, raw: 65 },
+    });
+    expect(s.preview?.saved).toEqual({ taw: 130, raw: 65 });
+  });
+
+  it("바꾸기 전 그릇에 숫자가 없었으면(작기 전 등) 저장된 흙 · 뿌리의 표 값", () => {
+    const s = bowlState({ ...registered, farmValue: null });
+    expect(s.preview?.saved).toEqual({ taw: 130, raw: 65 });
+  });
+
+  it("표에 줄이 없으면 지금 그대로 (흐림 + 저장하면 다시 계산해요)", () => {
+    expect(bowlState({ ...registered, lookup: null })).toEqual({
+      value: { taw: 130, raw: 65 },
+      faded: true,
+      pill: "저장하면 다시 계산해요",
+      basis: "farm",
+    });
+  });
+
+  it("등록 전: 기본 조건 값에서 다른 흙을 고르면 표 값, 저장된 값 = 보이던 기본 조건 값", () => {
+    expect(
+      bowlState({
+        ...registered,
+        registered: false,
+        farmValue: null,
+        baseValue: { taw: 130, raw: 65 },
+        soilOrRootDirty: false,
+      }),
+    ).toMatchObject({
+      value: { taw: 70, raw: 35 },
+      faded: false,
+      basis: "preview",
+      preview: { saved: { taw: 130, raw: 65 } },
+    });
   });
 });
