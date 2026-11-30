@@ -235,8 +235,8 @@ test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 →
   await expect(
     page.getByText("작기 밖이 되는 관수 기록 1건은 계산에서 빠져요"),
   ).toBeVisible();
-  // 시작일만 바꾼 것은 그래프를 흐리지 않는다
-  await expect(calendar(page)).toHaveAttribute("data-faded", "false");
+  // 저장 전에도 그래프를 흐리지 않고 미리보기로 옮겨 그린다 (#237)
+  await expect(calendar(page)).toHaveAttribute("data-preview", "true");
   await shot(page, info, "start-pending");
 
   await saveButton(page).click();
@@ -248,7 +248,7 @@ test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 →
   expect(f.startCalls).toEqual([`${START.slice(0, 4)}-${next.slice(5)}`]);
 });
 
-test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저장 전 흐림", async ({
+test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저장 전 미리보기", async ({
   page,
   request,
 }, info) => {
@@ -260,8 +260,9 @@ test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저
   await expect(s).toContainText("청경재배(맨땅) · 봄 서리 지역");
   await shot(page, info, "kc-sheet");
   await s.getByRole("button", { name: /^청경 재배, 서리 지역/ }).click();
-  await expect(calendar(page)).toHaveAttribute("data-faded", "true");
-  await expect(page.getByText("저장하면 다시 그려요")).toBeVisible();
+  // 흐림 대신 저장 전 미리보기 (#237)
+  await expect(calendar(page)).toHaveAttribute("data-preview", "true");
+  await expect(page.getByText("저장하면 다시 그려요")).toHaveCount(0);
   await expect(page.getByTestId("kc-box")).toContainText("바꿈");
 
   await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();

@@ -124,6 +124,26 @@
   /* 아래에서 올라오는 시트 (이슈 #157). 움직임 줄이기를 켠 기기는 클래스가 motion-safe 라 바로 나타난다 */
   --animate-sheet-up: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-sheet-fade: sheet-fade 0.24s ease-out;
+  /* 저장 전 물 소비 달력 (이슈 #237, 시안 16절): 바뀐 순간 곡선 굵기 3 → 4.5 → 3, 바꾼 단계 띠 연두 55% → 원래 색, 칩 점 깜박 1.4초 */
+  --animate-kc-flash: kc-flash 0.56s ease-out;
+  --animate-kc-band: kc-band 0.56s ease-out;
+  --animate-kc-blink: kc-blink 1.4s ease-in-out infinite;
+
+  @keyframes kc-flash {
+    50% {
+      stroke-width: 4.5;
+    }
+  }
+  @keyframes kc-band {
+    from {
+      background-color: rgb(169 216 110 / 0.55);
+    }
+  }
+  @keyframes kc-blink {
+    50% {
+      opacity: 0.35;
+    }
+  }
 
   /* 종합 화면에서 지역·작물이 바뀔 때 카드가 넘어가듯 나타난다 */
   @keyframes flip {
