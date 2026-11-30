@@ -6,22 +6,28 @@ import { Badge as GrayBadge } from "../ui/Badge";
 import { STATUS_CARD } from "../ui/status";
 import { StatusBadge } from "../ui/StatusBadge";
 
-/** 본문 위의 회색 한 줄: 기본 조건 값 · 계산 반영 중 · 불러오는 중. */
+/**
+ * 본문 위의 회색 한 줄: 기본 조건 값 · 오늘 물 줬어요 · 불러오는 중. 반영 중이면 진행 부품(`progress`, #239)이 같은 줄에 붙고,
+ * 그때는 읽어 주기를 진행 부품 하나에 맡긴다(`role="status"` 가 화면에 하나).
+ */
 export function StatusLine({
   text,
   spinning = false,
+  progress = null,
 }: {
   text: string;
   spinning?: boolean;
+  progress?: React.ReactNode;
 }) {
   return (
     <div
-      role="status"
+      role={progress ? undefined : "status"}
       data-testid="farm-water-note"
-      className="rounded-box bg-fill/12 text-15 text-ink flex items-center gap-2.5 px-3.5 py-2.5 leading-snug font-semibold"
+      className="rounded-box bg-fill/12 text-15 text-ink flex flex-wrap items-center gap-2.5 px-3.5 py-2.5 leading-snug font-semibold"
     >
       {spinning && <Spinner />}
-      <span className="min-w-0 text-pretty">{text}</span>
+      {text && <span className="min-w-0 text-pretty">{text}</span>}
+      {progress}
     </div>
   );
 }
@@ -43,9 +49,12 @@ const TITLE = (
 export function StartChangedCard({
   title,
   sub,
+  progress = null,
 }: {
   title: string;
   sub: string;
+  /** 진행 부품 — 「계산 반영 중」 배지 자리 (#239). */
+  progress?: React.ReactNode;
 }) {
   return (
     <section
@@ -53,10 +62,12 @@ export function StartChangedCard({
       className="rounded-card bg-card flex flex-col gap-3 p-5"
     >
       {TITLE}
-      <div className="flex items-center gap-2">
-        <Spinner />
-        <GrayBadge className="text-14">계산 반영 중</GrayBadge>
-      </div>
+      {progress ?? (
+        <div className="flex items-center gap-2">
+          <Spinner />
+          <GrayBadge className="text-14">계산 반영 중</GrayBadge>
+        </div>
+      )}
       <div className="text-24 leading-card tracking-title font-bold text-pretty">
         {title}
       </div>

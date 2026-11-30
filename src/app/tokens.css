@@ -42,6 +42,8 @@
   --color-need-fg: rgb(176 74 0);
   --color-need-bg: rgb(255 141 40 / 0.2);
   --color-need-dot: rgb(255 141 40);
+  /* 진행 부품 모래 (시안 v0.4.8 15절, 이슈 #239) */
+  --color-sand: #d9962b;
   --color-need-card: rgb(255 241 228);
   --color-ok-fg: rgb(0 122 46);
   --color-ok-bg: rgb(52 199 89 / 0.18);
@@ -128,6 +130,20 @@
   --animate-kc-flash: kc-flash 0.56s ease-out;
   --animate-kc-band: kc-band 0.56s ease-out;
   --animate-kc-blink: kc-blink 1.4s ease-in-out infinite;
+  /* 진행 부품 (이슈 #239): 모래 줄 흐름 · 늦어짐 줄무늬 */
+  --animate-sand-flow: sand-flow 0.6s linear infinite;
+  --animate-pc-stripe: pc-stripe 0.9s linear infinite;
+
+  @keyframes sand-flow {
+    to {
+      stroke-dashoffset: -7;
+    }
+  }
+  @keyframes pc-stripe {
+    to {
+      background-position: 28px 0;
+    }
+  }
 
   @keyframes kc-flash {
     50% {
@@ -284,6 +300,7 @@
   --color-plate: rgb(255 255 255 / 0.94);
 
   --color-need-dot: rgb(255 146 48);
+  --color-sand: #f2b44d;
   --color-need-fg: rgb(255 170 95);
   --color-need-bg: rgb(255 146 48 / 0.22);
   --color-need-card: rgb(51 33 17);

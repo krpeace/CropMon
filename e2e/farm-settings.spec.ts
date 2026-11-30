@@ -415,7 +415,10 @@ test("계산 반영 중 · 농장 값이 아직 없으면 기본 조건 값으�
   await expect(page.getByTestId("bowl-summary")).toHaveText("—");
   await openBowl(page);
   await expect(soilRoot(page)).toContainText("계산 반영 중");
-  await expect(soilRoot(page)).toContainText("보통 2~4분 걸려요");
+  // 진행(흐른 시간)은 저장 바의 진행 부품 하나가 그린다 (#239)
+  await expect(
+    page.getByTestId("save-bar").getByTestId("progress-chip"),
+  ).toBeVisible();
   // 반영 중에는 숫자가 어느 설정의 것인지 말하지 않는다
   await expect(bowl(page)).not.toContainText("기준이에요");
   await expect(bowl(page)).not.toContainText("130톤");
@@ -432,7 +435,8 @@ const CALC_DONE = {
   done_at: "2026-08-12T00:03:00Z",
   result: "ok",
 };
-const PENDING_LINE = "계산 반영 중 · 보통 2~4분 걸려요";
+/** 흙과 뿌리 접힌 줄 · 알약은 「계산 반영 중」만 — 걸리는 시간 · 진행은 저장 바의 진행 부품 (#239). */
+const PENDING_LINE = "계산 반영 중";
 const subtitle = (page: Page) => page.getByTestId("bowl-subtitle");
 
 test("반영 중 → 끝남: 접힌 줄 · 알약에 걸리는 시간(한 곳씩), 새로 고침 없이 바뀌고 알림 한 번, 고르던 값은 남는다", async ({
@@ -449,7 +453,9 @@ test("반영 중 → 끝남: 접힌 줄 · 알약에 걸리는 시간(한 곳씩
   await shot(page, info, "calc-pending-folded");
   await openBowl(page);
   await expect(subtitle(page)).toHaveText("토양수분 최대 저장량 (1,000㎡당)");
-  await expect(soilRoot(page).getByText(/보통 2~4분 걸려요/)).toHaveCount(1);
+  await expect(
+    soilRoot(page).getByText("계산 반영 중", { exact: true }),
+  ).toHaveCount(1);
   await shot(page, info, "calc-pending-open");
 
   // 저장 전에 고르던 값
@@ -468,7 +474,7 @@ test("반영 중 → 끝남: 접힌 줄 · 알약에 걸리는 시간(한 곳씩
   await page.clock.runFor(30_000);
   await expect(bowl(page)).toContainText("104톤");
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
-  await expect(soilRoot(page)).not.toContainText("보통 2~4분");
+  await expect(soilRoot(page)).not.toContainText("계산 반영 중");
   await expect(name).toHaveValue("아랫밭");
   await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
   await page.screenshot({
@@ -552,7 +558,7 @@ for (const theme of ["light", "dark"] as const) {
     await shot(page, info, `calc-folded-${theme}-150`);
     await openBowl(page);
     // 알약은 물그릇 상자 안에 들어간다
-    const pill = soilRoot(page).getByText(/보통 2~4분 걸려요/);
+    const pill = soilRoot(page).getByText("계산 반영 중", { exact: true });
     const box = (await bowl(page).boundingBox())!;
     const inner = (await pill.boundingBox())!;
     expect(inner.x).toBeGreaterThanOrEqual(box.x - 0.5);

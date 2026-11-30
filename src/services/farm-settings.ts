@@ -83,6 +83,7 @@ export async function getFarmSettingsView(
     farmCalculated: null,
     calcPending: false,
     calcPhase: "unknown" as const,
+    calcTimes: null,
     calcOk: false,
     guestNote: null,
   };
@@ -122,6 +123,7 @@ export async function getFarmSettingsView(
     farmCalculated: water ? (calculated ?? null) : null,
     calcPending: status.phase === "pending",
     calcPhase: status.phase,
+    calcTimes: status.times,
     calcOk: status.calculatedAt !== null,
   };
 }

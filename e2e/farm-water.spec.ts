@@ -276,9 +276,12 @@ test("기본 조건 값: 처음 계산 중이면 한 줄 + 회색 점, 내 농�
     outlook: [],
   });
   await signIn(page, WATER);
-  await expect(note(page)).toHaveText(
-    "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요 · 보통 2~4분 걸려요",
+  // 진행은 같은 줄의 진행 부품이 그린다 (#239) — 「보통 2~4분」 글은 없다
+  await expect(note(page)).toContainText(
+    "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요",
   );
+  await expect(note(page).getByTestId("progress-chip")).toHaveCount(1);
+  await expect(page.getByText("보통 2~4분 걸려요")).toHaveCount(0);
   await expect(now(page)).toContainText("부족한 물");
   await expect(outlook(page)).not.toContainText("내 농장");
   await expect(meta(page)).toContainText("전주(146)");
@@ -316,8 +319,10 @@ test("계산 반영 중: 바뀌기 전 모양 + 오늘 기록 줄, 30초마다 �
   await recordToasts(page);
   const asked = watchFarmWater(page);
   await signIn(page, WATER);
-  await expect(note(page)).toHaveText(
-    "오늘 물 줬어요(3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
+  await expect(note(page)).toContainText("오늘 물 줬어요(3톤)");
+  await expect(note(page).getByTestId("progress-chip")).toHaveAttribute(
+    "data-kind",
+    /running|late/, // 요청이 한 시간 전이라 늦어짐일 수 있다
   );
   await expect(now(page)).toContainText("부족한 물 41톤");
   await expect(outlook(page)).toContainText("내 농장 82.5톤");
@@ -330,7 +335,11 @@ test("계산 반영 중: 바뀌기 전 모양 + 오늘 기록 줄, 30초마다 �
   await seed(request, { calc: DONE });
   const before = asked.length;
   await page.clock.runFor(31_000);
-  await expect(note(page)).toHaveCount(0);
+  // 끝나면 그 자리의 진행 부품이 한 번 「끝」으로 바뀐다 (#239)
+  await expect(note(page).getByTestId("progress-chip")).toHaveAttribute(
+    "data-kind",
+    "done",
+  );
   await expect(chipDot(page)).not.toHaveClass(/bg-fill\/45/);
   expect(asked.length).toBe(before + 1);
   await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
@@ -358,11 +367,17 @@ for (const { title, calc, daily: rows, toast } of [
     await page.clock.install({ time: Date.now() });
     await recordToasts(page);
     await signIn(page, WATER);
-    await expect(note(page)).toContainText("보통 2~4분 걸려요");
+    await expect(note(page).getByTestId("progress-chip")).toHaveAttribute(
+      "data-kind",
+      /running|late/, // 요청이 한 시간 전이라 늦어짐일 수 있다
+    );
     await seed(request, { calc, daily: rows });
     await page.clock.runFor(31_000);
     await expect.poll(() => calcToasts(page)).toEqual([toast]);
-    await expect(note(page)).not.toContainText("보통 2~4분");
+    await expect(page.getByTestId("progress-chip")).not.toHaveAttribute(
+      "data-kind",
+      "running",
+    );
   });
 }
 
@@ -373,7 +388,7 @@ test("처음 열 때 이미 끝났거나, 다른 화면에 갔다 온 뒤 끝나
   await seedFarm(request, { calc: PENDING });
   await recordToasts(page);
   await signIn(page, WATER);
-  await expect(note(page)).toContainText("계산 반영 중");
+  await expect(note(page).getByTestId("progress-chip")).toHaveCount(1);
 
   const menu = page.getByRole("navigation", { name: "메뉴", exact: true });
   await menu.getByRole("link", { name: "종합", exact: true }).click();
@@ -460,10 +475,11 @@ test("확인 줄 [다른 날이었어요]: 올해만 · 오늘까지 → 저장 
     `올해 시작일을 바꿨어요 · ${ko(picked)}`,
   );
   await expect(now(page)).toContainText("계산 반영 중");
-  // 걸리는 시간은 회색 줄 한 곳에만 (이슈 #230)
   await expect(now(page)).toContainText("계산이 끝나면 판정이 다시 나와요");
-  await expect(note(page)).toContainText("보통 2~4분 걸려요");
-  await expect(now(page)).not.toContainText(/몇 분|2~4분/);
+  // 진행 부품은 판정 카드의 「계산 반영 중」 배지 자리에 하나 (#239)
+  await expect(now(page).getByTestId("progress-chip")).toHaveCount(1);
+  await expect(page.getByTestId("progress-chip")).toHaveCount(1);
+  await expect(page.getByText("보통 2~4분 걸려요")).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
   await expect(confirmLine(page)).toHaveCount(0);
   await expect(chipDot(page)).toHaveClass(/bg-fill\/45/);

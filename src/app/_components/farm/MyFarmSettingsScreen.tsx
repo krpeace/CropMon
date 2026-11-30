@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 
-import { CALC_DURATION } from "@/domain/calc-progress";
 import {
   barText,
   SEASON_EDITS_CLEARED,
@@ -24,6 +23,7 @@ import type { CropSettingsView } from "@/services/crop-view";
 import type { FarmSettingsView } from "@/services/farm-view";
 
 import { useSettingsCalcRefresh } from "../shell/pending-poll";
+import { ProgressChip, useShownPhase } from "../ui/ProgressChip";
 import { SettingsRail } from "./SettingsRail";
 import { showToast } from "../ui/Toast";
 import { SeasonPanel } from "./crop/SeasonPanel";
@@ -79,7 +79,18 @@ export function MyFarmSettingsScreen({
     tab === "season" && crop.kind === "farm"
       ? crop.curve !== null
       : farm.farmValue !== null;
-  useSettingsCalcRefresh(farm.calcPhase, hasValue);
+  const { stalled } = useSettingsCalcRefresh(farm.calcPhase, hasValue);
+  // 진행 부품 (#239): 휴대폰은 저장 바 자리(작게), PC 2단은 결과 열(가운데). 화면에 하나만 보이게 CSS 로 가른다
+  const shown = useShownPhase(registering ? null : farm.calcPhase);
+  const chip = (size: "s" | "m") =>
+    shown && (
+      <ProgressChip
+        size={size}
+        phase={shown}
+        times={farm.calcTimes}
+        stalled={stalled}
+      />
+    );
 
   // PC 2단: 레일 · 결과 열이 붙는 자리 = 화면 위 머리말(높이가 지역 줄 따라 바뀜) 바로 아래
   const [top, setTop] = useState(200);
@@ -145,16 +156,14 @@ export function MyFarmSettingsScreen({
     router.refresh(); // 저장된 값을 다시 읽는다 — 화면은 옮기지 않는다 (11/30 시연 버그 1)
   };
 
-  const pending = !registering && farm.calcPending;
+  const barChip = !saving && items.length === 0 ? chip("s") : null;
   const text = saving
     ? "저장하고 있어요"
-    : items.length === 0 && pending
-      ? `계산 반영 중 · ${CALC_DURATION}`
-      : registering
-        ? field.ready
-          ? "다 채웠어요"
-          : "필수 칸을 채워 주세요"
-        : barText(items);
+    : registering
+      ? field.ready
+        ? "다 채웠어요"
+        : "필수 칸을 채워 주세요"
+      : barText(items);
 
   const showTabs = !registering;
   const fieldDirty = field.items.length > 0;
@@ -270,14 +279,7 @@ export function MyFarmSettingsScreen({
       >
         <div ref={setGraphEl} className="empty:hidden" />
         <div ref={setBowlEl} className="empty:hidden" />
-        {pending && (
-          <p
-            role="status"
-            className="rounded-card bg-card text-15 m-0 px-5 py-4 font-bold"
-          >
-            계산 반영 중 · {CALC_DURATION}
-          </p>
-        )}
+        {chip("m")}
       </aside>
 
       {!locked && (
@@ -287,12 +289,24 @@ export function MyFarmSettingsScreen({
           className="bg-card border-ink-2/15 desktop:bottom-0 fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--tabbar-safe-bottom))] z-20 border-t-(length:--hairline)"
         >
           <div className="desktop:max-w-150 two-col:max-w-(--page-max) two-col:min-h-19 two-col:items-center two-col:px-(--page-gutter) two-col:wide:pl-[calc(var(--page-gutter)+252px)] two-col:pt-0 mx-auto flex min-h-21 items-start gap-2.5 px-4 pt-3">
-            <span
-              role="status"
-              className="text-15 two-col:text-16 two-col:pt-0 min-w-0 flex-1 pt-1.5 leading-snug font-bold"
-            >
-              {text}
-            </span>
+            {barChip ? (
+              <>
+                {/* 휴대폰: 저장 바 자리에 진행 부품 · PC 2단: 결과 열에 있으므로 바에는 글자만 */}
+                <span className="one-col:flex hidden min-w-0 flex-1 pt-0.5">
+                  {barChip}
+                </span>
+                <span className="text-16 two-col:block hidden min-w-0 flex-1 font-bold">
+                  {text}
+                </span>
+              </>
+            ) : (
+              <span
+                role="status"
+                className="text-15 two-col:text-16 two-col:pt-0 min-w-0 flex-1 pt-1.5 leading-snug font-bold"
+              >
+                {text}
+              </span>
+            )}
             {/* 되돌리기는 PC 만 (시안 13절) */}
             <button
               type="button"
