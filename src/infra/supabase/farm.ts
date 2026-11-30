@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { CalcPhase } from "@/domain/calc-progress";
+import type { CalcPhase, CalcTimes } from "@/domain/calc-progress";
 import type {
   AreaUnit,
   FarmInput,
@@ -133,9 +133,15 @@ export type CalcStatus = {
   phase: CalcPhase;
   /** 마지막 **성공한** 계산이 끝난 시각. 실패 · 기록 없음이면 null(실패 회차의 시각은 숫자의 계산 날짜가 아니다). */
   calculatedAt: string | null;
+  /** 다시 계산 요청 · 끝난 시각 그대로 (진행 부품의 흐른 · 걸린 시간, #239). 줄이 없으면 null. */
+  times: CalcTimes | null;
 };
 
-const NO_STATUS: CalcStatus = { phase: "unknown", calculatedAt: null };
+const NO_STATUS: CalcStatus = {
+  phase: "unknown",
+  calculatedAt: null,
+  times: null,
+};
 
 export async function readCalcStatus(
   client: SupabaseClient,
@@ -165,6 +171,9 @@ export async function readCalcStatus(
         },
       ),
       calculatedAt: row?.result === "ok" ? (row.done_at ?? null) : null,
+      times: row
+        ? { requestedAt: row.requested_at ?? null, doneAt: row.done_at ?? null }
+        : null,
     };
   } catch {
     logAuthError("farm/calc-status");

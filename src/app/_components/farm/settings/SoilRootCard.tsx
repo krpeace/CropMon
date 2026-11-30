@@ -1,6 +1,6 @@
 "use client";
 
-import { CALC_PENDING_LINE } from "@/domain/calc-progress";
+import { PROGRESS_RUNNING } from "@/domain/calc-progress";
 import {
   farmTotalTons,
   formatNumber,
@@ -79,7 +79,7 @@ export function SoilRootCard({
           <span className="text-17 font-bold">흙과 뿌리</span>
           <span data-testid="bowl-subtitle" className="text-14 text-ink-2/80">
             {pending && !open
-              ? CALC_PENDING_LINE
+              ? PROGRESS_RUNNING
               : "토양수분 최대 저장량 (1,000㎡당)"}
           </span>
         </span>

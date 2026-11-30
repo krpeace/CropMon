@@ -10,6 +10,7 @@ import { MetaBox } from "../shell/MetaBox";
 import { PageHead } from "../shell/PageHead";
 import { setFarmDot } from "../shell/farm-dot-store";
 import { useCalcDoneToast, usePendingPoll } from "../shell/pending-poll";
+import { ProgressChip, useShownPhase } from "../ui/ProgressChip";
 import { Grid } from "../ui/Grid";
 import { ConsumptionCardView } from "./ConsumptionCardView";
 import { DayNav } from "./DayNav";
@@ -68,12 +69,15 @@ function useFarmWater(query: WaterQuery) {
   }, [read]);
 
   const load = result?.url === url ? result.load : LOADING;
-  usePendingPoll(load.status === "ready" && load.payload.pending, read);
+  const stalled = usePendingPoll(
+    load.status === "ready" && load.payload.pending,
+    read,
+  );
 
   // 화면을 떠나면 읽은 값을 버린다 — 화면 상태가 남아 있어도(cacheComponents) 옛 "반영 중" 값에서 이어 가지 않는다
   useEffect(() => () => setResult(null), []);
 
-  return { load, read };
+  return { load, read, stalled };
 }
 
 /** 내 농장 물 화면 본문. 값은 서버(`GET /auth/farm/water`)가 정리해 준 그대로 그린다. */
@@ -87,7 +91,7 @@ export function FarmWaterBoard({
   /** 서버가 그린 지역 본문 — 내 농장 값을 못 읽거나 내 농장 보기가 없을 때. */
   fallback: React.ReactNode;
 }) {
-  const { load, read } = useFarmWater(query);
+  const { load, read, stalled } = useFarmWater(query);
   const payload = load.status === "ready" ? load.payload : null;
   useCalcDoneToast(payload?.calcPhase ?? null, payload?.soil.basis === "farm");
   const dot = payload?.dot ?? null;
@@ -119,6 +123,7 @@ export function FarmWaterBoard({
       payload={load.payload}
       selection={selection}
       onSaved={read}
+      stalled={stalled}
     />
   );
 }
@@ -127,23 +132,38 @@ function FarmWaterBody({
   payload,
   selection,
   onSaved,
+  stalled,
 }: {
   payload: FarmWaterPayload;
   selection: Selection;
   onSaved: () => Promise<void>;
+  stalled: boolean;
 }) {
   const { view, offseason, startChanged, confirm, card, reviewNote } = payload;
   const base = withWaterQuery(selection, {});
   const lookingBack = offseason === null && reviewNote !== null;
   const crop = selection.crop;
   const waiting = offseason !== null || startChanged !== null;
+  // 진행 부품 (#239): 판정 카드의 「계산 반영 중」 배지 자리(시작일 바꾼 직후)에, 그 밖에는 회색 줄 자리에 — 한 화면에 하나
+  const shown = useShownPhase(payload.calcPhase);
+  const progress = shown && (
+    <ProgressChip
+      size="s"
+      phase={shown}
+      times={payload.calcTimes}
+      stalled={stalled}
+    />
+  );
 
   return (
     <>
       <PageHead page="water" meta={view.meta} />
       {view.day && <DayNav day={view.day} base={base} selection={selection} />}
-      {payload.note && (
-        <StatusLine text={payload.note} spinning={payload.pending} />
+      {(payload.note || (progress && !startChanged)) && (
+        <StatusLine
+          text={payload.note ?? ""}
+          progress={startChanged ? null : progress}
+        />
       )}
       {lookingBack && <StatusLine text={reviewNote} />}
 
@@ -151,7 +171,7 @@ function FarmWaterBody({
         <div className="flex flex-col gap-3">
           {confirm && <StartConfirmLine confirm={confirm} onSaved={onSaved} />}
           {startChanged ? (
-            <StartChangedCard {...startChanged} />
+            <StartChangedCard {...startChanged} progress={progress} />
           ) : offseason ? (
             <OffseasonCard {...offseason} crop={crop} />
           ) : view.now && view.day ? (

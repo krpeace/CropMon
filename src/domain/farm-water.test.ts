@@ -177,17 +177,14 @@ describe("calcPhase — 요청 · 완료 · 결과 비교만 (이슈 #230)", () 
 
 describe("상태 줄 글", () => {
   it("반영 중: 걸리는 시간과 함께, 오늘 기록이 있으면 톤으로 적는다 (L 합 → 톤)", () => {
-    expect(reflectingNote([])).toBe("계산 반영 중 · 보통 2~4분 걸려요");
-    expect(reflectingNote([2000, 1000])).toBe(
-      "오늘 물 줬어요(3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
-    );
-    expect(reflectingNote([300])).toBe(
-      "오늘 물 줬어요(0.3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
-    );
+    // 진행은 진행 부품이 따로 그린다 (#239) — 줄에는 앞말만
+    expect(reflectingNote([])).toBe("");
+    expect(reflectingNote([2000, 1000])).toBe("오늘 물 줬어요(3톤)");
+    expect(reflectingNote([300])).toBe("오늘 물 줬어요(0.3톤)");
   });
   it("기본 조건 값: 처음 계산 중인지에 따라 한 줄 — 오류 말은 없다", () => {
     expect(baseNote(true)).toBe(
-      "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요 · 보통 2~4분 걸려요",
+      "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요",
     );
     expect(baseNote(false)).toBe(
       "기본 조건 값이에요 · 같은 지점 · 재배 방식, 양토 · 작물 기본 뿌리 깊이 값이에요",

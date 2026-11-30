@@ -3,11 +3,7 @@
  * **계산하지 않는다**: 어느 DB 값을 보여 줄지(날짜 · 시각 비교), 어떤 말로 부를지만 정한다.
  * 하는 셈은 단위 바꾸기뿐이다 — 관수 기록 L → 톤(오늘 기록의 합), 권장 관수량 mm × 면적(U1, `farmTotalTons`).
  */
-import {
-  CALC_DURATION,
-  CALC_PENDING_LINE,
-  type CalcPhase,
-} from "./calc-progress";
+import { type CalcPhase } from "./calc-progress";
 import { monthDay } from "./datetime";
 import { farmTotalTons, NBSP, waterNumber } from "./display";
 import { kcText } from "./kc-curve";
@@ -127,20 +123,21 @@ export function startChangedCopy(start: string) {
 
 // ── 상태 줄 · 작기 밖 · 판정 문장 ────────────────────────────
 
-/** `todayLiters` = 오늘 관수 기록의 양(L). 있으면 합을 톤으로 적는다. */
+/**
+ * 반영 중 상태 줄의 앞말. `todayLiters` = 오늘 관수 기록의 양(L) — 있으면 합을 톤으로 적는다.
+ * 「계산 반영 중 · 걸리는 시간」은 진행 부품이 따로 그린다(#239 — 한 화면에 진행 표시는 하나). 앞말이 없으면 빈 글.
+ */
 export function reflectingNote(todayLiters: readonly number[]): string {
   const total = todayLiters.reduce((sum, v) => sum + v, 0);
   const tons = total > 0 ? convertWater(total, "L", "ton") : null;
   const text = tons === null ? null : formatWaterAmount(tons, "ton");
-  return text
-    ? `오늘 물 줬어요(${text}) · ${CALC_PENDING_LINE}`
-    : CALC_PENDING_LINE;
+  return text ? `오늘 물 줬어요(${text})` : "";
 }
 
 /** 기본 조건 값의 한 줄. 계산이 실패한 때도 오류 말은 하지 않는다. */
 export function baseNote(computing: boolean): string {
   return computing
-    ? `기본 조건 값이에요 · 내 농장 값을 계산하고 있어요 · ${CALC_DURATION}`
+    ? "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요"
     : "기본 조건 값이에요 · 같은 지점 · 재배 방식, 양토 · 작물 기본 뿌리 깊이 값이에요";
 }
 

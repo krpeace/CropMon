@@ -301,14 +301,14 @@ describe("물그릇 상태 — 화면은 계산하지 않는다 (DB 값 그대�
     expect(bowlState({ ...registered, calcPending: true })).toMatchObject({
       value: { taw: 104, raw: 52 },
       faded: true,
-      pill: "계산 반영 중\n보통 2~4분 걸려요",
+      pill: "계산 반영 중",
     });
     expect(
       bowlState({ ...registered, calcPending: true, farmValue: null }),
     ).toEqual({
       value: null,
       faded: true,
-      pill: "계산 반영 중\n보통 2~4분 걸려요",
+      pill: "계산 반영 중",
       basis: null,
     });
   });
