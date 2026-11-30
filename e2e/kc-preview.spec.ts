@@ -181,19 +181,28 @@ test("재배 방식을 바꾸면 그 방식의 표값으로 그리고 표준값�
 }, info) => {
   await seed(request);
   await open(page);
+  // 옮겨 그리는 동안에도 꼭짓점 칸의 글자는 처음부터 끝 값(표값 0.95) — 사이 값 숫자를 보이지 않는다.
+  // 고르기 전에 브라우저 안에서 칸 글자의 바뀜을 모두 모은다 (기다리는 사이 값을 놓치지 않게)
+  await page.getByTestId("kc-peak").evaluate((el) => {
+    const w = window as unknown as { __peak: string[] };
+    w.__peak = [];
+    new MutationObserver(() => w.__peak.push(el.textContent ?? "")).observe(
+      el,
+      { characterData: true, childList: true, subtree: true },
+    );
+  });
   await page.getByTestId("kc-box").click();
   await page
     .getByRole("dialog", { name: "재배 방식", exact: true })
     .getByRole("button", { name: /^청경 재배, 서리 지역/ })
     .click();
-  // 옮겨 그리는 동안에도 꼭짓점 칸의 글자는 처음부터 끝 값(표값 0.95) — 사이 값 숫자를 보이지 않는다
-  await expect(page.getByTestId("kc-peak")).toHaveText("0.95");
-  const seen: string[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    seen.push((await page.getByTestId("kc-peak").textContent()) ?? "");
-    await page.waitForTimeout(100);
-  }
+  await page.waitForTimeout(800);
+  const seen = await page.evaluate(
+    () => (window as unknown as { __peak: string[] }).__peak,
+  );
+  expect(seen.length).toBeGreaterThan(0);
   expect(new Set(seen)).toEqual(new Set(["0.95"]));
+  await expect(page.getByTestId("kc-peak")).toHaveText("0.95");
   await expect
     .poll(() => points(page))
     .toEqual([
