@@ -55,7 +55,7 @@ beforeEach(() => {
 describe("물그릇 숫자의 계산 날짜 (프로젝트 규칙 6, 이슈 #218 검토)", () => {
   it("계산이 성공했으면 끝난 시각의 한국 날짜 (UTC 17:00 → 다음 날)", async () => {
     vi.mocked(readCalcStatus).mockResolvedValue({
-      pending: false,
+      phase: "ok",
       calculatedAt: "2026-11-27T17:00:00+00:00",
     });
     expect(await view()).toMatchObject({
@@ -66,7 +66,7 @@ describe("물그릇 숫자의 계산 날짜 (프로젝트 규칙 6, 이슈 #218 
 
   it("성공한 끝 시각이 없으면(실패 · 기록 없음) 읽은 숫자 줄의 날짜", async () => {
     vi.mocked(readCalcStatus).mockResolvedValue({
-      pending: false,
+      phase: "ok",
       calculatedAt: null,
     });
     expect((await view())?.farmCalculated).toBe("2026-11-27");
@@ -75,12 +75,13 @@ describe("물그릇 숫자의 계산 날짜 (프로젝트 규칙 6, 이슈 #218 
   it("농장 값이 없으면 날짜도 없다", async () => {
     vi.mocked(readLatestFarmWater).mockResolvedValue(null);
     vi.mocked(readCalcStatus).mockResolvedValue({
-      pending: true,
+      phase: "pending",
       calculatedAt: "2026-11-28T00:00:00+00:00",
     });
     expect(await view()).toMatchObject({
       farmValue: null,
       farmCalculated: null,
+      calcPhase: "pending",
       calcPending: true,
     });
   });

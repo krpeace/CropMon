@@ -27,6 +27,7 @@ import {
 
 import { Icon } from "../../ui/Icon";
 import { refreshFarmContext } from "../../shell/farm-context-store";
+import { useSettingsCalcRefresh } from "../../shell/pending-poll";
 import { showToast } from "../../ui/Toast";
 import { GuestCard } from "../GuestCard";
 import { AddressField } from "./AddressField";
@@ -78,6 +79,7 @@ export function FarmSettingsScreen({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useSettingsCalcRefresh(view.calcPhase, view.farmValue !== null);
 
   const patch = (p: Partial<FarmInput>) => {
     setError(null);
@@ -353,6 +355,7 @@ export function FarmSettingsScreen({
           dictionary={dictionary}
           farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
           locked={locked}
+          pending={saved !== null && view.calcPending}
           onPickSoil={() => setSheet("soil")}
           onPickRoot={() => setSheet("root")}
           onReset={() =>

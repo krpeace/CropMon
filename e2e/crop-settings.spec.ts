@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 
+import { calcToasts, recordToasts, watchCalc } from "./calc-watch";
 import { e2eToday, expect, test } from "./fixtures";
 
 // 작물 설정 (이슈 #219, 결정 0079) — 스위치 "켬" 서버(3101), 휴대폰 390. 가짜 Supabase 상태가 전역이라 serial.
@@ -164,6 +165,10 @@ test("꼭짓점이 없거나 계산 반영 중이면 표값 + '지역 보정값�
     await open(page);
     await expect(calendar(page)).toContainText(
       "지역 보정값은 계산 뒤에 보여요",
+    );
+    // 걸리는 시간은 반영 중일 때만 (이슈 #230)
+    await expect(calendar(page).getByText(/보통 2~4분 걸려요/)).toHaveCount(
+      calc ? 1 : 0,
     );
     await expect(calendar(page)).not.toContainText("지역 보정 1.");
     await expect(calendar(page)).toContainText("FAO-56 표준값");
@@ -466,3 +471,109 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+const REQUESTED = { ...CURVE, requested_at: "2026-08-13T00:00:00Z" };
+const FINISHED = { ...REQUESTED, done_at: "2026-08-13T00:03:00Z" };
+const BLANK = {
+  kc_ini: null,
+  kc_mid_adj: null,
+  kc_end_adj: null,
+  curve_farm_season_id: null,
+};
+
+test("반영 중 → 끝남: 새로 고침 없이 보정값 그래프 + 알림 한 번, 저장 전에 고르던 값은 남는다", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, { calc: REQUESTED });
+  await page.clock.install({ time: Date.now() });
+  await recordToasts(page);
+  const asked = watchCalc(page);
+  await open(page);
+  await expect(calendar(page)).toContainText(
+    "지역 보정값은 계산 뒤에 보여요 · 보통 2~4분 걸려요",
+  );
+  await shot(page, info, "calc-pending");
+
+  const more = page.getByRole("button", { name: /하루 늘리기$/ }).first();
+  await more.click();
+  await expect(page.getByText("바꿈", { exact: true })).toHaveCount(1);
+
+  await seed(request, { calc: FINISHED });
+  await page.clock.runFor(31_000);
+  await expect(calendar(page)).toContainText("지역 보정 1.17");
+  await expect(calendar(page)).not.toContainText("보통 2~4분");
+  await expect(page.getByText("바꿈", { exact: true })).toHaveCount(1);
+  await expect(saveButton(page)).toBeEnabled();
+  await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
+
+  const count = asked.length;
+  await page.clock.runFor(120_000);
+  expect(asked.length).toBe(count);
+  expect(await calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
+});
+
+test("저장하면 반영 중이 되고, 끝나면 알림 한 번 (보정값이 없으면 '계산이 끝났어요')", async ({
+  page,
+  request,
+}) => {
+  await seed(request);
+  await page.clock.install({ time: Date.now() });
+  await recordToasts(page);
+  const asked = watchCalc(page);
+  await open(page);
+  await page.clock.runFor(61_000);
+  expect(asked).toEqual([]);
+
+  // 저장 뒤의 DB: 요청이 새로 찍혀 반영 중
+  await page
+    .getByRole("button", { name: /하루 늘리기$/ })
+    .first()
+    .click();
+  await seed(request, { calc: REQUESTED });
+  await saveButton(page).click();
+  await expect(calendar(page)).toContainText("보통 2~4분 걸려요");
+  expect(await calcToasts(page)).toEqual([]);
+
+  await seed(request, { calc: { ...FINISHED, ...BLANK } });
+  await page.clock.runFor(31_000);
+  await expect(calendar(page)).not.toContainText("보통 2~4분");
+  await expect.poll(() => calcToasts(page)).toEqual(["계산이 끝났어요"]);
+});
+
+test("다른 화면에 갔다 온 사이에 끝났으면 알림이 없다", async ({
+  page,
+  request,
+}) => {
+  await seed(request, { calc: REQUESTED });
+  await recordToasts(page);
+  await open(page);
+  await expect(calendar(page)).toContainText("보통 2~4분 걸려요");
+  await page
+    .getByRole("link", { name: "작목·작형은 농장 설정에서 바꿔요 ›" })
+    .click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "농장 설정" }),
+  ).toBeVisible();
+  await seed(request, { calc: FINISHED });
+  await page.getByRole("link", { name: /작물 설정에서 바꿔요/ }).click();
+  await expect(calendar(page)).toContainText("지역 보정 1.17");
+  expect(await calcToasts(page)).toEqual([]);
+});
+
+test("dark-150: 반영 중 그래프 안내가 넘치지 않는다 (캡처)", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, { calc: REQUESTED });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "cropmon-font-scale",
+      JSON.stringify({ v: 1, step: "xxlarge", follow: false }),
+    );
+  });
+  await open(page);
+  await expect(calendar(page)).toContainText("보통 2~4분 걸려요");
+  await shot(page, info, "calc-pending-dark-150");
+});

@@ -28,6 +28,7 @@ import type { KcCurve } from "@/domain/kc-curve";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
+import { useSettingsCalcRefresh } from "../../shell/pending-poll";
 import { showToast } from "../../ui/Toast";
 import { GuestCard } from "../GuestCard";
 import { OptionRow, PickerSheet } from "../settings/PickerSheet";
@@ -98,6 +99,7 @@ function CropForm({ view }: { view: CropFarmView }) {
   >(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useSettingsCalcRefresh(view.calcPhase, view.curve !== null);
 
   const picked = setOf(kcId);
   const input: CropInput = {

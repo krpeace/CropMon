@@ -1,5 +1,6 @@
 "use client";
 
+import { CALC_DURATION } from "@/domain/calc-progress";
 import { peakBubble, STAGE_FAO } from "@/domain/crop-settings";
 import { koreanClock } from "@/domain/datetime";
 import {
@@ -233,7 +234,11 @@ export function WaterCalendar({
         )}
         <div className="rounded-box bg-tile flex flex-col gap-0.5 px-3.5 py-3">
           {bubble === null ? (
-            <span className="text-14 text-ink-2/85">{NO_VERTEX_NOTE}</span>
+            <span className="text-14 text-ink-2/85">
+              {view.calcPhase === "pending"
+                ? `${NO_VERTEX_NOTE} · ${CALC_DURATION}`
+                : NO_VERTEX_NOTE}
+            </span>
           ) : bubble.kind === "same" ? (
             <span className="text-14 text-ink-2/85">{bubble.text}</span>
           ) : (

@@ -181,6 +181,7 @@ describe("내 농장 값", () => {
     expect(p).toMatchObject({
       state: "farm",
       pending: false,
+      calcPhase: "ok",
       note: null,
       dot: "caution",
       confirm: null,
@@ -251,6 +252,7 @@ describe("내 농장 값", () => {
   it("화면에 쓰는 값만 담는다: 좌표 · 면적 · 주소 · 농장 번호가 없다", async () => {
     const p = await build();
     expect(Object.keys(p).sort()).toEqual([
+      "calcPhase",
       "card",
       "confirm",
       "dot",
@@ -302,7 +304,7 @@ describe("기본 조건 값", () => {
     expect(p).toMatchObject({
       state: "base",
       pending: true,
-      note: "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요",
+      note: "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요 · 보통 2~4분 걸려요",
       dot: "pending",
     });
   });
@@ -314,7 +316,8 @@ describe("계산 반영 중", () => {
     expect(p).toMatchObject({
       state: "reflecting",
       pending: true,
-      note: "계산 반영 중",
+      calcPhase: "pending",
+      note: "계산 반영 중 · 보통 2~4분 걸려요",
       dot: "pending",
       startChanged: null,
     });
@@ -328,7 +331,9 @@ describe("계산 반영 중", () => {
       calc: async () => PENDING,
       todayLogs: async () => [3000],
     });
-    expect(p.note).toBe("오늘 물 줬어요(3톤) · 계산 반영 중");
+    expect(p.note).toBe(
+      "오늘 물 줬어요(3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
+    );
   });
   it("올해만 시작일을 바꾼 직후: 안내 카드, 계산 카드는 숨긴다", async () => {
     const p = await build({
