@@ -49,6 +49,7 @@ const PUBLIC_TABLES = [
   "heat_series_daily",
   "sun_series_daily",
   "irrigation_methods",
+  "farm_bowl_lookup",
 ] as const;
 
 /** 적산 계열 새 표(v2.2, 결정 0063). 공개 표(누구나 읽기, 서버 키만 쓰기)라 PUBLIC_TABLES 검사에도 들어간다. */
@@ -100,7 +101,7 @@ function tablesInSql(): string[] {
 }
 
 describe("데이터 계약과 마이그레이션", () => {
-  it("계약서에 공개 테이블 15개(적산 계열 표 2개 포함), 회원 표 members, 농장 표 7개, app_health 가 있다", () => {
+  it("계약서에 공개 테이블 16개(적산 계열 표 2개 포함), 회원 표 members, 농장 표 7개, app_health 가 있다", () => {
     expect(tablesInContract().sort()).toEqual(
       [...PUBLIC_TABLES, MEMBERS_TABLE, ...FARM_TABLES, HEALTH_TABLE].sort(),
     );
@@ -110,8 +111,8 @@ describe("데이터 계약과 마이그레이션", () => {
     expect(tablesInSql().sort()).toEqual(tablesInContract().sort());
   });
 
-  it("계약서의 현재 버전이 v2.6 이다", () => {
-    expect(CONTRACT).toMatch(/## 현재 버전: v2\.6\b/);
+  it("계약서의 현재 버전이 v2.7 이다", () => {
+    expect(CONTRACT).toMatch(/## 현재 버전: v2\.7\b/);
   });
 
   describe("soil_water_latest 뷰 filled 열 (v1.10)", () => {

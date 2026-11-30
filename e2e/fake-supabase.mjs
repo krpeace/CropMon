@@ -723,9 +723,30 @@ const irrigation_methods = [
   source: "관개 방식별 대표 효율, 사용자 결정 2026-11-27",
 }));
 
+// 물그릇 미리보기 값 (계약 v2.7, 결정 0082). 화면 시험용 가짜 숫자다(계산 아님 — 진짜 값은 croplib-dp 가 쓴다).
+// 사과 · 작물 공통만 몇 줄 두고, 포도는 줄을 두지 않아 「표에 줄이 없음」(미리보기 없음) 경우를 시험한다.
+const farm_bowl_lookup = [
+  ["apple", "loam", 0.5, 65, 32.5],
+  ["apple", "loam", 1.0, 130, 65],
+  ["apple", "loam", 1.5, 195, 97.5],
+  ["apple", "sandy_loam", 0.5, 35, 17.5],
+  ["apple", "sandy_loam", 1.0, 70, 35],
+  ["apple", "sandy_loam", 1.5, 105, 52.5],
+  ["common", "loam", 0.5, 65, 26],
+  ["common", "sandy_loam", 0.5, 35, 14],
+].map(([crop_id, soil_code, zr_m, taw_mm, raw_mm]) => ({
+  crop_id,
+  soil_code,
+  zr_m,
+  taw_mm,
+  raw_mm,
+  updated_at: "2026-11-30T00:00:00+00:00",
+}));
+
 const TABLES = {
   crop_seasons,
   irrigation_methods,
+  farm_bowl_lookup,
   stations,
   crops,
   soil_types,
