@@ -186,6 +186,14 @@ test("재배 방식을 바꾸면 그 방식의 표값으로 그리고 표준값�
     .getByRole("dialog", { name: "재배 방식", exact: true })
     .getByRole("button", { name: /^청경 재배, 서리 지역/ })
     .click();
+  // 옮겨 그리는 동안에도 꼭짓점 칸의 글자는 처음부터 끝 값(표값 0.95) — 사이 값 숫자를 보이지 않는다
+  await expect(page.getByTestId("kc-peak")).toHaveText("0.95");
+  const seen: string[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    seen.push((await page.getByTestId("kc-peak").textContent()) ?? "");
+    await page.waitForTimeout(100);
+  }
+  expect(new Set(seen)).toEqual(new Set(["0.95"]));
   await expect
     .poll(() => points(page))
     .toEqual([

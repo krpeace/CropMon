@@ -209,7 +209,8 @@ export function WaterCalendar({
               top: `${g.y(shown.mid)}%`,
             }}
           >
-            {kcText(shown.mid)}
+            {/* 자리는 움직이는 선을 따라가고, 글자는 처음부터 도착할 선의 값(사이 값을 숫자로 보이지 않는다, #245 검토) */}
+            {kcText(target.mid)}
           </span>
           {today && (
             <>
