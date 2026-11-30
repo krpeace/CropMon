@@ -2,8 +2,9 @@
 
 계산 저장소(croplib-dp, Python)가 Supabase에 올리는 자료와, 이 웹이 읽는 자료의 약속입니다. 테이블을 바꾸면 이 문서와 `supabase/migrations/`를 같은 PR에서 고치고 버전을 올립니다. `src/infra/supabase/contract.test.ts`가 이 문서의 테이블 목록과 마이그레이션이 같은지 자동으로 검사합니다.
 
-## 현재 버전: v2.7 (2026-11-30)
+## 현재 버전: v2.8 (2026-12-01)
 
+- **v2.8:** 알림 센터를 더했습니다 (`supabase/migrations/20261201000000_data_contract_v2_8_notifications.sql`, 이슈 #240, 결정 0085). 새 표 `notifications`(계산 끝 · 실패 알림 — 회원 본인만 읽기 · 읽음 표시 · 지우기, 넣기는 DB 트리거만, **문구는 저장하지 않음**), `farm_calc_status.user_requested`(지금 요청이 회원의 저장에서 온 것인가), `members.notify_settings` · `notice_state`(알림 스위치 · 안내와 시작일 확인의 읽음 상태), 30일 정리 `ops.cleanup_notifications()`(매일 한 번)입니다. **croplib-dp 가 할 일은 없습니다** — `farm_calc_status` 에 쓰는 열은 그대로입니다. 확인 SQL 은 `supabase/checks/v2_8_notifications_check.sql`.
 - **v2.7:** 물그릇 미리보기 값 표 `farm_bowl_lookup`을 더했습니다 (`supabase/migrations/20261130000000_data_contract_v2_7_bowl_lookup.sql`, 이슈 #234, 결정 0082, 시안 v0.4.8 결정 ③). 「내 농장 설정」에서 흙의 종류 · 뿌리 깊이를 바꾸면 **저장 전에** 물그릇(최대 저장량 TAW · 관수 시작점 RAW)이 움직이도록, 작물 × 흙 × 뿌리 깊이마다 TAW · RAW 한 줄을 둡니다(누구나 읽기, 서버 키만 쓰기). 이 저장소는 값을 넣지 않고 화면도 아직 바뀌지 않습니다(화면은 #238). **croplib-dp가 할 일:** 농장 계산과 **같은 함수**(TAW = 1000×(FC−WP)×Zr, RAW = p×TAW)로 값을 만들어, farm_calc 실행 때마다 사전(`soil_types` · `crops`)으로 다시 씁니다(upsert). 작물마다 흙 12종 × 뿌리 깊이 6가지(0.3 · 0.5 · 0.8 · 1.0 · 1.2 · 1.5 m), **작물 공통은 흙 12종 × 0.5 m만** 씁니다. 기존 표 · 공개 계산 규칙 · 업로드는 바뀌지 않습니다. 확인 SQL `supabase/checks/v2_7_bowl_lookup_check.sql`, 되돌리기 `v2_7_bowl_lookup_rollback.sql`.
 - **v2.6:** 내 농장 설정 칸을 더했습니다 (`supabase/migrations/20261128000000_data_contract_v2_6_farm_settings.sql`, 이슈 #215, 결정 0076). 새 사전 표 `irrigation_methods`(관수 방법 3종), `farms`의 관수 방법 · 뿌리 깊이 · 단계 일수, `crop_seasons`의 단계 이름 · `stage_editable` · `farm_open`, `farm_seasons`의 `start_source` · `start_confirmed_at`, `farm_calc_status`의 물 계수 곡선 칸, 함수 `set_this_season_start` · `confirm_this_season_start`입니다. 사과 · 여름배추의 기본 단계 일수와 2027 공개 계산 조건의 작기 끝을 바꿨습니다(**2026은 그대로**). **croplib-dp가 할 일:** `farms`의 새 설정을 입력에 반영하고(#140), `farm_calc_status`의 물 계수 곡선 칸을 씁니다(#141). 공개(비회원) 계산 규칙은 바뀌지 않습니다. 화면 변경은 없습니다.
 - **v2.5:** 옛 적산 표 `heat_daily` · `sun_daily`를 지웠습니다 (`supabase/migrations/20261126000000_data_contract_v2_5_drop_old_accum.sql`, 이슈 #211, 결정 0074, D1-3 3단계 ②). 같은 값은 계열 표 `heat_series_daily` · `sun_series_daily`(v2.2)에 있고, 화면은 결정 0072부터, croplib-dp는 2026-11-26 09:20 회차부터 옛 표를 쓰지 않습니다. 옛 표에 지난 해 줄은 없었고, 옛 `heat_daily`의 포도 줄(10℃ · 1월 1일 누적, 새 표에 같은 계열 없음 · 화면에서 안 씀)만 사라졌습니다. **되돌릴 수 없습니다**(`supabase/checks/d1_3b_drop_old_rollback.sql`은 빈 표만 다시 만듭니다). 새 표 · 뷰 · 권한 · croplib-dp 업로드는 바뀌지 않습니다. 확인 SQL `supabase/checks/d1_3b_drop_old_check.sql`. **다음 구조 변경은 v2.6이 됩니다.** 아래 이전 판 설명의 `heat_daily` · `sun_daily`는 그때의 기록입니다.
@@ -97,6 +98,7 @@
 | `farm_seasons` (v2.1)               | 날짜가 정해진 작기 줄                       | `sync_farm_seasons`           | 농장 × 작기                                  |
 | `irrigation_logs` (v2.1)            | 관수 기록 (L)                               | 회원 본인                     | 기록 하나                                    |
 | `farm_calc_status` (v2.1)           | 다시 계산 요청 · 결과 상태                  | 트리거 + croplib-dp           | 농장 하나                                    |
+| `notifications` (v2.8)              | 알림: 계산 끝 · 실패                        | DB 트리거                     | 회원 요청 하나의 결과                        |
 | `farm_water_daily` (v2.1)           | 농장별 관측 물수지                          | croplib-dp                    | 농장 × 날짜                                  |
 | `farm_water_outlook` (v2.1)         | 농장별 앞으로 3일 전망 (최신 회차만)        | croplib-dp                    | 농장 × 대상일                                |
 | `farm_water_outlook_summary` (v2.1) | 농장별 3일 전망 요약 (최신 회차만)          | croplib-dp                    | 농장 하나                                    |
@@ -543,20 +545,22 @@ v2.2의 되돌리기 SQL은 새 표에 줄이 있으면 멈춥니다(쓴 값이 
 | `layout`               | `jsonb` (객체) | 예                | 화면 구성. 기기 값 `{ v: 1, order, off }`와 같은 모양(참고용). 비면 기본값                                                                                          |
 | `font_scale`           | `jsonb` (객체) | 예                | 글씨 크기. 기기 값 `{ v: 1, step, follow }`와 같은 모양(참고용). 비면 기기 설정                                                                                     |
 | `theme`                | `text`         | 예                | `light` · `dark`. 비면 기기 설정                                                                                                                                    |
+| `notify_settings`      | `jsonb` (객체) | 예                | 알림 스위치(v2.8). 허용 키 `farmCalc` · `todo` · `service` · `tips`, 값은 참 · 거짓만(DB check). 비었거나 없는 키는 켬. 1/1 화면은 `service` 를 쓰지 않음           |
+| `notice_state`         | `jsonb` (객체) | 예                | 읽음 상태(v2.8). `{ v: 1, guides: { fontSize \| farmRegister: { since, read } }, startRead: { 작기 줄 번호: 시각 } }` 모양만, 4KB 이하(DB check)                    |
 | `created_at`           | `timestamptz`  | 아니요 (기본 now) | 만든 시각                                                                                                                                                           |
 | `updated_at`           | `timestamptz`  | 아니요 (기본 now) | 고친 시각. 고칠 때 `set_updated_at()` 트리거가 지금으로 바꿈                                                                                                        |
 
 - **jsonb 칸 모양은 참고용입니다.** DB는 "객체인지"만 검사하고, 값의 범위·모양은 화면 쪽 `parse…` 함수(`src/domain/menus.ts`, `src/domain/font-scale.ts`)가 거릅니다. 값 규칙을 고칠 때 DB를 바꾸지 않아도 되게 하려는 것입니다. `font_scale`은 회원제 설계 7판에는 없던 열이며(글씨 크기도 계정에 저장), 이 계약에서 더했습니다(결정 0059).
 - **동의 판 값의 옳고 그름**(지금 판이 맞는지)은 DB가 아니라 동의 화면(L4)이 지킵니다. 판 값은 **서버가 `src/domain/legal.ts`에서 넣고**(폼으로 온 값은 믿지 않음), DB 는 "비었는지 · 100자를 넘는지"만 거릅니다.
 
-| 누가                                 | 읽기            | 고치기                                                                                                                          | 넣기·지우기                                             |
-| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 회원 본인(`authenticated`)           | 자기 줄         | 자기 줄의 **4개 열만**: `display_name`, `layout`, `font_scale`, `theme` (동의 다섯 열은 v2.3 부터 함수 `record_my_consent`로만) | 없음 (넣기는 가입 트리거, 지우기는 `delete_my_account`) |
-| 다른 회원                            | 없음            | 없음                                                                                                                            | 없음                                                    |
-| 비회원(`anon`)                       | 없음            | 없음                                                                                                                            | 없음                                                    |
-| croplib-dp (서버 키, `service_role`) | 됨 (RLS 건너뜀) | — (이 표를 쓰지 않음)                                                                                                           | —                                                       |
+| 누가                                 | 읽기            | 고치기                                                                                                                                                             | 넣기·지우기                                             |
+| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| 회원 본인(`authenticated`)           | 자기 줄         | 자기 줄의 **6개 열만**: `display_name`, `layout`, `font_scale`, `theme`, `notify_settings`, `notice_state` (동의 다섯 열은 v2.3 부터 함수 `record_my_consent`로만) | 없음 (넣기는 가입 트리거, 지우기는 `delete_my_account`) |
+| 다른 회원                            | 없음            | 없음                                                                                                                                                               | 없음                                                    |
+| 비회원(`anon`)                       | 없음            | 없음                                                                                                                                                               | 없음                                                    |
+| croplib-dp (서버 키, `service_role`) | 됨 (RLS 건너뜀) | — (이 표를 쓰지 않음)                                                                                                                                              | —                                                       |
 
-- **고칠 수 있는 열(열 단위 권한, v2.3 부터):** `display_name`, `layout`, `font_scale`, `theme`. **동의 다섯 열**(`terms_version`, `terms_agreed_at`, `privacy_version`, `privacy_confirmed_at`, `age14_confirmed_at`)은 v2.0 에서는 회원이 고칠 수 있었지만 **v2.3 에서 직접 고치기를 거뒀고** 함수 `record_my_consent`로만 씁니다. `user_id`·`provider`·`role`·`role_verified_at`·`created_at`·`updated_at`은 회원이 바꿀 수 없습니다.
+- **고칠 수 있는 열(열 단위 권한, v2.3 부터):** `display_name`, `layout`, `font_scale`, `theme`, 그리고 v2.8 의 `notify_settings`, `notice_state`. **동의 다섯 열**(`terms_version`, `terms_agreed_at`, `privacy_version`, `privacy_confirmed_at`, `age14_confirmed_at`)은 v2.0 에서는 회원이 고칠 수 있었지만 **v2.3 에서 직접 고치기를 거뒀고** 함수 `record_my_consent`로만 씁니다. `user_id`·`provider`·`role`·`role_verified_at`·`created_at`·`updated_at`은 회원이 바꿀 수 없습니다.
 - **가입 트리거:** `auth.users`에 줄이 생기면(`on_auth_user_created`, after insert) 보안 정의 함수 `public.handle_new_user()`가 `members`에 한 줄을 넣습니다(`user_id`, `display_name`, `provider`). **이 트리거는 오류를 내지 않습니다** — 오류가 나면 그 사람은 로그인 자체가 막히기 때문입니다. 이름·공급자는 내부 함수 `public.member_seed()`가 골라 모르면 비워 두고, 그래도 생길 수 있는 오류는 경고만 남기고 넘어갑니다(줄이 빠지면 로그인 직후 `ensure_my_member()`가 만듭니다). 직접 부를 수 없습니다(실행 권한 없음).
 
 ### `ops.withdrawn_accounts`
@@ -660,6 +664,7 @@ v2.2의 되돌리기 SQL은 새 표에 줄이 있으면 멈춥니다(쓴 값이 
 | `result`                                             | 문자, 비어도 됨      | `ok` / `failed`                                                                              |
 | `error`                                              | 문자, 비어도 됨      | 사람이 읽는 말. **개인 값 · 위치 · 키 없음**                                                 |
 | `calc_version`                                       | 문자, 비어도 됨      | 계산 버전                                                                                    |
+| `user_requested`                                     | 참/거짓 (기본 거짓)  | 지금 요청이 **회원의 저장**에서 왔는가 (v2.8, DB 트리거가 씀). croplib-dp 는 쓰지 않음       |
 | `kc_ini`, `kc_mid_adj`, `kc_end_adj`                 | 수, 비어도 됨        | 지금 작기 줄의 물 계수 꼭짓점 (v2.6). 초기는 보정 없음, 중기 · 후기는 지역 날씨 보정         |
 | `kc_mid_final`, `kc_end_final`                       | 참/거짓, 비어도 됨   | 확정 값인지 (거짓 = 잠정)                                                                    |
 | `dev_start`, `mid_start`, `late_start`, `season_end` | 날짜, 비어도 됨      | 고친 단계 일수를 반영한 단계 경계 (`season_end`는 끝 포함)                                   |
@@ -667,6 +672,32 @@ v2.2의 되돌리기 SQL은 새 표에 줄이 있으면 멈춥니다(쓴 값이 
 
 - **누가 쓰는 열인지**: croplib-dp 가 쓰는 열 — `done_at` · `result` · `error` · `calc_version`. 트리거가 쓰는 열 — `requested_at` · `recalc_from`. 서버 키(service role)는 RLS를 건너뛰므로 croplib-dp 의 쓰기에는 따로 권한 설정이 필요 없습니다. 회원은 이 표를 읽기만 합니다.
 - **물 계수 곡선 쓰기 규칙(v2.6, croplib-dp와 합의)**: `*_final`은 **그 단계의 끝 날이 어제 이전이고 그 단계 관측이 10일 이상**이면 참, 그 밖은 거짓입니다. kc 열은 같은 회차의 `done_at` · `result`와 **한 번의 update**로 쓰고, 실패 회차에는 건드리지 않습니다(지난 값 유지). 작물 공통 · 작기 밖이면 모두 빈칸입니다. `season_end`는 `farm_seasons.end_date`와 같아야 하고, 다르면 croplib-dp가 그 회차를 실패로 남깁니다. 쓰기는 서버 키만 합니다.
+
+- **`user_requested` 규칙(v2.8)**: `requested_at` 이 바뀔 때 = (회원의 요청, `auth.uid()` 있음) 또는 (아직 대기 중인 회원 요청 위에 겹친 요청). 서버 키 · 예약 작업이 만든 요청(`sync_all_farm_seasons()` 가 새 해 작기 줄을 만드는 때 등)은 거짓이고, 끝난 회원 요청 뒤에 온 시스템 요청도 거짓으로 돌아갑니다. 트리거 `farm_calc_status_mark_requester` 는 `requested_at` 을 보내는 쓰기에만 걸려 croplib-dp 의 upsert 는 이 칸을 바꾸지 않습니다. `touch_farm_calc` 는 바꾸지 않았습니다.
+
+### `public.notifications`
+
+알림 센터에 쌓이는 **계산 끝 · 실패** 알림입니다(v2.8). **문구는 저장하지 않습니다** — 종류만 저장하고 말은 화면(`src/domain/notifications.ts`)이 만듭니다. 개인 값 · 위치 · 키가 들어갈 칸이 없습니다. 진행 중 · 올해 시작일 확인 · 사용 안내는 저장하지 않고 화면이 그때 보여 줍니다.
+
+| 열                | 형식            | 뜻                                                                      |
+| ----------------- | --------------- | ----------------------------------------------------------------------- |
+| `notification_id` | 고유 번호, 키   | 알림 번호                                                               |
+| `user_id`         | 고유 번호       | `members` 를 가리킴. 탈퇴하면 함께 지워짐                               |
+| `farm_id`         | 고유 번호       | `farms` 를 가리킴. 농장을 지우면 함께 지워짐                            |
+| `kind`            | 문자            | `calc_done` / `calc_failed`                                             |
+| `requested_at`    | 시각            | 그 결과의 다시 계산 요청 시각. `(farm_id, requested_at)` 은 하나(한 줄) |
+| `event_at`        | 시각            | 끝난 시각(`done_at`). 화면의 시간 · 30일 보관의 기준                    |
+| `read_at`         | 시각, 비어도 됨 | 읽은 시각. 비면 안 읽음                                                 |
+| `created_at`      | 시각            | 줄을 만든 시각                                                          |
+
+| 누가                       | 읽기    | 고치기                   | 넣기             | 지우기  |
+| -------------------------- | ------- | ------------------------ | ---------------- | ------- |
+| 회원 본인(`authenticated`) | 자기 줄 | 자기 줄의 `read_at` 열만 | 없음             | 자기 줄 |
+| 다른 회원 · 비회원         | 없음    | 없음                     | 없음             | 없음    |
+| DB 트리거                  | —       | —                        | 아래 조건일 때만 | —       |
+
+- **쌓는 조건**(트리거 `farm_calc_status_notify` → `public.farm_calc_notify()`): `user_requested` 이고, 바뀌기 전이 대기(`requested_at` 있음, `done_at` 없음 또는 `requested_at > done_at`)이고, 바뀐 뒤 `done_at >= requested_at` 이며 `result` 가 `ok` · `failed`, 그리고 농장 주인의 `notify_settings.farmCalc` 가 거짓이 아닐 때. **정기(02시 · 17시) 계산만으로는 쌓이지 않습니다**(전후 모두 `done_at >= requested_at`). 알림 넣기가 실패해도 계산 결과 저장은 막지 않습니다(그 insert 한 문장의 예외만 잡음).
+- **30일 보관**: `ops.cleanup_notifications()` 를 pg_cron `ops-cleanup-notifications` 가 매일 한국 03:17 에 불러 `event_at` 이 30일 지난 줄을 지웁니다. 화면도 30일 안의 줄만 읽습니다.
 
 ### `public.farm_water_daily`
 
@@ -788,6 +819,7 @@ croplib-dp의 DB 용량 감시(400MB 경고, 450MB 오류 알림)를 위한 RPC 
 
 | 버전  | 날짜       | 내용                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v2.8  | 2026-12-01 | 알림 표 `notifications`(계산 끝 · 실패, 본인 읽기 · `read_at` 고치기 · 지우기, 넣기는 트리거만), `farm_calc_status.user_requested`, `members.notify_settings` · `notice_state`(허용 키 · 크기 check), 30일 지난 알림을 매일 지우는 예약 (#240, 결정 0085)                                                                                                                                                                                                                                                                                                                                                                                                     |
 | v2.7  | 2026-11-30 | 물그릇 미리보기 값 표 `farm_bowl_lookup`(작물 × 흙 × 뿌리 깊이 → TAW · RAW, 누구나 읽기 · 서버 키만 쓰기, 작물 공통은 0.5 m 줄만). 값은 croplib-dp가 농장 계산과 같은 함수로 씀 (#234, 결정 0082)                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | v2.6  | 2026-11-28 | 관수 방법 사전 `irrigation_methods`, `farms` 설정 6열, `crop_seasons` 4열, `farm_seasons` `start_source` · `start_confirmed_at`, `farm_calc_status` 물 계수 곡선 10열, 함수 `set_this_season_start` · `confirm_this_season_start`, 설정 검사 트리거. 사과 30·60·90·45 · 여름배추 15·20·15·10, 2027 공개 조건 작기 끝 11/11 · 8/29. 포도 두 작형은 농장에서 닫음 (#215, 결정 0076)                                                                                                                                                                                                                                                                             |
 | v2.5  | 2026-11-26 | 옛 적산 표 `heat_daily` · `sun_daily` 지움(`cascade` 없이, 되돌릴 수 없음). 값은 계열 표 `heat_series_daily` · `sun_series_daily`에 있음. 옛 포도 줄만 사라짐 (#211, 결정 0074)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

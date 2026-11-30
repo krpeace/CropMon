@@ -30,7 +30,8 @@ import { Icon } from "../ui/Icon";
 import { useLinkSelection } from "./farm-context-store";
 import { BottomSheet } from "./BottomSheet";
 import { useMembersState } from "./members-state";
-import { ROW, SoonRow, ThemeRow } from "./MoreList";
+import { NoticeRow } from "../notifications/NoticeRow";
+import { ROW, ThemeRow } from "./MoreList";
 import { useSheet } from "./sheet-context";
 
 export function AboutButton() {
@@ -524,13 +525,16 @@ export function NavRow({
   icon,
   label,
   sub,
+  trailing,
   onClose,
 }: {
   href: string;
-  icon: "crop" | "farm" | "layout" | "text" | "user";
+  icon: "bell" | "crop" | "farm" | "layout" | "text" | "user";
   label: string;
   /** 이름 아래 작은 설명 (예: 내 농장 설정 「밭 · 흙 · 올해 작기」). */
   sub?: string;
+  /** › 앞에 붙는 것 (알림 줄의 안 읽음 숫자). */
+  trailing?: ReactNode;
   onClose: () => void;
 }) {
   return (
@@ -547,6 +551,7 @@ export function NavRow({
         ) : (
           <span className="flex-1">{label}</span>
         )}
+        {trailing}
         <span aria-hidden="true" className="text-20 text-ink-2/60">
           ›
         </span>
@@ -557,8 +562,8 @@ export function NavRow({
 
 /**
  * 내 계정 시트 7줄 (시안 v0.4.8 14절, 이슈 #235): 알림 · 내 농장 설정 · 화면 구성 · 글씨 크기 · 다크 모드 / 회원 정보 / 로그아웃.
- * 「농장 설정」 「작물 설정」 두 줄은 「내 농장 설정」 한 줄로 합쳤고, 「알림 설정」 줄은 알림 센터(#240)의 ⚙로 옮긴다.
- * 있는 화면만 연결하고, 아직 없는 화면(알림)은 회색 "준비 중"이다. 회원 정보(이슈 #195)는 화면이 있는 줄이고, 회원탈퇴는 그 화면 맨 아래에 있다(시트에는 두지 않음).
+ * 「농장 설정」 「작물 설정」 두 줄은 「내 농장 설정」 한 줄로 합쳤고, 「알림 설정」은 알림 센터의 ⚙에 있다.
+ * 「알림」 줄은 알림 센터(#240)로 — 안 읽음 숫자와 「진행 중인 계산 1개」. 회원 정보(이슈 #195)는 화면이 있는 줄이고, 회원탈퇴는 그 화면 맨 아래에 있다(시트에는 두지 않음).
  * 회원은 헤더의 다크 모드 버튼이 사라지고 여기서 바꾼다(시안 "회원은 사용자 메뉴 안").
  * 로그아웃은 `POST /auth/signout` 폼이다(링크 미리 불러오기로 로그아웃되지 않게, 결정 0061). 끝나면 지금 보던 화면으로 돌아온다.
  */
@@ -567,7 +572,7 @@ function AccountBody({ next, onClose }: { next: string; onClose: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <ul className={GROUP}>
-        <SoonRow icon="bell" label="알림" />
+        <NoticeRow onClose={onClose} />
         <NavRow
           href={`/farm/settings?from=${encodeURIComponent(next)}`}
           icon="farm"

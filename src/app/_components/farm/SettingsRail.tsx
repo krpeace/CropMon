@@ -4,7 +4,8 @@ import { withSelection } from "@/domain/selection";
 import type { SettingsTab } from "@/domain/my-farm-settings";
 
 import { Icon } from "../ui/Icon";
-import { SoonRow, ThemeRow } from "../shell/MoreList";
+import { NoticeRow } from "../notifications/NoticeRow";
+import { ThemeRow } from "../shell/MoreList";
 import { GROUP, NavRow, useSheetSelection } from "../shell/Sheets";
 
 const SUB =
@@ -12,7 +13,7 @@ const SUB =
 
 /**
  * 「내 농장 설정」 PC 왼쪽 레일 (이슈 #236, 시안 v0.4.8 13절 · `MyFarmSettings` PC): 「내 설정」 —
- * 내 농장 설정(밭과 흙 · 올해 작기: 누르면 입력 열의 그 묶음으로, 바뀌면 「바뀜」) · 알림(준비 중) ·
+ * 내 농장 설정(밭과 흙 · 올해 작기: 누르면 입력 열의 그 묶음으로, 바뀌면 「바뀜」) · 알림(#240) ·
  * 화면 구성 · 글씨 크기 · 다크 모드(내 계정 시트와 같은 줄 부품, 기기에 바로 적용 · 저장 바 없음) · 회원 정보.
  */
 export function SettingsRail({
@@ -53,7 +54,7 @@ export function SettingsRail({
         ))}
       </div>
       <ul className={GROUP}>
-        <SoonRow icon="bell" label="알림" />
+        <NoticeRow onClose={() => {}} />
         <NavRow
           href={withSelection("/layout", selection)}
           icon="layout"

@@ -281,6 +281,7 @@ describe("isMembersOnly — 회원제를 켰을 때만 있는 주소 (끄면 404
     expect([...MEMBERS_ONLY_PATHS]).toEqual([
       "/farm/settings",
       "/farm/crop",
+      "/notifications",
       ...LOGIN_REQUIRED_PATHS,
     ]);
     for (const p of [
@@ -293,6 +294,8 @@ describe("isMembersOnly — 회원제를 켰을 때만 있는 주소 (끄면 404
       "/farm//crop",
       "/account/withdraw",
       "/consent",
+      "/notifications",
+      "/notifications/settings",
       "/%E0%A4%A",
     ]) {
       expect(isMembersOnly(p), p).toBe(true);

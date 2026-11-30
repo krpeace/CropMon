@@ -341,7 +341,12 @@ test.describe("내 계정 시트 · 로그아웃", () => {
       .evaluateAll((els) =>
         els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()),
       );
-    expect(labels.map((t) => t.replace(/준비 중|›/g, "").trim())).toEqual([
+    // 「알림」 줄의 안 읽음 숫자는 빼고 견준다 (이슈 #240)
+    expect(
+      labels.map((t) =>
+        t.replace(/준비 중|›|(9\+|\d)안 읽음 \d+개/g, "").trim(),
+      ),
+    ).toEqual([
       // 7줄 (시안 v0.4.8, 이슈 #235): 「농장 설정」 「작물 설정」은 「내 농장 설정」 하나로, 「알림 설정」은 알림 센터로
       "알림",
       "내 농장 설정밭 · 흙 · 올해 작기",
@@ -351,14 +356,10 @@ test.describe("내 계정 시트 · 로그아웃", () => {
       "회원 정보",
       "로그아웃",
     ]);
-    for (const soon of ["알림"]) {
-      const row = dialog.getByRole("button", {
-        name: `${soon} 준비 중`,
-        exact: true,
-      });
-      await expect(row).toHaveAttribute("aria-disabled", "true");
-      await expect(row).toContainText("준비 중");
-    }
+    // 알림 줄은 알림 센터로 (이슈 #240 — 「준비 중」을 뗐다)
+    const notices = dialog.getByRole("link", { name: /^알림/ });
+    await expect(notices).toHaveAttribute("href", "/notifications");
+    await expect(notices).not.toContainText("준비 중");
     await expect(
       dialog.getByRole("link", { name: /화면 구성/ }),
     ).toHaveAttribute("href", /^\/layout/);

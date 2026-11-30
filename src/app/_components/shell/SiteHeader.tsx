@@ -28,6 +28,7 @@ import type {
   StationStatuses,
 } from "@/services/station-status";
 
+import { NoticeBell } from "../notifications/NoticeBell";
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
 import { useFarmContext } from "./farm-context-store";
@@ -155,6 +156,7 @@ function SiteHeaderView({
             })}
           </nav>
           <ThemeToggle />
+          <NoticeBell variant="desktop" />
           <LoginSlot variant="desktop" />
         </div>
         {pathname !== MORE_HREF && (
