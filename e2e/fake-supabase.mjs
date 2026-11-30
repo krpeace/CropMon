@@ -854,6 +854,11 @@ const authState = {
   withdrawn: [], // 탈퇴한 회원 번호
   kakaoUnlinkCalls: [], // { authorization, body }
   farms: new Map(), // 회원 번호 -> farms 줄 (이슈 #218)
+  // 알림 센터 (이슈 #240, 데이터 계약 v2.8). 줄은 DB 트리거가 넣으므로 시험이 미리 넣어 둔다 — 쌓는 조건 자체는 확인 SQL 이 본다
+  notices: [], // notifications 줄 { notification_id, kind, event_at, read_at }
+  noticeMember: new Map(), // 회원 번호 -> { notify_settings, notice_state }
+  noticeReads: 0, // GET /rest/v1/notifications 횟수 (끔 · 비회원은 0 이어야 한다)
+  noticeWrites: [], // 읽음 표시 · members 알림 두 열에 쓴 것
   farmWrites: [], // { method, body }
   farmCalc: null, // { requested_at, done_at } | null
   farmWater: null, // { taw_mm, raw_mm } | null
@@ -965,6 +970,10 @@ async function handleAuthRoutes(req, res, url) {
   }
   if (url.pathname === "/__fake/reset") {
     authState.farms = new Map();
+    authState.notices = [];
+    authState.noticeMember = new Map();
+    authState.noticeReads = 0;
+    authState.noticeWrites = [];
     authState.farmWrites = [];
     authState.farmCalc = null;
     authState.farmWater = null;
@@ -1035,6 +1044,64 @@ async function handleAuthRoutes(req, res, url) {
         authorizeCalls: authState.authorizeCalls,
       },
     });
+    return true;
+  }
+
+  // ── 알림 (이슈 #240) ──
+  // 시험이 알림 줄 · 회원의 알림 두 열을 미리 넣는 창 / 읽은 횟수 · 쓴 것을 읽는 창
+  if (url.pathname === "/__fake/notices") {
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      if ("rows" in body) authState.notices = body.rows;
+      if ("member" in body)
+        authState.noticeMember.set(SAME_USER_ID, body.member);
+    }
+    json(200, {
+      reads: authState.noticeReads,
+      writes: authState.noticeWrites,
+      rows: authState.notices,
+      member: authState.noticeMember.get(SAME_USER_ID) ?? null,
+    });
+    return true;
+  }
+  if (url.pathname === "/rest/v1/notifications") {
+    const user = bearerUser(req);
+    if (!user) {
+      json(401, { code: "42501", message: "로그인이 필요합니다 (가짜)" });
+      return true;
+    }
+    if (req.method === "GET") {
+      authState.noticeReads += 1;
+      const since = (url.searchParams.get("event_at") ?? "").replace(
+        /^gte\./,
+        "",
+      );
+      json(
+        200,
+        authState.notices
+          .filter((r) => Date.parse(r.event_at) >= Date.parse(since || 0))
+          .sort((a, b) => Date.parse(b.event_at) - Date.parse(a.event_at)),
+      );
+      return true;
+    }
+    if (req.method === "PATCH") {
+      const body = await readBody(req);
+      const ids = (url.searchParams.get("notification_id") ?? "")
+        .replace(/^in\.\(|\)$/g, "")
+        .split(",")
+        .map((id) => id.replace(/"/g, ""));
+      authState.noticeWrites.push({ rows: ids, body });
+      authState.notices = authState.notices.map((r) =>
+        ids.includes(r.notification_id) && r.read_at === null
+          ? { ...r, ...body }
+          : r,
+      );
+      res.writeHead(204);
+      res.end();
+      return true;
+    }
+    // 넣기 · 지우기는 화면이 하지 않는다 (DB 도 회원의 insert 를 막는다)
+    json(403, { code: "42501", message: "permission denied (가짜)" });
     return true;
   }
 
@@ -1264,6 +1331,17 @@ async function handleAuthRoutes(req, res, url) {
       json(500, { code: "XX000", message: "가짜 오류 (화면 테스트)" });
       return true;
     }
+    // 알림 두 열 읽기 (이슈 #240)
+    if ((url.searchParams.get("select") ?? "").includes("notice_state")) {
+      const n = authState.noticeMember.get(user.id) ?? {};
+      json(200, [
+        {
+          notify_settings: n.notify_settings ?? null,
+          notice_state: n.notice_state ?? null,
+        },
+      ]);
+      return true;
+    }
     // 화면 설정 세 열 읽기 (select 에 layout 이 있으면)
     if ((url.searchParams.get("select") ?? "").includes("layout")) {
       authState.settingsReads += 1;
@@ -1317,6 +1395,16 @@ async function handleAuthRoutes(req, res, url) {
       return true;
     }
     const body = await readBody(req);
+    // 알림 두 열 쓰기 (이슈 #240) — 화면 설정 쓰기 횟수와 따로 센다
+    if ("notify_settings" in body || "notice_state" in body) {
+      authState.noticeWrites.push({ member: body });
+      authState.noticeMember.set(user.id, {
+        ...(authState.noticeMember.get(user.id) ?? {}),
+        ...body,
+      });
+      json(200, [{ user_id: user.id }]);
+      return true;
+    }
     authState.settingsWrites += 1;
     if (authState.settingsWrite === "fail") {
       json(500, { code: "XX000", message: "가짜 오류 (화면 테스트)" });

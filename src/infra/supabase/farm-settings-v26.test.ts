@@ -531,8 +531,7 @@ describe("문서 · 가짜 서버", () => {
 
   it("마이그레이션이 v2.7 바로 앞 파일이다 (v2.7 이 이 표 · 칸을 바꾸지 않는다)", () => {
     const files = readdirSync(join(ROOT, "supabase/migrations")).sort();
-    expect(files.at(-2)).toBe(NAME);
-    expect(files.at(-1)).toBe(
+    expect(files[files.indexOf(NAME) + 1]).toBe(
       "20261130000000_data_contract_v2_7_bowl_lookup.sql",
     );
   });

@@ -16,9 +16,6 @@ import {
   progressOf,
 } from "@/domain/calc-progress";
 
-/** 「화면을 닫아도 돼요. 끝나면 알림으로 알려 드려요」 — 알림 센터(#240) 전까지 약속할 수 없어 끈다. */
-const SHOW_CLOSE_HINT = false;
-
 const STRIPE =
   "repeating-linear-gradient(45deg, rgb(255 255 255 / 0.28) 0 7px, transparent 7px 14px)";
 
@@ -65,6 +62,7 @@ export function ProgressChip({
   times,
   stalled = false,
   runningSub = "새 설정으로 다시 계산하고 있어요",
+  closeHint = false,
 }: {
   size: "s" | "m" | "l";
   phase: CalcPhase;
@@ -72,6 +70,8 @@ export function ProgressChip({
   /** 15분 다시 읽은 뒤에도 반영 중 (`startPendingPoll` 의 멈춤). */
   stalled?: boolean;
   runningSub?: string;
+  /** 「끝나면 알림으로 알려 드려요」 — 알림 센터에 쌓이는 사람에게만 약속한다 (#240). 작게에는 자리가 없다. */
+  closeHint?: boolean;
 }) {
   const now = useNow(phase === "pending");
   const p = progressOf(phase, times, now);
@@ -244,7 +244,7 @@ export function ProgressChip({
           )}
         </div>
       )}
-      {SHOW_CLOSE_HINT && p.kind !== "done" && p.kind !== "failed" && (
+      {closeHint && p.kind !== "done" && p.kind !== "failed" && (
         <span className="text-14 text-ink-2/85">
           화면을 닫아도 돼요. 끝나면 알림으로 알려 드려요
         </span>

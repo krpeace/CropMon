@@ -20,6 +20,8 @@ import type {
   StationStatuses,
 } from "@/services/station-status";
 
+import { NoticeBell } from "../notifications/NoticeBell";
+import { NoticeTitleBadge } from "../notifications/NoticeTitleBadge";
 import { Icon } from "../ui/Icon";
 import { STATUS_DOT } from "../ui/status";
 import { useFarmContext } from "./farm-context-store";
@@ -34,9 +36,11 @@ import {
   RegionPickerBody,
 } from "./pickers";
 
+const NOTICES_HREF = "/notifications";
+
 /**
  * 휴대폰(폭 1024 미만) 상단 맥락 바 (이슈 #155, 결정 0049, 디자인 규칙 v0.4.6 12절).
- * 한 줄 52: 왼쪽 도깨비(2단계 화면은 뒤로 화살표) · 가운데 맥락 · 오른쪽 "로그인".
+ * 한 줄 52: 왼쪽 도깨비(2단계 화면은 뒤로 화살표) · 가운데 맥락 · 벨(#240, 회원제 켬) · 오른쪽 "로그인".
  * 가운데는 화면마다 다르다 — 작물·지역 반반 캡슐이거나 제목 (`screenContext`, src/domain/menus.ts).
  * 글씨 크기는 100% 고정 구역(.fz-fixed). 데스크톱 머리말 · 선택 바는 그대로고 이 바는 데스크톱에서 숨는다.
  *
@@ -163,11 +167,14 @@ export function MobileContextBar({
           )}
 
           {context.kind === "title" ? (
-            <span
-              data-testid="context-title"
-              className="text-18 min-w-0 flex-1 truncate pl-1 font-bold"
-            >
-              {context.title}
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 pl-1">
+              <span
+                data-testid="context-title"
+                className="text-18 min-w-0 truncate font-bold"
+              >
+                {context.title}
+              </span>
+              {pathname === NOTICES_HREF && <NoticeTitleBadge />}
             </span>
           ) : (
             <div
@@ -317,7 +324,23 @@ export function MobileContextBar({
             </div>
           )}
 
-          <LoginSlot variant="mobile" />
+          {/* 알림 화면의 위 바 오른쪽은 ⚙(알림 설정)만, 알림 설정은 비운다 (시안 NotifCenter · NotifSettings) */}
+          {pathname === NOTICES_HREF ? (
+            <Link
+              href={`${NOTICES_HREF}/settings`}
+              aria-label="알림 설정"
+              className="text-ink flex size-11 flex-none items-center justify-center rounded-full"
+            >
+              <Icon name="sliders" size={23} strokeWidth={2.1} />
+            </Link>
+          ) : pathname === `${NOTICES_HREF}/settings` ? (
+            <span className="size-11 flex-none" />
+          ) : (
+            <>
+              <NoticeBell variant="mobile" />
+              <LoginSlot variant="mobile" />
+            </>
+          )}
         </div>
 
         {/* 접힌 줄 (높이 32)의 보이는 글자: 작물 · ● 지역 번호, 제목 화면은 제목. 읽는 이름은 아래 버튼이 갖는다. */}

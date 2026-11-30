@@ -7,6 +7,7 @@ import type { SeasonAction } from "@/domain/season-action";
 import type { StartConfirm } from "@/services/farm-water";
 
 import { StartSheet } from "../farm/crop/StartSheet";
+import { refreshNotices } from "../notifications/notices-store";
 import { refreshFarmContext } from "../shell/farm-context-store";
 import { showToast } from "../ui/Toast";
 
@@ -43,6 +44,7 @@ export function StartConfirmLine({
         showToast(done);
         // 시작일이 바뀌면 위 "내 농장" 단계 글자도 달라진다
         if (action.action === "start") refreshFarmContext();
+        refreshNotices(); // 답한 확인 알림은 사라지고, 날짜를 바꿨으면 진행 중이 된다 (#240)
         await onSaved();
       } else {
         const body = (await res.json().catch(() => null)) as {

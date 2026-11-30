@@ -376,6 +376,19 @@ describe("screenContext(pathname)", () => {
     }
   });
 
+  it("/notifications 는 '알림', /notifications/settings 는 '알림 설정' — 둘 다 뒤로 화살표 (이슈 #240)", () => {
+    expect(screenContext("/notifications")).toEqual({
+      kind: "title",
+      title: "알림",
+      back: true,
+    });
+    expect(screenContext("/notifications/settings")).toEqual({
+      kind: "title",
+      title: "알림 설정",
+      back: true,
+    });
+  });
+
   it("끝의 슬래시나 쿼리 문자열이 붙어도 같다", () => {
     expect(screenContext("/water/")).toEqual({ kind: "selection" });
     expect(screenContext("/my-farm/")).toEqual({

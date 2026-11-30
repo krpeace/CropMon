@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { BAR_RESULT_MS } from "@/domain/calc-progress";
 import {
   barText,
   SEASON_EDITS_CLEARED,
@@ -23,6 +24,7 @@ import type { CropSettingsView } from "@/services/crop-view";
 import type { FarmSettingsView } from "@/services/farm-view";
 
 import { useSettingsCalcRefresh } from "../shell/pending-poll";
+import { refreshNotices, useNotices } from "../notifications/notices-store";
 import { ProgressChip, useShownPhase } from "../ui/ProgressChip";
 import { SettingsRail } from "./SettingsRail";
 import { showToast } from "../ui/Toast";
@@ -82,6 +84,7 @@ export function MyFarmSettingsScreen({
   const { stalled } = useSettingsCalcRefresh(farm.calcPhase, hasValue);
   // 진행 부품 (#239): 휴대폰은 저장 바 자리(작게), PC 2단은 결과 열(가운데). 화면에 하나만 보이게 CSS 로 가른다
   const shown = useShownPhase(registering ? null : farm.calcPhase);
+  const { canPromise } = useNotices();
   const chip = (size: "s" | "m") =>
     shown && (
       <ProgressChip
@@ -89,8 +92,21 @@ export function MyFarmSettingsScreen({
         phase={shown}
         times={farm.calcTimes}
         stalled={stalled}
+        closeHint={canPromise}
       />
     );
+  // 저장 바의 끝 · 실패 칩은 잠시 뒤 평소 글로 (PC 결과 열 · 물 화면은 자리를 막지 않아 그대로, #240)
+  const resultKey =
+    shown === "ok" || shown === "failed"
+      ? `${shown}|${farm.calcTimes?.requestedAt ?? ""}`
+      : null;
+  const [expiredKey, setExpiredKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (resultKey === null) return;
+    const timer = setTimeout(() => setExpiredKey(resultKey), BAR_RESULT_MS);
+    return () => clearTimeout(timer);
+  }, [resultKey]);
+  const barExpired = resultKey !== null && expiredKey === resultKey;
 
   // PC 2단: 레일 · 결과 열이 붙는 자리 = 화면 위 머리말(높이가 지역 줄 따라 바뀜) 바로 아래
   const [top, setTop] = useState(200);
@@ -154,9 +170,11 @@ export function MyFarmSettingsScreen({
     if (outcome.toast) showToast(outcome.toast);
     setSaving(false);
     router.refresh(); // 저장된 값을 다시 읽는다 — 화면은 옮기지 않는다 (11/30 시연 버그 1)
+    refreshNotices(); // 벨의 모래시계 · 알림 센터의 진행 카드 (#240)
   };
 
-  const barChip = !saving && items.length === 0 ? chip("s") : null;
+  const barChip =
+    !saving && items.length === 0 && !barExpired ? chip("s") : null;
   const text = saving
     ? "저장하고 있어요"
     : registering

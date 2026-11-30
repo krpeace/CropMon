@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { calcDoneNotice, type CalcPhase } from "@/domain/calc-progress";
 
+import { refreshNotices } from "../notifications/notices-store";
 import { showToast } from "../ui/Toast";
 
 /**
@@ -89,7 +90,9 @@ export function useCalcDoneToast(phase: CalcPhase | null, hasValue: boolean) {
     if (phase === null || phase === "unknown") return;
     const notice = calcDoneNotice(before.current, phase, hasValue);
     before.current = phase;
-    if (notice) showToast(notice);
+    if (!notice) return;
+    showToast(notice);
+    refreshNotices(); // 벨 · 알림 센터의 결과 한 줄 (#240)
   }, [phase, hasValue]);
 }
 
