@@ -308,6 +308,26 @@
  */
 @custom-variant big (&:where([data-fz-big], [data-fz-big] *));
 
+/*
+ * 「내 농장 설정」 PC 2단 (이슈 #236, 결정 0083): 폭 64rem(1024) 이상이고 큰 글씨가 아닐 때 `two-col`, 그 밖은 `one-col`.
+ * 규칙은 `domain/my-farm-settings.ts` 의 `isTwoColumn` 과 같다(화면이 결과 카드를 어느 열에 둘지 고를 때 쓴다).
+ */
+@custom-variant two-col {
+  @media (width >= 64rem) {
+    &:where(:root:not([data-fz-big]) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant one-col {
+  @media (width < 64rem) {
+    @slot;
+  }
+  &:where([data-fz-big] *) {
+    @slot;
+  }
+}
+
 /* 누르는 영역만 44×44 이상으로 넓힌다. 보이는 크기·배치는 그대로 (시안 규칙: 누르는 곳 44px 이상) */
 @utility hit-44 {
   position: relative;

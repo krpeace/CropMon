@@ -16,10 +16,8 @@ import { STATIONS } from "@/infra/stations";
  * 계산 값(TAW, RAW, 작기 끝)은 FAO-56 식으로 다시 계산해 같은지 본다.
  */
 
-const read = (name: string) => {
-  const path = join(process.cwd(), "supabase/migrations", name);
-  return existsSync(path) ? readFileSync(path, "utf8") : "";
-};
+const read = (name: string) =>
+  readFileSync(join(process.cwd(), "supabase/migrations", name), "utf8");
 const SEED_V1 = read("20261024010000_seed_dictionaries.sql");
 const SEED_V1_1 = read("20261024030000_seed_kc_sets.sql");
 const SEED_V1_6 = read("20261028030000_seed_stations_asos.sql");

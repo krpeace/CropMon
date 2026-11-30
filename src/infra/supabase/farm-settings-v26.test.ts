@@ -484,7 +484,7 @@ describe("문서 · 가짜 서버", () => {
   const contract = read("docs/DATA_CONTRACT.md");
 
   it("데이터 계약 v2.6: 판 이력 · 새 칸 · croplib-dp 쓰기 규칙 · 새 일수 · 포도 닫힘", () => {
-    expect(contract).toMatch(/## 현재 버전: v2\.6\b/);
+    // 현재 버전은 contract.test.ts 가 본다 (v2.7 부터 v2.6 은 이력)
     expect(contract).toMatch(/\*\*v2\.6:\*\*/);
     expect(contract).toMatch(/^\| v2\.6 +\|/m);
     for (const phrase of [
@@ -529,9 +529,11 @@ describe("문서 · 가짜 서버", () => {
     expect(read("e2e/fake-supabase.mjs")).toContain("irrigation_methods");
   });
 
-  it("마이그레이션이 가장 마지막 파일이다", () => {
-    expect(readdirSync(join(ROOT, "supabase/migrations")).sort().at(-1)).toBe(
-      NAME,
+  it("마이그레이션이 v2.7 바로 앞 파일이다 (v2.7 이 이 표 · 칸을 바꾸지 않는다)", () => {
+    const files = readdirSync(join(ROOT, "supabase/migrations")).sort();
+    expect(files.at(-2)).toBe(NAME);
+    expect(files.at(-1)).toBe(
+      "20261130000000_data_contract_v2_7_bowl_lookup.sql",
     );
   });
 });

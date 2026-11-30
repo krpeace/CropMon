@@ -61,6 +61,8 @@ const MEMBERS_ON_CHAIN = [
   },
   { name: "members-on-withdraw-mobile", file: "account-mobile", mobile: true },
   { name: "members-on-farm-mobile", file: "farm-settings", mobile: true },
+  { name: "members-on-my-farm-mobile", file: "my-farm-settings", mobile: true },
+  { name: "members-on-my-farm-pc", file: "my-farm-settings-pc", mobile: false },
   { name: "members-on-crop-mobile", file: "crop-settings", mobile: true },
   { name: "members-on-context-mobile", file: "farm-context", mobile: true },
   { name: "members-on-water-mobile", file: "farm-water", mobile: true },
@@ -86,7 +88,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
       testIgnore:
-        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|crop-settings|farm-context|farm-water|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
+        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|my-farm-settings|my-farm-settings-pc|crop-settings|farm-context|farm-water|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
     },
     // 휴대폰 크기 전용 화면 테스트 (testMatch 의 spec 만 돈다)
     {
@@ -118,7 +120,8 @@ export default defineConfig({
             viewport: { width: 1440, height: 900 },
             baseURL: BASE_URL_MEMBERS_ON,
           },
-      testMatch: new RegExp(String.raw`${file}\.spec\.ts`),
+      // 파일 이름 전체로 맞춘다 — "farm-settings" 가 "my-farm-settings" 까지 잡아 두 파일이 동시에 돌지 않게 (#235)
+      testMatch: new RegExp(String.raw`(^|[\\/])${file}\.spec\.ts$`),
       fullyParallel: false,
       dependencies:
         i === 0 ? ["desktop", "mobile"] : [MEMBERS_ON_CHAIN[i - 1].name],

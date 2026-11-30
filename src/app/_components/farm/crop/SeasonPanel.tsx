@@ -1,11 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import {
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 
 import {
-  buildCropSave,
   canStep,
   type CropInput,
   kcSetNote,
@@ -25,65 +29,88 @@ import {
 } from "@/domain/crop-settings";
 import { monthDay } from "@/domain/datetime";
 import type { KcCurve } from "@/domain/kc-curve";
+import { cropItems, peakWindow } from "@/domain/my-farm-settings";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
-import { showToast } from "../../ui/Toast";
+import type { PanelHandle } from "../settings/FieldPanel";
 import { GuestCard } from "../GuestCard";
 import { OptionRow, PickerSheet } from "../settings/PickerSheet";
-import { StartSheet } from "./StartSheet";
-import { WaterCalendar } from "./WaterCalendar";
+import { useTwoColumn } from "../two-column";
+import { StartPicker, StartSheet } from "./StartSheet";
+import { WaterCalendar, WaterCalendarNotes } from "./WaterCalendar";
 
 const LINK =
   "text-16 text-brand-ink fh-44 flex cursor-pointer items-center self-start font-bold";
 const CHIP =
   "fz-cap text-12 rounded-full px-2 py-0.5 font-bold whitespace-nowrap";
+const NOTE = "rounded-card bg-card text-17 m-0 p-5";
 
-/** 작물 설정 화면의 갈래: 미등록 · 작물 공통 · 작물 농장(또는 잠긴 미리보기). */
-export function CropSettingsScreen({ view }: { view: CropSettingsView }) {
-  if (view.kind === "farm") return <CropForm view={view} />;
+const SETTINGS = "/farm/settings?tab=season";
+
+/**
+ * 「내 농장 설정」의 **올해 작기** 칸 (이슈 #219 · #235, 결정 0079 · 0083): 작물 공통 · 작물 농장(또는 잠긴 미리보기).
+ * 작목 · 작형을 바꾼 채(저장 전)면 `lockedNote` 한 줄만 보인다. 미등록은 이 칸이 없다(탭 없이 밭 · 흙만).
+ */
+export function SeasonPanel({
+  view,
+  lockedNote,
+  onReport,
+  handleRef,
+  resultEl,
+}: {
+  view: CropSettingsView;
+  lockedNote: string | null;
+  onReport: (items: string[]) => void;
+  handleRef: Ref<PanelHandle>;
+  /** PC 2단의 결과 열 자리 (물 소비 달력을 옮겨 그린다, #236). */
+  resultEl: HTMLElement | null;
+}) {
+  if (lockedNote) return <p className={NOTE}>{lockedNote}</p>;
+  if (view.kind === "farm") {
+    return (
+      <CropForm
+        view={view}
+        onReport={onReport}
+        handleRef={handleRef}
+        resultEl={resultEl}
+      />
+    );
+  }
   return (
-    <Frame>
-      {view.kind === "unregistered" ? (
-        <div className="rounded-card bg-card flex flex-col gap-3 p-5">
-          <p className="text-17 m-0 font-bold">내 농장을 먼저 등록해 주세요</p>
-          <Link
-            href="/farm/settings?from=%2Ffarm%2Fcrop"
-            className="bg-brand-ink text-card text-17 fh-52 flex items-center justify-center rounded-full font-bold"
-          >
-            농장 등록하기
-          </Link>
-        </div>
-      ) : (
-        <>
-          {view.lock && (
-            <GuestCard
-              consent={view.lock === "consent"}
-              note={view.guestNote ?? null}
-              next="/farm/crop"
-            />
-          )}
-          <p className="rounded-card bg-card text-17 m-0 p-5">
-            작물 공통 농장은 작기 없이 1년 내내 계산해요
-          </p>
-        </>
+    <div className="flex flex-col gap-3">
+      {view.kind === "common" && view.lock && (
+        <GuestCard
+          consent={view.lock === "consent"}
+          note={view.guestNote ?? null}
+          next={SETTINGS}
+        />
       )}
-    </Frame>
-  );
-}
-
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="desktop:max-w-150 mx-auto flex w-full flex-col gap-3">
-      <h1 className="text-24 m-0 pt-1 font-bold">작물 설정</h1>
-      {children}
+      <p className={NOTE}>
+        {view.kind === "common"
+          ? "작물 공통 농장은 작기 없이 1년 내내 계산해요"
+          : "내 농장을 먼저 등록해 주세요"}
+      </p>
     </div>
   );
 }
 
-function CropForm({ view }: { view: CropFarmView }) {
-  const router = useRouter();
+function CropForm({
+  view,
+  onReport,
+  handleRef,
+  resultEl,
+}: {
+  view: CropFarmView;
+  onReport: (items: string[]) => void;
+  handleRef: Ref<PanelHandle>;
+  resultEl: HTMLElement | null;
+}) {
   const locked = view.lock !== null;
+  const twoCol = useTwoColumn();
+  const target = twoCol ? resultEl : null;
+  // PC 카드 안 달력을 저장 · 되돌리기 뒤 저장된 날로 다시 그린다
+  const [pickerKey, setPickerKey] = useState(0);
   const { season, kcSets, saved, current } = view;
   const defaultSet = kcSets.find((k) => k.isDefault) ?? kcSets[0];
   const setOf = (id: string | null) =>
@@ -96,21 +123,31 @@ function CropForm({ view }: { view: CropFarmView }) {
   const [sheet, setSheet] = useState<
     { kind: "start"; scope: StartChoice["scope"] } | { kind: "kc" } | null
   >(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const picked = setOf(kcId);
-  const input: CropInput = {
-    kcSetId: picked.isDefault ? null : picked.kcSetId,
-    stageDays: sameDays(days, season.days) ? null : days,
-    start,
-  };
+  const input = useMemo<CropInput>(
+    () => ({
+      kcSetId: picked.isDefault ? null : picked.kcSetId,
+      stageDays: sameDays(days, season.days) ? null : days,
+      start,
+    }),
+    [picked, days, start, season.days],
+  );
   const base = current?.start ?? view.today;
-  const save = buildCropSave(saved, input, base);
-  const dirty = save.farm !== null || save.thisYear !== null;
   const graphDirty =
     picked.kcSetId !== setOf(saved.kcSetId).kcSetId ||
     !sameDays(days, savedDays);
+  const itemsKey = locked
+    ? ""
+    : cropItems({
+        start: start !== null,
+        days: !sameDays(days, savedDays),
+        kc: picked.kcSetId !== setOf(saved.kcSetId).kcSetId,
+      }).join("|");
+  useEffect(() => {
+    onReport(itemsKey ? itemsKey.split("|") : []);
+  }, [itemsKey, onReport]);
 
   // 저장하면 될 작기(날짜 더하기만). 바꾼 것이 없으면 DB 의 지금 작기 줄 그대로
   const nextStart = start ? startInYearOf(start.mmdd, base) : base;
@@ -153,73 +190,115 @@ function CropForm({ view }: { view: CropFarmView }) {
     : (current?.source ?? "default");
   const dates = seasonDates(nextStart, days);
 
-  const submit = async () => {
-    if (locked || !dirty || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch("/auth/farm/crop", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
-      });
-      if (res.status === 204) {
-        showToast("저장했어요");
-        refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
-        // 저장 뒤 이 화면에 남아 저장된 값을 다시 읽는다 (11/30 시연 버그: 물 화면으로 넘어가던 것).
-        // 시작일 고르기는 저장된 값이 되었으니 비운다. `saving` 도 풀어야 한다 — 화면 상태가 남아 있으면
-        // (cacheComponents) 다시 왔을 때 저장 단추가 눌리지 않았다.
-        setStart(null);
-        setSaving(false);
-        router.refresh();
-        return;
-      }
-      const body = (await res.json().catch(() => null)) as {
-        savedOther?: boolean;
-        startError?: string;
-      } | null;
-      if (body?.startError) {
-        setError(
-          `${body.savedOther ? "다른 설정은 저장했어요. " : ""}올해 시작일은 바꾸지 못했어요: ${body.startError}`,
-        );
-        // 앞의 저장이 남았으면 저장된 값을 다시 읽는다
-        if (body.savedOther) {
-          refreshFarmContext();
-          router.refresh();
+  // 저장 바가 부른다 (이슈 #235). 화면을 다시 읽는 것(router.refresh)은 저장 바가 한 번에 한다.
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      submit: async () => {
+        setError(null);
+        try {
+          const res = await fetch("/auth/farm/crop", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(input),
+          });
+          if (res.status === 204) {
+            refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
+            // 시작일 고르기는 저장된 값이 되었으니 비운다 (11/30 시연 버그: 저장 뒤 이 화면에 남는다)
+            setStart(null);
+            setPickerKey((k) => k + 1);
+            return "ok";
+          }
+          const body = (await res.json().catch(() => null)) as {
+            savedOther?: boolean;
+            startError?: string;
+          } | null;
+          if (body?.startError) {
+            setError(
+              `${body.savedOther ? "다른 설정은 저장했어요. " : ""}올해 시작일은 바꾸지 못했어요: ${body.startError}`,
+            );
+            if (body.savedOther) refreshFarmContext();
+          } else {
+            setError(SAVE_FAILED_TEXT);
+          }
+        } catch {
+          setError(SAVE_FAILED_TEXT);
         }
-      } else {
-        setError(SAVE_FAILED_TEXT);
-      }
-    } catch {
-      setError(SAVE_FAILED_TEXT);
-    }
-    setSaving(false);
-  };
+        return "failed";
+      },
+      revert: () => {
+        setKcId(setOf(saved.kcSetId).kcSetId);
+        setDays(savedDays);
+        setStart(null);
+        setSheet(null);
+        setError(null);
+        setPickerKey((k) => k + 1);
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setOf 는 kcSets 로 정해진다
+    [input, saved, savedDays, kcSets],
+  );
+
+  const graphHead = (
+    <div className="flex items-center gap-2">
+      <h2 className="text-17 m-0 flex-1 font-bold">물 소비 달력</h2>
+      <span className="text-14 text-ink-2/80">
+        {season.name}
+        {locked ? ` · ${view.stationLabel} 기본값` : " · 내 농장"}
+      </span>
+    </div>
+  );
+  const peak = (
+    <p data-testid="peak-window" className="text-14 text-ink-2/85 m-0">
+      {peakWindow(curve.dates)}
+    </p>
+  );
 
   return (
-    <Frame>
+    <div className="flex flex-col gap-3">
       {locked && (
         <GuestCard
           consent={view.lock === "consent"}
           note={view.guestNote}
-          next="/farm/crop"
+          next={SETTINGS}
         />
       )}
-      <div className="flex flex-col px-1">
-        <span className="text-19 font-bold">
-          {season.name}
-          {locked ? ` · ${view.stationLabel} 기본값` : " · 내 농장"}
-        </span>
-        {locked ? (
-          <span className="text-15 text-ink-2/70">
-            작목·작형은 농장 설정에서 바꿔요 ›
-          </span>
-        ) : (
-          <Link href="/farm/settings?from=%2Ffarm%2Fcrop" className={LINK}>
-            작목·작형은 농장 설정에서 바꿔요 ›
-          </Link>
-        )}
-      </div>
+      {target ? (
+        // PC 2단: 결과 열에 물 소비 달력 전체 (그래프 · 가장 많이 쓰는 때 · 범례 · 말풍선 · 출처, #236)
+        createPortal(
+          <section
+            aria-label="올해 물 소비 그래프"
+            className={`rounded-card bg-card flex flex-col gap-2.5 p-5 ${locked ? "opacity-55" : ""}`}
+          >
+            {graphHead}
+            <WaterCalendar
+              view={view}
+              shown={curve}
+              savedSet={savedSet}
+              faded={graphDirty}
+            />
+            {peak}
+            <WaterCalendarNotes view={view} savedSet={savedSet} />
+          </section>,
+          target,
+        )
+      ) : (
+        // 휴대폰: 탭 아래에 붙어 있는 작은 물 소비 달력 (시안 v0.4.8 13절 「결과 고정」). 2단 화면의 첫 그림에서는 CSS 가 숨긴다
+        <section
+          aria-label="올해 물 소비 그래프"
+          className={`rounded-card bg-card max-desktop:sticky max-desktop:top-13 two-col:hidden z-10 flex flex-col gap-1.5 px-3.5 py-3 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.4)] ${locked ? "opacity-55" : ""}`}
+        >
+          {graphHead}
+          <WaterCalendar
+            view={view}
+            shown={curve}
+            savedSet={savedSet}
+            faded={graphDirty}
+            compact
+          />
+          {peak}
+        </section>
+      )}
 
       <fieldset
         disabled={locked}
@@ -241,8 +320,11 @@ function CropForm({ view }: { view: CropFarmView }) {
             <>
               <button
                 type="button"
-                onClick={() => setSheet({ kind: "start", scope: "this" })}
-                className="rounded-box bg-tile flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
+                // PC 2단은 시트 없이 아래 달력에서 바로 고른다
+                onClick={() =>
+                  !twoCol && setSheet({ kind: "start", scope: "this" })
+                }
+                className="rounded-box bg-tile two-col:cursor-default flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span
@@ -256,7 +338,7 @@ function CropForm({ view }: { view: CropFarmView }) {
                     {startSubline(source, yearly)}
                   </span>
                 </span>
-                <span className="text-16 text-brand-ink flex-none font-bold">
+                <span className="text-16 text-brand-ink two-col:hidden flex-none font-bold">
                   바꾸기
                 </span>
               </button>
@@ -274,13 +356,31 @@ function CropForm({ view }: { view: CropFarmView }) {
                   <span className="text-16">{line.text}</span>
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => setSheet({ kind: "start", scope: "this" })}
-                className={LINK}
-              >
-                올해 실제 {season.startEvent}로 바꾸기 ›
-              </button>
+              {twoCol ? (
+                <StartPicker
+                  key={pickerKey}
+                  yearlyMmdd={saved.yearlyMmdd}
+                  initial={{
+                    month: Number(nextStart.slice(5, 7)),
+                    day: Number(nextStart.slice(8, 10)),
+                    scope: start?.scope ?? "this",
+                  }}
+                  yearOf={base}
+                  mode="live"
+                  onPick={(choice) => {
+                    setStart(choice);
+                    setError(null);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSheet({ kind: "start", scope: "this" })}
+                  className={LINK}
+                >
+                  올해 실제 {season.startEvent}로 바꾸기 ›
+                </button>
+              )}
             </>
           ) : (
             <p className="text-16 text-ink-2/85 m-0">
@@ -294,17 +394,11 @@ function CropForm({ view }: { view: CropFarmView }) {
           className="rounded-card bg-card flex flex-col gap-3 p-5"
         >
           <div>
-            <h2 className="text-17 m-0 font-bold">물 소비 달력</h2>
+            <h2 className="text-17 m-0 font-bold">단계 일수</h2>
             <p className="text-14 text-ink-2/80 m-0">
               물 계수가 클수록 같은 날씨에 물을 많이 써요
             </p>
           </div>
-          <WaterCalendar
-            view={view}
-            shown={curve}
-            savedSet={savedSet}
-            faded={graphDirty}
-          />
 
           <ul className="m-0 list-none p-0">
             {STAGE_FAO.map((fao, i) => (
@@ -412,6 +506,11 @@ function CropForm({ view }: { view: CropFarmView }) {
               </span>
             </button>
           </div>
+          {!target && (
+            <div className="border-ink-2/15 two-col:hidden border-t-(length:--hairline) pt-3">
+              <WaterCalendarNotes view={view} savedSet={savedSet} />
+            </div>
+          )}
         </section>
       </fieldset>
 
@@ -430,14 +529,6 @@ function CropForm({ view }: { view: CropFarmView }) {
           <p role="alert" className="text-15 text-warn m-0 px-1 empty:hidden">
             {error}
           </p>
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={!dirty || saving}
-            className="bg-brand-ink text-card text-18 fh-56 w-full cursor-pointer rounded-full font-bold disabled:cursor-default disabled:opacity-45"
-          >
-            저장
-          </button>
         </>
       )}
 
@@ -458,8 +549,19 @@ function CropForm({ view }: { view: CropFarmView }) {
           yearlyMmdd={saved.yearlyMmdd}
           initial={{
             month: Number(nextStart.slice(5, 7)),
+            day: Number(nextStart.slice(8, 10)),
             scope: sheet.scope,
           }}
+          yearOf={base}
+          graph={
+            <WaterCalendar
+              view={view}
+              shown={curve}
+              savedSet={savedSet}
+              faded={false}
+              compact
+            />
+          }
           onPick={(choice) => {
             setStart(choice);
             setError(null);
@@ -490,7 +592,7 @@ function CropForm({ view }: { view: CropFarmView }) {
           </ul>
         </PickerSheet>
       )}
-    </Frame>
+    </div>
   );
 }
 

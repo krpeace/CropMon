@@ -15,15 +15,14 @@ const NEXT = "/water?st=105&crop=apple";
 /** 줄 = 이름 칸(span.flex-1)이 바로 아래 있는 목록 항목의 링크 · 버튼. */
 const ROW_SELECTOR = "ul > li > :is(a, button):has(> span.flex-1)";
 
+// 내 계정 시트 (시안 v0.4.8, 이슈 #235): 로그아웃 밖의 줄 6개. 「내 농장 설정」은 부제 「밭 · 흙 · 올해 작기」가 붙는다
 const SHEET_NAMES = [
   "알림",
-  "농장 설정",
-  "작물 설정",
+  "내 농장 설정밭 · 흙 · 올해 작기",
   "화면 구성",
   "글씨 크기",
   "다크 모드",
   "회원 정보",
-  "알림 설정",
 ];
 const MORE_NAMES = [
   "종합",
@@ -88,7 +87,7 @@ for (const scheme of ["dark", "light"] as const) {
   test.describe(`${scheme === "dark" ? "다크" : "라이트"} 모드`, () => {
     test.use({ colorScheme: scheme });
 
-    test("내 계정 시트: 줄 이름 글자 색 8줄이 모두 같고 보통 글자색(--color-ink)이다", async ({
+    test("내 계정 시트: 줄 이름 글자 색 6줄이 모두 같고 보통 글자색(--color-ink)이다", async ({
       page,
       request,
     }, testInfo) => {

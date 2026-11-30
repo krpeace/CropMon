@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 
+import { calcToasts, recordToasts, watchCalc } from "./calc-watch";
 import { expect, test } from "./fixtures";
 
 // 농장 등록 · 농장 설정 (이슈 #218, 결정 0078) — 스위치 "켬" 서버(3101), 휴대폰 390. 가짜 Supabase · 가짜 카카오.
@@ -111,7 +112,7 @@ test("비회원: 로그인으로 보내지 않고 잠긴 미리보기 — 칸은
   request,
 }, info) => {
   await page.goto(`${SETTINGS}?st=101&crop=apple`);
-  await expect(heading(page, "농장 설정")).toBeVisible();
+  await expect(heading(page, "내 농장 설정")).toBeVisible();
   const guest = page.getByRole("region", { name: "로그인 안내" });
   await expect(guest).toContainText("로그인하면 내 밭에 맞춰 바꿀 수 있어요");
   await expect(guest).toContainText(
@@ -156,7 +157,7 @@ test("동의 전: 미리보기와 '동의하러 가기' (동의 화면으로 강
   await request.post(`${FAKE}/scenario`, { data: { consentMode: "needed" } });
   await signIn(page, "/water?st=101");
   await page.goto(`${SETTINGS}?st=101&crop=apple`);
-  await expect(heading(page, "농장 설정")).toBeVisible();
+  await expect(heading(page, "내 농장 설정")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "동의하러 가기" }),
   ).toHaveAttribute("href", /^\/consent\?next=/);
@@ -225,8 +226,9 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
   await shot(page, info, "furrow");
 
   await saveButton(page, "농장 등록").click();
-  await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
+  // 저장(등록) 뒤 이 화면에 머문다 (이슈 #235)
   await expect(page.getByTestId("toast")).toHaveText("농장을 등록했어요");
+  expect(new URL(page.url()).pathname).toBe("/farm/settings");
 
   const { writes, kakao } = await fakeFarm(request);
   expect(writes.map((w) => w.method)).toEqual(["POST"]);
@@ -278,7 +280,7 @@ test("키 없는 길(검색 실패): 적은 주소를 그대로 두고 지점을
   await page.getByRole("button", { name: "평" }).click();
   await page.getByRole("textbox", { name: "관수 면적" }).fill("300");
   await saveButton(page, "농장 등록").click();
-  await expect(page).toHaveURL(/\/water\?/);
+  await expect(page.getByTestId("toast")).toHaveText("농장을 등록했어요");
   expect((await fakeFarm(request)).writes[0].body).toMatchObject({
     address: "검색 실패 주소 1",
     lat: null,
@@ -315,13 +317,13 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
     },
   });
   await openSettings(page);
-  await expect(heading(page, "농장 설정")).toBeVisible();
+  await expect(heading(page, "내 농장 설정")).toBeVisible();
   await expect(page.getByText("필수")).toHaveCount(0);
   await expect(
-    page.getByRole("link", {
-      name: "작기 시작일 4월 1일 · 작물 설정에서 바꿔요 ›",
+    page.getByRole("button", {
+      name: "작기 시작일 4월 1일 · 올해 작기에서 바꿔요 ›",
     }),
-  ).toHaveAttribute("href", /^\/farm\/crop/);
+  ).toBeVisible();
   await expect(saveButton(page)).toBeDisabled();
 
   await openBowl(page);
@@ -357,7 +359,8 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await page.getByRole("button", { name: "m²" }).click();
 
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/water\?st=101&crop=apple$/);
+  await expect(page.getByTestId("toast")).toHaveText("저장했어요");
+  expect(new URL(page.url()).pathname).toBe("/farm/settings");
   expect((await fakeFarm(request)).writes).toEqual([
     { method: "PATCH", body: { zr_m: 0.8 } },
   ]);
@@ -381,7 +384,7 @@ test("작형과 뿌리 깊이를 함께 바꾸면 두 번에 나눠 저장해 �
     .getByRole("button", { name: /^0\.3 m/ })
     .click();
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/water\?/);
+  await expect(page.getByTestId("toast")).toHaveText("저장했어요");
   const { writes } = await fakeFarm(request);
   expect(writes.map((w) => Object.keys(w.body))).toEqual([
     [
@@ -412,11 +415,151 @@ test("계산 반영 중 · 농장 값이 아직 없으면 기본 조건 값으�
   await expect(page.getByTestId("bowl-summary")).toHaveText("—");
   await openBowl(page);
   await expect(soilRoot(page)).toContainText("계산 반영 중");
+  await expect(soilRoot(page)).toContainText("보통 2~4분 걸려요");
   // 반영 중에는 숫자가 어느 설정의 것인지 말하지 않는다
   await expect(bowl(page)).not.toContainText("기준이에요");
   await expect(bowl(page)).not.toContainText("130톤");
   await shot(page, info, "pending");
 });
+
+const CALC_PENDING = {
+  requested_at: "2026-08-12T00:00:00Z",
+  done_at: null,
+  result: null,
+};
+const CALC_DONE = {
+  requested_at: "2026-08-12T00:00:00Z",
+  done_at: "2026-08-12T00:03:00Z",
+  result: "ok",
+};
+const PENDING_LINE = "계산 반영 중 · 보통 2~4분 걸려요";
+const subtitle = (page: Page) => page.getByTestId("bowl-subtitle");
+
+test("반영 중 → 끝남: 접힌 줄 · 알약에 걸리는 시간(한 곳씩), 새로 고침 없이 바뀌고 알림 한 번, 고르던 값은 남는다", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, { farm: FARM_ROW, water: null, calc: CALC_PENDING });
+  await page.clock.install({ time: Date.now() });
+  await recordToasts(page);
+  const asked = watchCalc(page);
+  await openSettings(page);
+
+  await expect(subtitle(page)).toHaveText(PENDING_LINE);
+  await shot(page, info, "calc-pending-folded");
+  await openBowl(page);
+  await expect(subtitle(page)).toHaveText("토양수분 최대 저장량 (1,000㎡당)");
+  await expect(soilRoot(page).getByText(/보통 2~4분 걸려요/)).toHaveCount(1);
+  await shot(page, info, "calc-pending-open");
+
+  // 저장 전에 고르던 값
+  const name = page.getByRole("textbox", { name: "농장 이름 (안 써도 돼요)" });
+  await name.fill("아랫밭");
+
+  // 아직 반영 중이면 묻기만 하고 화면은 그대로
+  await page.clock.runFor(31_000);
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(bowl(page)).not.toContainText("104톤");
+
+  await seed(request, {
+    water: { taw_mm: 104, raw_mm: 52 },
+    calc: CALC_DONE,
+  });
+  await page.clock.runFor(30_000);
+  await expect(bowl(page)).toContainText("104톤");
+  await expect(bowl(page)).toHaveAttribute("data-faded", "false");
+  await expect(soilRoot(page)).not.toContainText("보통 2~4분");
+  await expect(name).toHaveValue("아랫밭");
+  await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
+  await page.screenshot({
+    path: info.outputPath("farm-calc-toast.png"),
+    animations: "disabled",
+  });
+
+  const count = asked.length;
+  await page.clock.runFor(120_000);
+  expect(asked.length).toBe(count);
+  expect(await calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
+  await shot(page, info, "calc-done");
+});
+
+test("반영 중 → 실패: 알림 한 번", async ({ page, request }) => {
+  await seed(request, { farm: FARM_ROW, water: null, calc: CALC_PENDING });
+  await page.clock.install({ time: Date.now() });
+  await recordToasts(page);
+  await openSettings(page);
+  await expect(subtitle(page)).toHaveText(PENDING_LINE);
+  await seed(request, { calc: { ...CALC_DONE, result: "failed" } });
+  await page.clock.runFor(31_000);
+  await expect
+    .poll(() => calcToasts(page))
+    .toEqual(["계산하지 못했어요. 설정은 저장돼 있어요"]);
+  await expect(subtitle(page)).toHaveText("토양수분 최대 저장량 (1,000㎡당)");
+});
+
+test("반영 중이 아닌 회원 · 비회원은 계산 상태를 묻지 않고, 알림도 없다", async ({
+  page,
+  request,
+  browser,
+}) => {
+  await seed(request, {
+    farm: FARM_ROW,
+    water: { taw_mm: 104, raw_mm: 52 },
+    calc: CALC_DONE,
+  });
+  await page.clock.install({ time: Date.now() });
+  await recordToasts(page);
+  const asked = watchCalc(page);
+  await openSettings(page);
+  await expect(page.getByTestId("bowl-summary")).toHaveText("104톤");
+  await page.clock.runFor(120_000);
+  expect(asked).toEqual([]);
+  expect(await calcToasts(page)).toEqual([]);
+
+  const guest = await (
+    await browser.newContext({ baseURL: "http://localhost:3101" })
+  ).newPage();
+  await guest.clock.install({ time: Date.now() });
+  const guestAsked = watchCalc(guest);
+  for (const path of [SETTINGS, "/farm/crop"]) {
+    await guest.goto(`${path}?st=101&crop=apple`);
+    await guest.waitForLoadState("networkidle");
+    await guest.clock.runFor(120_000);
+  }
+  expect(guestAsked).toEqual([]);
+  expect((await guest.request.get("/auth/farm/calc")).status()).toBe(401);
+  await guest.context().close();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}-150: 반영 중 접힌 줄 · 두 줄 알약이 넘치지 않는다 (캡처)`, async ({
+    page,
+    request,
+  }, info) => {
+    await seed(request, {
+      farm: FARM_ROW,
+      water: { taw_mm: 104, raw_mm: 52 },
+      calc: CALC_PENDING,
+    });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "cropmon-font-scale",
+        JSON.stringify({ v: 1, step: "xxlarge", follow: false }),
+      );
+    });
+    await openSettings(page);
+    await shot(page, info, `calc-folded-${theme}-150`);
+    await openBowl(page);
+    // 알약은 물그릇 상자 안에 들어간다
+    const pill = soilRoot(page).getByText(/보통 2~4분 걸려요/);
+    const box = (await bowl(page).boundingBox())!;
+    const inner = (await pill.boundingBox())!;
+    expect(inner.x).toBeGreaterThanOrEqual(box.x - 0.5);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    await shot(page, info, `calc-open-${theme}-150`);
+  });
+}
 
 test.describe("알리기 카드를 그대로 두고", () => {
   // 공통 준비가 넣는 "글씨 크기 카드 닫음" 기록을 끈다
@@ -471,12 +614,14 @@ test("권하기 카드: 농장을 등록한 회원에게는 없고, 비회원은
   await expect(page.getByText(PROMO)).toHaveCount(0);
 });
 
-test("사용자 메뉴 '농장 설정'은 지금 화면을 from 으로 싣고, 데모 화면의 '내 밭에 맞추기'도 같은 곳", async ({
+test("사용자 메뉴 '내 농장 설정'은 지금 화면을 from 으로 싣고, 데모 화면의 '내 밭에 맞추기'도 같은 곳", async ({
   page,
 }) => {
   await signIn(page, "/water?st=101&crop=apple");
   await page.locator("header").getByRole("button", { name: "내 계정" }).click();
-  await sheet(page, "내 계정").getByRole("link", { name: "농장 설정" }).click();
+  await sheet(page, "내 계정")
+    .getByRole("link", { name: /^내 농장 설정/ })
+    .click();
   await expect(heading(page, "농장 등록")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("from")).toContain("/water");
 

@@ -9,6 +9,7 @@ import type { FarmWaterPayload } from "@/services/farm-water";
 import { MetaBox } from "../shell/MetaBox";
 import { PageHead } from "../shell/PageHead";
 import { setFarmDot } from "../shell/farm-dot-store";
+import { useCalcDoneToast, usePendingPoll } from "../shell/pending-poll";
 import { Grid } from "../ui/Grid";
 import { ConsumptionCardView } from "./ConsumptionCardView";
 import { DayNav } from "./DayNav";
@@ -18,10 +19,6 @@ import { OutlookCard } from "./OutlookCard";
 import { SeasonCard } from "./SeasonCard";
 import { SoilBubble } from "./SoilBubble";
 import { StartConfirmLine } from "./StartConfirmLine";
-
-/** 계산 반영 중일 때만: 30초마다, 최대 5분(10번). 탭으로 돌아오면 한 번 더 (이슈 #221 승인 8). */
-const POLL_MS = 30_000;
-const POLL_MAX = 10;
 
 const FAILED_NOTE =
   "내 농장 값을 불러오지 못했어요. 아래는 같은 지역의 값이에요";
@@ -71,24 +68,10 @@ function useFarmWater(query: WaterQuery) {
   }, [read]);
 
   const load = result?.url === url ? result.load : LOADING;
-  const pending = load.status === "ready" && load.payload.pending;
-  useEffect(() => {
-    if (!pending) return;
-    let count = 0;
-    const timer = setInterval(() => {
-      count += 1;
-      if (count >= POLL_MAX) clearInterval(timer);
-      void read();
-    }, POLL_MS);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void read();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [pending, read]);
+  usePendingPoll(load.status === "ready" && load.payload.pending, read);
+
+  // 화면을 떠나면 읽은 값을 버린다 — 화면 상태가 남아 있어도(cacheComponents) 옛 "반영 중" 값에서 이어 가지 않는다
+  useEffect(() => () => setResult(null), []);
 
   return { load, read };
 }
@@ -105,7 +88,9 @@ export function FarmWaterBoard({
   fallback: React.ReactNode;
 }) {
   const { load, read } = useFarmWater(query);
-  const dot = load.status === "ready" ? load.payload.dot : null;
+  const payload = load.status === "ready" ? load.payload : null;
+  useCalcDoneToast(payload?.calcPhase ?? null, payload?.soil.basis === "farm");
+  const dot = payload?.dot ?? null;
   useEffect(() => {
     setFarmDot(dot);
     return () => setFarmDot(null);

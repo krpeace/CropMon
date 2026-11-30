@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 
+import { calcToasts, recordToasts } from "./calc-watch";
 import { e2eToday, expect, test } from "./fixtures";
 
 // 내 농장 물 화면 (이슈 #221, 결정 0081) — 스위치 "켬" 서버(3101), 휴대폰 390. 가짜 Supabase 상태가 전역이라 serial.
@@ -276,7 +277,7 @@ test("기본 조건 값: 처음 계산 중이면 한 줄 + 회색 점, 내 농�
   });
   await signIn(page, WATER);
   await expect(note(page)).toHaveText(
-    "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요",
+    "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요 · 보통 2~4분 걸려요",
   );
   await expect(now(page)).toContainText("부족한 물");
   await expect(outlook(page)).not.toContainText("내 농장");
@@ -312,9 +313,12 @@ test("계산 반영 중: 바뀌기 전 모양 + 오늘 기록 줄, 30초마다 �
     ],
   });
   await page.clock.install({ time: Date.now() });
+  await recordToasts(page);
   const asked = watchFarmWater(page);
   await signIn(page, WATER);
-  await expect(note(page)).toHaveText("오늘 물 줬어요(3톤) · 계산 반영 중");
+  await expect(note(page)).toHaveText(
+    "오늘 물 줬어요(3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
+  );
   await expect(now(page)).toContainText("부족한 물 41톤");
   await expect(outlook(page)).toContainText("내 농장 82.5톤");
   await expect(season(page)).toContainText("월별 요약");
@@ -329,8 +333,60 @@ test("계산 반영 중: 바뀌기 전 모양 + 오늘 기록 줄, 30초마다 �
   await expect(note(page)).toHaveCount(0);
   await expect(chipDot(page)).not.toHaveClass(/bg-fill\/45/);
   expect(asked.length).toBe(before + 1);
+  await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
   await page.clock.runFor(120_000);
   expect(asked.length).toBe(before + 1);
+  expect(await calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
+});
+
+for (const { title, calc, daily: rows, toast } of [
+  {
+    title: "실패로 끝나면 다시 한다는 약속 없이 알린다",
+    calc: { ...PENDING, done_at: hoursAgo(0), result: "failed" },
+    daily: DAILY,
+    toast: "계산하지 못했어요. 설정은 저장돼 있어요",
+  },
+  {
+    title: "끝났는데 보일 농장 값이 없으면 '계산이 끝났어요'",
+    calc: { ...PENDING, done_at: hoursAgo(0) },
+    daily: [],
+    toast: "계산이 끝났어요",
+  },
+]) {
+  test(`반영 중 → ${title}`, async ({ page, request }) => {
+    await seedFarm(request, { calc: PENDING, daily: [] });
+    await page.clock.install({ time: Date.now() });
+    await recordToasts(page);
+    await signIn(page, WATER);
+    await expect(note(page)).toContainText("보통 2~4분 걸려요");
+    await seed(request, { calc, daily: rows });
+    await page.clock.runFor(31_000);
+    await expect.poll(() => calcToasts(page)).toEqual([toast]);
+    await expect(note(page)).not.toContainText("보통 2~4분");
+  });
+}
+
+test("처음 열 때 이미 끝났거나, 다른 화면에 갔다 온 뒤 끝나 있으면 알림이 없다", async ({
+  page,
+  request,
+}) => {
+  await seedFarm(request, { calc: PENDING });
+  await recordToasts(page);
+  await signIn(page, WATER);
+  await expect(note(page)).toContainText("계산 반영 중");
+
+  const menu = page.getByRole("navigation", { name: "메뉴", exact: true });
+  await menu.getByRole("link", { name: "종합", exact: true }).click();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await seed(request, { calc: DONE });
+  await menu.getByRole("link", { name: "물", exact: true }).click();
+  await expect(card(page)).toBeVisible();
+  await expect(note(page)).toHaveCount(0);
+  expect(await calcToasts(page)).toEqual([]);
+
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  expect(await calcToasts(page)).toEqual([]);
 });
 
 const FRESH = {
@@ -373,7 +429,12 @@ test("확인 줄 [다른 날이었어요]: 올해만 · 오늘까지 → 저장 
   const picked = add(TODAY, -3);
   const month = Number(picked.slice(5, 7));
   const day = Number(picked.slice(8));
-  await sheet.getByRole("button", { name: `${month}월`, exact: true }).click();
+  // 한 시트 (이슈 #235): 작기 시작 달에서 열리고, 고를 날의 달까지 [다음 달]
+  let shown = Number(FRESH.start_date.slice(5, 7));
+  while (shown !== month) {
+    await sheet.getByRole("button", { name: "다음 달" }).click();
+    shown = (shown % 12) + 1;
+  }
   await expect(
     sheet.getByRole("button", { name: "올해만 이 날로" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -382,12 +443,14 @@ test("확인 줄 [다른 날이었어요]: 올해만 · 오늘까지 → 저장 
   if (tomorrow.slice(0, 7) === picked.slice(0, 7)) {
     await expect(
       sheet.getByRole("button", {
-        name: String(Number(tomorrow.slice(8))),
+        name: ko(tomorrow),
         exact: true,
       }),
     ).toBeDisabled();
   }
-  await sheet.getByRole("button", { name: String(day), exact: true }).click();
+  await sheet
+    .getByRole("button", { name: `${month}월 ${day}일`, exact: true })
+    .click();
   await shot(page, info, "confirm-sheet");
   await sheet
     .getByRole("button", { name: `${month}월 ${day}일로 고르기` })
@@ -397,6 +460,10 @@ test("확인 줄 [다른 날이었어요]: 올해만 · 오늘까지 → 저장 
     `올해 시작일을 바꿨어요 · ${ko(picked)}`,
   );
   await expect(now(page)).toContainText("계산 반영 중");
+  // 걸리는 시간은 회색 줄 한 곳에만 (이슈 #230)
+  await expect(now(page)).toContainText("계산이 끝나면 판정이 다시 나와요");
+  await expect(note(page)).toContainText("보통 2~4분 걸려요");
+  await expect(now(page)).not.toContainText(/몇 분|2~4분/);
   await expect(card(page)).toHaveCount(0);
   await expect(confirmLine(page)).toHaveCount(0);
   await expect(chipDot(page)).toHaveClass(/bg-fill\/45/);

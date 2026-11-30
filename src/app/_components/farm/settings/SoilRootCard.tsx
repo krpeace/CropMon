@@ -1,5 +1,6 @@
 "use client";
 
+import { CALC_PENDING_LINE } from "@/domain/calc-progress";
 import {
   farmTotalTons,
   formatNumber,
@@ -33,6 +34,7 @@ export function SoilRootCard({
   dictionary,
   farmAreaM2,
   locked,
+  pending,
   onPickSoil,
   onPickRoot,
   onReset,
@@ -50,6 +52,8 @@ export function SoilRootCard({
   /** "내 밭 전체" 줄의 면적. 등록 전 · 비회원은 null. */
   farmAreaM2: number | null;
   locked: boolean;
+  /** 계산 반영 중. 접혀 있으면 알약이 안 보이므로 제목 아래 줄에서 알린다 (이슈 #230). */
+  pending: boolean;
   onPickSoil: () => void;
   onPickRoot: () => void;
   onReset: () => void;
@@ -73,8 +77,10 @@ export function SoilRootCard({
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-17 font-bold">흙과 뿌리</span>
-          <span className="text-14 text-ink-2/80">
-            토양수분 최대 저장량 (1,000㎡당)
+          <span data-testid="bowl-subtitle" className="text-14 text-ink-2/80">
+            {pending && !open
+              ? CALC_PENDING_LINE
+              : "토양수분 최대 저장량 (1,000㎡당)"}
           </span>
         </span>
         {!open && (
@@ -145,7 +151,7 @@ export function SoilRootCard({
               </p>
             </div>
             {bowl.pill && (
-              <span className="bg-card shadow-panel text-16 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full px-4 py-2.5 text-center font-bold whitespace-nowrap">
+              <span className="bg-card shadow-panel text-16 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[22px] px-4 py-2.5 text-center font-bold whitespace-pre">
                 {bowl.pill}
               </span>
             )}

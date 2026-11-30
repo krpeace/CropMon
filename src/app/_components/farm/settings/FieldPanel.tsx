@@ -1,8 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useState,
+} from "react";
 
 import {
   areaText,
@@ -19,6 +23,7 @@ import {
   SOIL_UNKNOWN_LABEL,
   validateFarmInput,
 } from "@/domain/farm-settings";
+import { farmItems, seasonChanged } from "@/domain/my-farm-settings";
 import {
   FARM_STATIONS,
   type FarmSettingsView,
@@ -27,7 +32,7 @@ import {
 
 import { Icon } from "../../ui/Icon";
 import { refreshFarmContext } from "../../shell/farm-context-store";
-import { showToast } from "../../ui/Toast";
+import { inResult, useTwoColumn } from "../two-column";
 import { GuestCard } from "../GuestCard";
 import { AddressField } from "./AddressField";
 import {
@@ -56,18 +61,42 @@ const named = (i: FarmInput): FarmInput => ({
   name: i.name.trim() || DEFAULT_FARM_NAME,
 });
 
-/** 농장 등록 · 농장 설정 화면 (이슈 #218, 결정 0078). 휴대폰 먼저. 값은 저장만 하고 계산은 DB · croplib-dp 가 한다. */
-export function FarmSettingsScreen({
+/** 저장 바가 아는 밭 · 흙의 상태 (이슈 #235). */
+export type FieldReport = {
+  items: string[];
+  seasonChanged: boolean;
+  /** 저장할 수 있다(잠기지 않음 · 칸이 다 참 · 바뀐 것이 있음). */
+  ready: boolean;
+};
+
+export type PanelHandle = {
+  submit: () => Promise<"ok" | "failed">;
+  /** 저장 전 값으로 되돌린다 (PC 저장 바의 [되돌리기], #236). */
+  revert: () => void;
+};
+
+/**
+ * 「내 농장 설정」의 **밭 · 흙** 칸 (이슈 #218 · #235, 결정 0078 · 0083). 휴대폰 먼저. 값은 저장만 하고 계산은 DB · croplib-dp 가 한다.
+ * 저장 단추는 화면 아래 저장 바 하나다 — 바뀐 곳은 `onReport` 로 알리고, 저장 바가 `handleRef.submit()` 을 부른다.
+ */
+export function FieldPanel({
   view,
-  from,
+  onReport,
+  onOpenSeason,
+  handleRef,
+  resultEl,
 }: {
   view: FarmSettingsView;
-  /** 저장하면 돌아갈 곳(농장 설정을 연 화면, 이 사이트 안 주소). */
-  from: string;
+  onReport: (report: FieldReport) => void;
+  /** 「올해 작기」 탭으로 (작기 시작일 줄). */
+  onOpenSeason: () => void;
+  handleRef: Ref<PanelHandle>;
+  /** PC 2단의 결과 열 자리 (흙과 뿌리를 옮겨 그린다, #236). */
+  resultEl: HTMLElement | null;
 }) {
+  const twoCol = useTwoColumn();
   const { mode, dictionary, saved } = view;
   const locked = mode === "preview" || mode === "consent";
-  const router = useRouter();
   const [input, setInput] = useState<FarmInput>(view.draft);
   const [areaDraft, setAreaDraft] = useState(
     view.draft.areaM2 > 0
@@ -76,7 +105,6 @@ export function FarmSettingsScreen({
   );
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const patch = (p: Partial<FarmInput>) => {
@@ -159,42 +187,58 @@ export function FarmSettingsScreen({
   const changed =
     saved === null ||
     buildUpdates(saved, named(input), { startMmdd: null }).length > 0;
-  const canSave = !locked && complete && changed && !saving;
+  const ready = !locked && complete && changed;
+  const itemsKey = farmItems(saved, named(input)).join("|");
+  const switched = seasonChanged(saved, input);
+  useEffect(() => {
+    onReport({
+      items: itemsKey ? itemsKey.split("|") : [],
+      seasonChanged: switched,
+      ready,
+    });
+  }, [itemsKey, switched, ready, onReport]);
 
-  const save = async () => {
-    if (!canSave) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const res = await fetch("/auth/farm", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(named(input)),
-      });
-      if (res.status === 204) {
-        showToast(saved ? "저장했어요" : "농장을 등록했어요");
-        refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
-        // 화면 상태가 남아 있으면(cacheComponents) 다시 왔을 때 저장 단추가 눌리지 않으므로 푼다 (11/30 시연 버그)
-        setSaving(false);
-        router.push(from);
-        router.refresh();
-        return;
-      }
-      setError(SAVE_ERROR[res.status] ?? SAVE_FAILED);
-    } catch {
-      setError(SAVE_FAILED);
-    }
-    setSaving(false);
-  };
+  // 저장 바가 부른다. 화면은 옮기지 않는다 — 저장 뒤 이 화면에 머문다 (11/30 시연 버그 1, 이슈 #235)
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      submit: async () => {
+        setError(null);
+        try {
+          const res = await fetch("/auth/farm", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(named(input)),
+          });
+          if (res.status === 204) {
+            refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
+            return "ok";
+          }
+          setError(SAVE_ERROR[res.status] ?? SAVE_FAILED);
+        } catch {
+          setError(SAVE_FAILED);
+        }
+        return "failed";
+      },
+      revert: () => {
+        setInput(view.draft);
+        setAreaDraft(
+          view.draft.areaM2 > 0
+            ? areaText(view.draft.areaM2, view.draft.areaUnit)
+            : "",
+        );
+        setSheet(null);
+        setError(null);
+      },
+    }),
+    [input, view.draft],
+  );
 
   const startText = cropSame ? monthDayText(view.startMmdd) : null;
   const required = mode === "register";
 
   return (
-    <div className="desktop:max-w-150 mx-auto flex w-full flex-col gap-3">
-      <h1 className="text-24 m-0 pt-1 font-bold">
-        {mode === "register" ? "농장 등록" : "농장 설정"}
-      </h1>
+    <div className="flex w-full flex-col gap-3">
       {locked && (
         <GuestCard
           consent={mode === "consent"}
@@ -250,17 +294,18 @@ export function FarmSettingsScreen({
             />
             {mode === "register" ? (
               <Hint>
-                작기 시작일은 작형 기본값으로 시작해요. 등록한 뒤 작물 설정에서
-                바꿀 수 있어요.
+                작기 시작일은 작형 기본값으로 시작해요. 등록한 뒤 「올해
+                작기」에서 바꿀 수 있어요.
               </Hint>
             ) : (
               startText && (
-                <Link
-                  href="/farm/crop?from=%2Ffarm%2Fsettings"
-                  className="text-14 text-brand-ink fh-44 flex items-center font-bold"
+                <button
+                  type="button"
+                  onClick={onOpenSeason}
+                  className="text-14 text-brand-ink fh-44 flex cursor-pointer items-center self-start font-bold"
                 >
-                  작기 시작일 {startText} · 작물 설정에서 바꿔요 ›
-                </Link>
+                  작기 시작일 {startText} · 올해 작기에서 바꿔요 ›
+                </button>
               )
             )}
           </Field>
@@ -337,29 +382,34 @@ export function FarmSettingsScreen({
         </div>
       </fieldset>
 
-      {/* 흙과 뿌리는 잠긴 미리보기에서도 펼쳐 볼 수 있다. 값 고르기만 잠근다 */}
-      <div className={locked ? "opacity-55" : ""}>
-        <SoilRootCard
-          open={open}
-          onToggle={() => setOpen((o) => !o)}
-          bowl={bowl}
-          input={input}
-          basisInput={basisInput}
-          calculated={
-            bowl.basis === "base"
-              ? (dictionary.baseCalculated[input.stnId] ?? null)
-              : view.farmCalculated
-          }
-          dictionary={dictionary}
-          farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
-          locked={locked}
-          onPickSoil={() => setSheet("soil")}
-          onPickRoot={() => setSheet("root")}
-          onReset={() =>
-            patch({ soilCode: "loam", soilSource: "default", zrM: null })
-          }
-        />
-      </div>
+      {/* 흙과 뿌리는 잠긴 미리보기에서도 펼쳐 볼 수 있다. 값 고르기만 잠근다.
+          PC 2단에서는 결과 열로 옮겨 그린다 — 옮기기 전(첫 그림)에는 칸 안에 있되 2단 화면에서는 CSS 가 숨긴다 (#236) */}
+      {inResult(
+        twoCol ? resultEl : null,
+        <div className={locked ? "opacity-55" : ""}>
+          <SoilRootCard
+            open={open}
+            onToggle={() => setOpen((o) => !o)}
+            bowl={bowl}
+            input={input}
+            basisInput={basisInput}
+            calculated={
+              bowl.basis === "base"
+                ? (dictionary.baseCalculated[input.stnId] ?? null)
+                : view.farmCalculated
+            }
+            dictionary={dictionary}
+            farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
+            locked={locked}
+            pending={saved !== null && view.calcPending}
+            onPickSoil={() => setSheet("soil")}
+            onPickRoot={() => setSheet("root")}
+            onReset={() =>
+              patch({ soilCode: "loam", soilSource: "default", zrM: null })
+            }
+          />
+        </div>,
+      )}
 
       {!locked && (
         <>
@@ -372,14 +422,6 @@ export function FarmSettingsScreen({
           <p role="alert" className="text-15 text-warn m-0 px-1 empty:hidden">
             {error}
           </p>
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={!canSave}
-            className="bg-brand-ink text-card text-18 fh-56 w-full cursor-pointer rounded-full font-bold disabled:cursor-default disabled:opacity-45"
-          >
-            {mode === "register" ? "농장 등록" : "저장"}
-          </button>
         </>
       )}
 
