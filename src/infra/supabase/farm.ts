@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { CalcPhase } from "@/domain/calc-progress";
 import type {
   AreaUnit,
   FarmInput,
@@ -7,6 +8,7 @@ import type {
   SoilSource,
   TawRaw,
 } from "@/domain/farm-settings";
+import { calcPhase } from "@/domain/farm-water";
 
 import { logAuthError } from "./auth-log";
 
@@ -127,13 +129,13 @@ export async function updateFarm(
 }
 
 export type CalcStatus = {
-  /** "계산 반영 중" = 요청이 끝난 시각보다 늦거나 끝난 적이 없다 (데이터 계약 `farm_calc_status`). */
-  pending: boolean;
+  /** 반영 중 · ok · failed. 읽지 못했거나 알 수 없으면 `unknown` — "끝남"으로 치지 않는다. */
+  phase: CalcPhase;
   /** 마지막 **성공한** 계산이 끝난 시각. 실패 · 기록 없음이면 null(실패 회차의 시각은 숫자의 계산 날짜가 아니다). */
   calculatedAt: string | null;
 };
 
-const NO_STATUS: CalcStatus = { pending: false, calculatedAt: null };
+const NO_STATUS: CalcStatus = { phase: "unknown", calculatedAt: null };
 
 export async function readCalcStatus(
   client: SupabaseClient,
@@ -155,10 +157,12 @@ export async function readCalcStatus(
       result?: string;
     } | null;
     return {
-      pending: Boolean(
-        row?.requested_at &&
-        (!row.done_at ||
-          Date.parse(row.requested_at) > Date.parse(row.done_at)),
+      phase: calcPhase(
+        row && {
+          requestedAt: row.requested_at ?? null,
+          doneAt: row.done_at ?? null,
+          result: row.result ?? null,
+        },
       ),
       calculatedAt: row?.result === "ok" ? (row.done_at ?? null) : null,
     };

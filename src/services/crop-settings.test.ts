@@ -64,6 +64,7 @@ const CURRENT = {
 };
 const CURVE = {
   pending: false,
+  phase: "ok" as const,
   calculatedAt: "2026-08-11T17:40:00+00:00",
   seasonId: "s1",
   ini: 0.4321,
@@ -110,6 +111,7 @@ describe("DB 꼭짓점을 쓰는 조건 (이슈 #219 승인 1)", () => {
         endFinal: false,
       },
       updated: "2026-08-11T17:40:00+00:00",
+      calcPhase: "ok",
     });
   });
 
@@ -131,6 +133,21 @@ describe("DB 꼭짓점을 쓰는 조건 (이슈 #219 승인 1)", () => {
     const v = await view();
     expect(v).toMatchObject({ kind: "farm", updated: null });
     expect(v && "curve" in v && v.curve).toBeTruthy();
+  });
+});
+
+describe("계산 상태 (이슈 #230)", () => {
+  it.each(["pending", "failed", "unknown"] as const)(
+    "%s 를 화면에 그대로 알린다",
+    async (phase) => {
+      vi.mocked(readFarmCurve).mockResolvedValue({ ...CURVE, phase });
+      expect(await view()).toMatchObject({ calcPhase: phase });
+    },
+  );
+
+  it("상태 줄을 못 읽으면 모름", async () => {
+    vi.mocked(readFarmCurve).mockResolvedValue(null);
+    expect(await view()).toMatchObject({ calcPhase: "unknown" });
   });
 });
 

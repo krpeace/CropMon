@@ -2,6 +2,7 @@
  * 농장 설정 화면의 값 모양과, 화면(브라우저)도 쓰는 작은 것들 (이슈 #218, 결정 0078).
  * DB 를 읽는 코드는 `farm-settings.ts` 에 있다 — 이 파일은 서버 코드를 끌어오지 않는다.
  */
+import type { CalcPhase } from "@/domain/calc-progress";
 import type { FarmInput, TawRaw } from "@/domain/farm-settings";
 import type { FarmDictionary } from "@/infra/supabase/farm-dictionary";
 import { STATIONS } from "@/infra/stations";
@@ -24,6 +25,8 @@ export type FarmSettingsView = {
   /** 그 값의 계산 날짜(한국 날짜). 값이 없으면 null. */
   farmCalculated: string | null;
   calcPending: boolean;
+  /** 계산 상태. 끝남 알림 · 자동 갱신이 쓴다 (이슈 #230). */
+  calcPhase: CalcPhase;
   /** 마지막 계산이 성공했다(`result = 'ok'`). 물그릇이 "작기가 시작되면 계산해요"를 고르는 데 쓴다. */
   calcOk: boolean;
   guestNote: string | null;

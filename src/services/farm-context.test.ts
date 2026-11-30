@@ -147,6 +147,7 @@ describe("readFarmContext", () => {
   it("DB 단계 경계가 있으면 그 날짜", async () => {
     curve.mockResolvedValue({
       pending: false,
+      phase: "ok",
       calculatedAt: "2027-05-01T00:00:00Z",
       seasonId: "s1",
       ini: 0.5,

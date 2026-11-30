@@ -4,6 +4,7 @@ import {
   advisedWithFarm,
   baseNote,
   calcPending,
+  calcPhase,
   confirmCopy,
   consumptionCard,
   farmVerdictText,
@@ -159,22 +160,34 @@ describe("올해 시작일 확인 줄", () => {
     const copy = startChangedCopy("2026-04-10");
     expect(plain(copy.title)).toBe("올해 시작일을 바꿨어요 · 4월 10일");
     expect(copy.sub).toBe(
-      "새 시작일로 다시 계산하고 있어요. 몇 분 뒤 판정이 다시 나와요.",
+      "새 시작일로 다시 계산하고 있어요. 계산이 끝나면 판정이 다시 나와요.",
     );
   });
 });
 
+describe("calcPhase — 요청 · 완료 · 결과 비교만 (이슈 #230)", () => {
+  it("반영 중 · ok · failed · 모름", () => {
+    expect(calcPhase(PENDING)).toBe("pending");
+    expect(calcPhase(DONE)).toBe("ok");
+    expect(calcPhase({ ...DONE, result: "failed" })).toBe("failed");
+    expect(calcPhase({ ...DONE, result: null })).toBe("unknown");
+    expect(calcPhase(null)).toBe("unknown");
+  });
+});
+
 describe("상태 줄 글", () => {
-  it("반영 중: 오늘 기록이 있으면 톤으로 적는다 (L 합 → 톤)", () => {
-    expect(reflectingNote([])).toBe("계산 반영 중");
+  it("반영 중: 걸리는 시간과 함께, 오늘 기록이 있으면 톤으로 적는다 (L 합 → 톤)", () => {
+    expect(reflectingNote([])).toBe("계산 반영 중 · 보통 2~4분 걸려요");
     expect(reflectingNote([2000, 1000])).toBe(
-      "오늘 물 줬어요(3톤) · 계산 반영 중",
+      "오늘 물 줬어요(3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
     );
-    expect(reflectingNote([300])).toBe("오늘 물 줬어요(0.3톤) · 계산 반영 중");
+    expect(reflectingNote([300])).toBe(
+      "오늘 물 줬어요(0.3톤) · 계산 반영 중 · 보통 2~4분 걸려요",
+    );
   });
   it("기본 조건 값: 처음 계산 중인지에 따라 한 줄 — 오류 말은 없다", () => {
     expect(baseNote(true)).toBe(
-      "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요",
+      "기본 조건 값이에요 · 내 농장 값을 계산하고 있어요 · 보통 2~4분 걸려요",
     );
     expect(baseNote(false)).toBe(
       "기본 조건 값이에요 · 같은 지점 · 재배 방식, 양토 · 작물 기본 뿌리 깊이 값이에요",

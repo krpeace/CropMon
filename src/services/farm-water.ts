@@ -3,10 +3,12 @@
  * - 내 농장 값 · 계산 반영 중: 농장 표(`farm_water_*`). 기본 조건 값: 같은 지점 · 재배 방식의 공개 표.
  * - 고르는 것은 날짜 · 시각 비교뿐이다(`farmWaterState`). 판정 상태는 DB `status`.
  */
+import type { CalcPhase } from "@/domain/calc-progress";
 import { stageNameOn } from "@/domain/farm-context";
 import type { StageDays } from "@/domain/crop-settings";
 import {
   baseNote,
+  calcPhase,
   confirmCopy,
   consumptionCard,
   farmWaterState,
@@ -68,6 +70,8 @@ export type FarmWaterPayload = {
   state: FarmWaterKind;
   /** 계산 반영 중 (화면은 이때만 다시 읽는다). */
   pending: boolean;
+  /** 계산 상태. 끝남 알림이 쓴다 (이슈 #230). */
+  calcPhase: CalcPhase;
   /** 내 농장을 볼 때의 칩 점. `pending` = 회색. null = 지역 점 그대로. */
   dot: WaterStatus | "pending" | null;
   /** 본문 맨 위 상태 줄. */
@@ -191,6 +195,7 @@ export async function buildFarmWater(
     });
 
   const none = {
+    calcPhase: calcPhase(calc),
     startChanged: null,
     offseason: null,
     reviewNote: null,

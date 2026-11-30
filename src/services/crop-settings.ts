@@ -91,6 +91,7 @@ export async function getCropSettingsView(
       },
       curve: null,
       updated: null,
+      calcPhase: "unknown",
       irrigationDates: [],
       guestNote: note,
     };
@@ -129,6 +130,7 @@ export async function getCropSettingsView(
       : null,
     curve: usableCurve(curve, current),
     updated: curve?.calculatedAt ?? null,
+    calcPhase: curve?.phase ?? "unknown",
     irrigationDates,
     guestNote: null,
   };

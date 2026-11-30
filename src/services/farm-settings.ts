@@ -82,6 +82,7 @@ export async function getFarmSettingsView(
     farmValue: null,
     farmCalculated: null,
     calcPending: false,
+    calcPhase: "unknown" as const,
     calcOk: false,
     guestNote: null,
   };
@@ -119,7 +120,8 @@ export async function getFarmSettingsView(
     startMmdd: read.farm.startMmdd,
     farmValue: water ? { taw: water.taw, raw: water.raw } : null,
     farmCalculated: water ? (calculated ?? null) : null,
-    calcPending: status.pending,
+    calcPending: status.phase === "pending",
+    calcPhase: status.phase,
     calcOk: status.calculatedAt !== null,
   };
 }

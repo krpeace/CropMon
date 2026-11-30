@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { CalcPhase } from "@/domain/calc-progress";
 import type { StageDays } from "@/domain/crop-settings";
+import { calcPhase } from "@/domain/farm-water";
 
 import { logAuthError } from "./auth-log";
 
@@ -31,6 +33,7 @@ export type CurrentSeason = {
 /** `farm_calc_status` 의 물 계수 곡선 칸. */
 export type FarmCurveRow = {
   pending: boolean;
+  phase: CalcPhase;
   /** 마지막 **성공한** 계산이 끝난 시각. */
   calculatedAt: string | null;
   seasonId: string | null;
@@ -142,10 +145,14 @@ export async function readFarmCurve(
     const r = data as Row;
     const requested = str(r.requested_at);
     const done = str(r.done_at);
+    const phase = calcPhase({
+      requestedAt: requested,
+      doneAt: done,
+      result: str(r.result),
+    });
     return {
-      pending: Boolean(
-        requested && (!done || Date.parse(requested) > Date.parse(done)),
-      ),
+      pending: phase === "pending",
+      phase,
       calculatedAt: r.result === "ok" ? done : null,
       seasonId: str(r.curve_farm_season_id),
       ini: num(r.kc_ini),
