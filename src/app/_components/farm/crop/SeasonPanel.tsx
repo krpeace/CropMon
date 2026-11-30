@@ -29,6 +29,7 @@ import {
 } from "@/domain/crop-settings";
 import { monthDay } from "@/domain/datetime";
 import type { KcCurve } from "@/domain/kc-curve";
+import { changeChips, previewCurve } from "@/domain/kc-preview";
 import { cropItems, peakWindow } from "@/domain/my-farm-settings";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
@@ -135,9 +136,8 @@ function CropForm({
     [picked, days, start, season.days],
   );
   const base = current?.start ?? view.today;
-  const graphDirty =
-    picked.kcSetId !== setOf(saved.kcSetId).kcSetId ||
-    !sameDays(days, savedDays);
+  // 방금 일수를 바꾼 단계 (그래프 띠가 한 번 반짝, #237)
+  const [flashStage, setFlashStage] = useState<number | null>(null);
   const itemsKey = locked
     ? ""
     : cropItems({
@@ -180,6 +180,40 @@ function CropForm({
     };
   };
   const curve: KcCurve = view.curve ?? table();
+
+  // 저장 전 미리보기 (#237): 같은 꼭짓점을 새 날짜 경계에. 재배 방식을 바꿨으면 그 방식의 표값. 물 계수 값은 만들지 않는다
+  const kcChanged = picked.kcSetId !== savedSet.kcSetId;
+  const datesChanged = start !== null || !sameDays(days, savedDays);
+  const isPreview = !locked && (kcChanged || datesChanged);
+  const shownCurve = previewCurve({
+    saved: curve,
+    kc: kcChanged ? picked : null,
+    start: datesChanged ? nextStart : null,
+    days: datesChanged ? days : null,
+  });
+  const ghost = isPreview ? curve : null;
+  const chips = isPreview
+    ? changeChips({
+        savedStart: base,
+        start: nextStart,
+        savedDays,
+        days,
+        stageNames: STAGE_FAO.map((fao, i) => season.stageLabels[i] ?? fao),
+        kcName: kcChanged ? picked.name : null,
+      })
+    : [];
+  const kcNote = kcChanged
+    ? `미리보기는 표준값으로 먼저 그려요. 저장하면 ${view.stationLabel} 날씨로 다시 계산해요`
+    : null;
+  const graphProps = {
+    view,
+    shown: shownCurve,
+    savedSet,
+    ghost,
+    preview: isPreview,
+    flashStage,
+  };
+  const notesProps = { view, savedSet, preview: isPreview, chips, kcNote };
 
   const yearly = start?.scope === "yearly" ? start.mmdd : saved.yearlyMmdd;
   const headline = startHeadline(season.startEvent, nextStart);
@@ -250,7 +284,7 @@ function CropForm({
   );
   const peak = (
     <p data-testid="peak-window" className="text-14 text-ink-2/85 m-0">
-      {peakWindow(curve.dates)}
+      {peakWindow(shownCurve.dates)}
     </p>
   );
 
@@ -271,14 +305,9 @@ function CropForm({
             className={`rounded-card bg-card flex flex-col gap-2.5 p-5 ${locked ? "opacity-55" : ""}`}
           >
             {graphHead}
-            <WaterCalendar
-              view={view}
-              shown={curve}
-              savedSet={savedSet}
-              faded={graphDirty}
-            />
+            <WaterCalendar {...graphProps} />
             {peak}
-            <WaterCalendarNotes view={view} savedSet={savedSet} />
+            <WaterCalendarNotes {...notesProps} />
           </section>,
           target,
         )
@@ -289,13 +318,7 @@ function CropForm({
           className={`rounded-card bg-card max-desktop:sticky max-desktop:top-13 two-col:hidden z-10 flex flex-col gap-1.5 px-3.5 py-3 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.4)] ${locked ? "opacity-55" : ""}`}
         >
           {graphHead}
-          <WaterCalendar
-            view={view}
-            shown={curve}
-            savedSet={savedSet}
-            faded={graphDirty}
-            compact
-          />
+          <WaterCalendar {...graphProps} compact />
           {peak}
         </section>
       )}
@@ -428,7 +451,10 @@ function CropForm({
                       label={`${season.stageLabels[i] ?? fao} 하루 줄이기`}
                       sign="−"
                       disabled={!canStep(days, i, -1)}
-                      onClick={() => setDays((d) => stepDays(d, i, -1))}
+                      onClick={() => {
+                        setDays((d) => stepDays(d, i, -1));
+                        setFlashStage(i);
+                      }}
                     />
                     <b className="text-18 min-w-13 text-center tabular-nums">
                       {days[i]}일
@@ -437,7 +463,10 @@ function CropForm({
                       label={`${season.stageLabels[i] ?? fao} 하루 늘리기`}
                       sign="+"
                       disabled={!canStep(days, i, 1)}
-                      onClick={() => setDays((d) => stepDays(d, i, 1))}
+                      onClick={() => {
+                        setDays((d) => stepDays(d, i, 1));
+                        setFlashStage(i);
+                      }}
                     />
                   </span>
                 ) : (
@@ -508,7 +537,7 @@ function CropForm({
           </div>
           {!target && (
             <div className="border-ink-2/15 two-col:hidden border-t-(length:--hairline) pt-3">
-              <WaterCalendarNotes view={view} savedSet={savedSet} />
+              <WaterCalendarNotes {...notesProps} />
             </div>
           )}
         </section>
@@ -553,15 +582,7 @@ function CropForm({
             scope: sheet.scope,
           }}
           yearOf={base}
-          graph={
-            <WaterCalendar
-              view={view}
-              shown={curve}
-              savedSet={savedSet}
-              faded={false}
-              compact
-            />
-          }
+          graph={<WaterCalendar {...graphProps} compact chip={false} />}
           onPick={(choice) => {
             setStart(choice);
             setError(null);
