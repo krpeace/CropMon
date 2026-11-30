@@ -11,6 +11,7 @@ import {
 import {
   areaText,
   type AreaUnit,
+  bowlKey,
   bowlState,
   buildUpdates,
   DEFAULT_FARM_NAME,
@@ -112,7 +113,8 @@ export function FieldPanel({
     setInput((i) => ({ ...i, ...p }));
   };
   const pick = (p: Partial<FarmInput>) => {
-    patch(p);
+    // 작물 공통은 뿌리 깊이를 고르지 않는다 — 빈칸으로 저장 (DB 검사 · 물그릇 표는 0.5 m 줄만, #238)
+    patch(p.cropId === "common" ? { ...p, zrM: null } : p);
     setSheet(null);
   };
   const sheetProps = { input, onPick: pick, onClose: () => setSheet(null) };
@@ -154,6 +156,18 @@ export function FieldPanel({
   );
   const cropZr = dictionary.crops[input.cropId]?.zrM;
 
+  // 물그릇 값 표 (#238): 작물 · 흙 · 뿌리 깊이(빈칸이면 작물 기본, 작물 공통은 0.5 m)의 줄 — 값은 DB 그대로
+  const lookupOf = (i: FarmInput | null) => {
+    if (!i || i.cropId === "") return null;
+    const zr =
+      i.cropId === "common"
+        ? 0.5
+        : (i.zrM ?? dictionary.crops[i.cropId]?.zrM ?? null);
+    return zr === null
+      ? null
+      : (view.bowlLookup[bowlKey(i.cropId, i.soilCode, zr)] ?? null);
+  };
+
   const cropSame =
     saved?.cropId === input.cropId &&
     saved?.seasonTypeId === input.seasonTypeId;
@@ -170,18 +184,22 @@ export function FieldPanel({
     calcOk: view.calcOk,
     farmValue: view.farmValue,
     baseValue: dictionary.base[`${input.stnId}|${input.seasonTypeId}`] ?? null,
+    lookup: lookupOf(input),
+    savedLookup: lookupOf(saved),
   });
 
   // 그릇 아래 설명은 **보이는 숫자의 기준**을 말한다: 기본 조건 값이면 양토 · 작물 기본, 저장 전이면 저장된 값,
   // 계산 반영 중이면(어느 설정의 숫자인지 알 수 없어) 말하지 않는다
   const basisInput: FarmInput | null =
-    bowl.basis === "base"
-      ? { ...input, soilCode: "loam", zrM: null }
-      : view.calcPending
-        ? null
-        : soilOrRootDirty
-          ? saved
-          : input;
+    bowl.basis === "preview"
+      ? input
+      : bowl.basis === "base"
+        ? { ...input, soilCode: "loam", zrM: null }
+        : view.calcPending
+          ? null
+          : soilOrRootDirty
+            ? saved
+            : input;
 
   const complete = validateFarmInput(named(input)).ok;
   const changed =

@@ -8,6 +8,7 @@ import {
   readLatestFarmWater,
   readMyFarm,
 } from "@/infra/supabase/farm";
+import { readBowlLookup } from "@/infra/supabase/bowl-lookup";
 import { readFarmDictionary } from "@/infra/supabase/farm-dictionary";
 import { STATIONS } from "@/infra/stations";
 
@@ -70,13 +71,14 @@ export async function getFarmSettingsView(
   selection: Selection,
   today: string,
 ): Promise<FarmSettingsView | null> {
-  const dictionary = await readFarmDictionary(
-    client,
-    Number(today.slice(0, 4)),
-  );
+  const [dictionary, bowlLookup] = await Promise.all([
+    readFarmDictionary(client, Number(today.slice(0, 4))),
+    readBowlLookup(client),
+  ]);
   if (!dictionary.ok) return null;
   const base = {
     dictionary: dictionary.dictionary,
+    bowlLookup,
     saved: null,
     startMmdd: null,
     farmValue: null,

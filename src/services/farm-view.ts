@@ -15,6 +15,8 @@ export type FarmSettingsMode = "register" | "edit" | "preview" | "consent";
 export type FarmSettingsView = {
   mode: FarmSettingsMode;
   dictionary: FarmDictionary;
+  /** 물그릇 미리보기 값 표 (`farm_bowl_lookup`, 열쇠는 `bowlKey`, #238). 못 읽으면 빈 사전. */
+  bowlLookup: Record<string, TawRaw>;
   /** 화면이 처음 보여 줄 값. 등록 뒤에는 저장된 값. */
   draft: FarmInput;
   saved: FarmInput | null;
