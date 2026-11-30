@@ -39,6 +39,7 @@ describe("readCalcStatus — 읽지 못한 것은 '끝남'이 아니다 (이슈 
       expect(await readCalcStatus(client(result), "f1")).toEqual({
         phase: "unknown",
         calculatedAt: null,
+        times: null,
       });
     }
     log.mockRestore();

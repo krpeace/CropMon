@@ -57,6 +57,7 @@ describe("물그릇 숫자의 계산 날짜 (프로젝트 규칙 6, 이슈 #218 
     vi.mocked(readCalcStatus).mockResolvedValue({
       phase: "ok",
       calculatedAt: "2026-11-27T17:00:00+00:00",
+      times: null,
     });
     expect(await view()).toMatchObject({
       farmValue: { taw: 104, raw: 52 },
@@ -68,6 +69,7 @@ describe("물그릇 숫자의 계산 날짜 (프로젝트 규칙 6, 이슈 #218 
     vi.mocked(readCalcStatus).mockResolvedValue({
       phase: "ok",
       calculatedAt: null,
+      times: null,
     });
     expect((await view())?.farmCalculated).toBe("2026-11-27");
   });
@@ -77,6 +79,7 @@ describe("물그릇 숫자의 계산 날짜 (프로젝트 규칙 6, 이슈 #218 
     vi.mocked(readCalcStatus).mockResolvedValue({
       phase: "pending",
       calculatedAt: "2026-11-28T00:00:00+00:00",
+      times: null,
     });
     expect(await view()).toMatchObject({
       farmValue: null,

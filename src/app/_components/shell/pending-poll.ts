@@ -7,9 +7,14 @@ import { calcDoneNotice, type CalcPhase } from "@/domain/calc-progress";
 
 import { showToast } from "../ui/Toast";
 
-/** 계산 반영 중일 때만: 30초마다, 최대 5분(10번). 탭으로 돌아오면 한 번 더 (이슈 #221 승인 8, #230). */
-const POLL_MS = 30_000;
-const POLL_MAX = 10;
+/**
+ * 계산 반영 중일 때만: 30초마다 10번(5분) → 60초마다 10번(총 15분) → 멈춤 + 늦어짐 알림.
+ * 탭으로 돌아오면 한 번 더 (이슈 #221 승인 8, #230, #239 — 4분부터 「늦어짐」이 뜨므로 5분 뒤에도 더 읽는다).
+ */
+const STEPS: readonly { ms: number; times: number }[] = [
+  { ms: 30_000, times: 10 },
+  { ms: 60_000, times: 10 },
+];
 
 /** 탭 보임만 쓴다(시험에서 흉내 낼 수 있게 좁게). */
 type TabDocument = {
@@ -18,32 +23,54 @@ type TabDocument = {
   removeEventListener(type: "visibilitychange", listener: () => void): void;
 };
 
-/** 다시 읽기 규칙 한 곳. 돌려주는 함수를 부르면 그만둔다. */
+/** 다시 읽기 규칙 한 곳. 돌려주는 함수를 부르면 그만둔다. 15분을 다 읽으면 `onStall` 을 한 번 부른다. */
 export function startPendingPoll(
   read: () => void,
   doc: TabDocument = document,
+  onStall?: () => void,
 ): () => void {
+  let step = 0;
   let count = 0;
-  const timer = setInterval(() => {
-    count += 1;
-    if (count >= POLL_MAX) clearInterval(timer);
-    read();
-  }, POLL_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const next = () => {
+    const s = STEPS[step];
+    if (!s) {
+      onStall?.();
+      return;
+    }
+    timer = setTimeout(() => {
+      count += 1;
+      if (count >= s.times) {
+        step += 1;
+        count = 0;
+      }
+      read();
+      next();
+    }, s.ms);
+  };
+  next();
   const onVisible = () => {
     if (doc.visibilityState === "visible") read();
   };
   doc.addEventListener("visibilitychange", onVisible);
   return () => {
-    clearInterval(timer);
+    clearTimeout(timer);
     doc.removeEventListener("visibilitychange", onVisible);
   };
 }
 
-export function usePendingPoll(pending: boolean, read: () => void) {
+/** 반영 중일 때만 다시 읽는다. 15분을 다 읽고도 반영 중이면 `true`(늦어짐 — 화면은 「잠시 뒤 다시 열어 보세요」). */
+export function usePendingPoll(pending: boolean, read: () => void): boolean {
+  const [stalled, setStalled] = useState(false);
   useEffect(() => {
     if (!pending) return;
-    return startPendingPoll(() => void read());
+    return startPendingPoll(
+      () => void read(),
+      document,
+      () => setStalled(true),
+    );
   }, [pending, read]);
+  return pending && stalled;
 }
 
 /**
@@ -87,6 +114,7 @@ export function useSettingsCalcRefresh(phase: CalcPhase, hasValue: boolean) {
     }
   }, [router]);
 
-  usePendingPoll(known === "pending", read);
+  const stalled = usePendingPoll(known === "pending", read);
   useCalcDoneToast(known, hasValue);
+  return { stalled };
 }

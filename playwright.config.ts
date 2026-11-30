@@ -64,6 +64,7 @@ const MEMBERS_ON_CHAIN = [
   { name: "members-on-my-farm-mobile", file: "my-farm-settings", mobile: true },
   { name: "members-on-my-farm-pc", file: "my-farm-settings-pc", mobile: false },
   { name: "members-on-kc-preview-mobile", file: "kc-preview", mobile: true },
+  { name: "members-on-progress-mobile", file: "progress-chip", mobile: true },
   { name: "members-on-crop-mobile", file: "crop-settings", mobile: true },
   { name: "members-on-context-mobile", file: "farm-context", mobile: true },
   { name: "members-on-water-mobile", file: "farm-water", mobile: true },
@@ -89,7 +90,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
       testIgnore:
-        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|my-farm-settings|my-farm-settings-pc|kc-preview|crop-settings|farm-context|farm-water|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
+        /(theme|national-mobile|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|members-auth|members-sheet|members-naver|login-sheet-mobile|consent|consent-decline|consent-mobile|menu-row-color-mobile|farm-settings|my-farm-settings|my-farm-settings-pc|kc-preview|progress-chip|crop-settings|farm-context|farm-water|account-settings|account-settings-mobile|account|account-mobile|account-reauth)\.spec\.ts/,
     },
     // 휴대폰 크기 전용 화면 테스트 (testMatch 의 spec 만 돈다)
     {
