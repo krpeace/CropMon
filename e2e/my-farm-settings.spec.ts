@@ -569,3 +569,37 @@ for (const theme of ["light", "dark"] as const) {
     await shot(page, info, `stage-${theme}-150`);
   });
 }
+
+test("휴대폰: 시작일 제목이 한 줄 — 화살표는 없고 「바꾸기 ↔ 접기」로 펼치는 칸임을 알린다 (#261)", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request);
+  await open(page, `${SETTINGS}&tab=season`);
+  const headline = page.getByTestId("start-headline");
+  const lines = () =>
+    headline.evaluate((el) => {
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+      return Math.round(el.getBoundingClientRect().height / lineHeight);
+    });
+  expect(await lines()).toBe(1);
+  // 화살표 없이 글자만: 「바꾸기」 → 「접기」, aria-expanded
+  await expect(startToggle(page).locator("svg")).toBeHidden();
+  await expect(startToggle(page)).toContainText("바꾸기");
+  await startToggle(page).click();
+  await expect(startToggle(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(startToggle(page)).toContainText("접기");
+  expect(await lines()).toBe(1);
+  // 두 자리 달 · 날과 배추 「심은 날」 제목도 한 줄 (390, 글씨 100%)
+  for (const text of [
+    "올해 시작 12월 31일",
+    "올해 심은 날 7월 15일",
+    "올해 심은 날 12월 31일",
+  ]) {
+    await headline.evaluate((el, value) => {
+      el.textContent = value;
+    }, text);
+    expect(await lines(), text).toBe(1);
+  }
+  await shot(page, info, "start-headline");
+});
