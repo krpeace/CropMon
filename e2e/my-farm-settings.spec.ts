@@ -83,7 +83,7 @@ async function open(page: Page, next = SETTINGS) {
   await page.waitForLoadState("networkidle");
 }
 
-const tab = (page: Page, name: "밭 · 흙" | "올해 작기") =>
+const tab = (page: Page, name: "농장" | "올해 작기") =>
   page.getByRole("tab", { name: new RegExp(`^${name}`) });
 const bar = (page: Page) => page.getByTestId("save-bar");
 const saveButton = (page: Page, name = "저장") =>
@@ -106,16 +106,26 @@ async function shot(page: Page, info: TestInfo, name: string) {
   });
 }
 
-test("한 화면: 제목 · 탭 둘(기본 밭 · 흙) · 저장 바, 바꾼 것이 없으면 저장이 흐리다", async ({
+test("한 화면: 제목 · 탭 둘(기본 농장) · 저장 바, 바꾼 것이 없으면 저장이 흐리다", async ({
   page,
   request,
 }, info) => {
   await seed(request);
   await open(page);
   await expect(
-    page.getByRole("heading", { level: 1, name: "내 농장 설정" }),
+    page.getByRole("heading", { level: 1, name: "농장/작기 설정" }),
   ).toBeVisible();
-  await expect(tab(page, "밭 · 흙")).toHaveAttribute("aria-selected", "true");
+  // 휴대폰 위 바: 뒤로 + 「농장/작기 설정」, 벨 · 내 계정은 그대로 (이슈 #251)
+  await expect(page.getByTestId("context-title")).toHaveText("농장/작기 설정");
+  await expect(
+    page.locator("header").getByRole("button", { name: "뒤로" }),
+  ).toBeVisible();
+  await expect(page.locator('[data-bell="mobile"] > a')).toBeVisible();
+  await expect(
+    page.locator("header").getByRole("button", { name: "내 계정" }),
+  ).toBeVisible();
+  await expect(page.getByText("내 농장 설정")).toHaveCount(0);
+  await expect(tab(page, "농장")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "올해 작기")).toHaveAttribute(
     "aria-selected",
     "false",
@@ -145,7 +155,7 @@ test("두 탭을 오가며 고치고 저장 한 번: 밭 · 흙 → 올해 작�
   await sheet(page, "흙의 종류")
     .getByRole("button", { name: /^사양토/ })
     .click();
-  await expect(tab(page, "밭 · 흙").getByTestId("tab-dot")).toBeVisible();
+  await expect(tab(page, "농장").getByTestId("tab-dot")).toBeVisible();
   await expect(bar(page)).toContainText("바뀐 곳 1 · 흙의 종류");
 
   await tab(page, "올해 작기").click();
@@ -177,7 +187,7 @@ test("작목을 바꾸면 올해 작기에서 고친 값을 지웠다고 한 번
   await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
   await expect(bar(page)).toContainText("바뀐 곳 1 · 단계 일수");
 
-  await tab(page, "밭 · 흙").click();
+  await tab(page, "농장").click();
   await pick(page, "작목 · 작형").click();
   await sheet(page, "작목 · 작형")
     .getByRole("button", { name: "고랭지배추" })
@@ -233,7 +243,7 @@ test("올해 작기 저장만 실패하면 밭 · 흙은 저장했다고 알리�
 
   await saveButton(page).click();
   await expect(page.getByTestId("toast")).toHaveText(
-    "밭 · 흙은 저장했어요. 올해 작기는 저장하지 못했어요",
+    "농장 정보는 저장했어요. 올해 작기는 저장하지 못했어요",
   );
   await expect(
     page.getByText(
@@ -259,7 +269,7 @@ test("옛 /farm/crop 은 「올해 작기」 탭으로 넘어간다 (돌아갈 �
   await expect(tab(page, "올해 작기")).toHaveAttribute("aria-selected", "true");
 });
 
-test("내 계정 시트 7줄: 알림 · 내 농장 설정 · 화면 구성 · 글씨 크기 · 다크 모드 / 회원 정보 / 로그아웃", async ({
+test("내 계정 시트 7줄: 알림 · 농장/작기 설정 · 화면 구성 · 글씨 크기 · 다크 모드 / 회원 정보 / 로그아웃", async ({
   page,
   request,
 }, info) => {
@@ -269,20 +279,21 @@ test("내 계정 시트 7줄: 알림 · 내 농장 설정 · 화면 구성 · �
   const s = sheet(page, "내 계정");
   await expect(s.getByRole("listitem")).toHaveText([
     /^알림/,
-    /^내 농장 설정\s*밭 · 흙 · 올해 작기/,
+    /^농장\/작기 설정/,
     /^화면 구성/,
     /^글씨 크기/,
     /^다크 모드/,
     /^회원 정보/,
   ]);
   await expect(s.getByRole("button", { name: "로그아웃" })).toBeVisible();
-  for (const name of ["농장 설정", "작물 설정", "알림 설정"]) {
+  await expect(s).not.toContainText("밭 · 흙");
+  for (const name of ["농장 설정", "작물 설정", "알림 설정", "내 농장 설정"]) {
     await expect(s.getByText(name, { exact: true })).toHaveCount(0);
   }
   await page.screenshot({ path: info.outputPath("my-farm-account-sheet.png") });
-  await s.getByRole("link", { name: /^내 농장 설정/ }).click();
+  await s.getByRole("link", { name: /^농장\/작기 설정/ }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "내 농장 설정" }),
+    page.getByRole("heading", { level: 1, name: "농장/작기 설정" }),
   ).toBeVisible();
 });
 

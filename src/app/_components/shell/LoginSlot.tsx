@@ -1,7 +1,27 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useRef } from "react";
+
+import { loginSheetNext } from "@/domain/login-sheet";
+
 import { Icon } from "../ui/Icon";
+import { HeaderPopover } from "./HeaderPopover";
+import { useMembersState } from "./members-state";
 import { useSheet } from "./sheet-context";
+import { AccountBody, useIsDesktop } from "./Sheets";
+
+/** 로그아웃 · 「농장/작기 설정」이 돌아올 곳 = 지금 화면. 주소창을 읽어서 `<Suspense>` 안에 둔다. */
+function AccountPopoverBody({ onClose }: { onClose: () => void }) {
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  return (
+    <AccountBody
+      next={loginSheetNext(pathname, search ? `?${search}` : "")}
+      onClose={onClose}
+    />
+  );
+}
 
 /**
  * 상단 오른쪽 "로그인" 자리 (이슈 #189, 결정 0064). **세 모양을 모두 HTML 에 넣고 CSS 가 하나만 보이게 한다**
@@ -10,11 +30,14 @@ import { useSheet } from "./sheet-context";
  *
  * - `off`  : 속성 없음 = 지금 알파 — "로그인"(데스크톱은 "곧 열려요" 배지), 누르면 "2027년 1월 1일부터 열려요" 안내 창
  * - `anon` : 회원제 켬 · 비로그인 — "로그인", 누르면 로그인 시트
- * - `in`   : 로그인함 — 프로필 아이콘, 누르면 내 계정 시트
+ * - `in`   : 로그인함 — 프로필 아이콘, 누르면 내 계정 (휴대폰은 아래 시트, PC 는 아이콘 아래 팝오버, #251)
  * 시트가 열린 동안 휴대폰의 이 버튼은 숨긴다(자리는 유지).
  */
 export function LoginSlot({ variant }: { variant: "desktop" | "mobile" }) {
-  const { open, sheet } = useSheet();
+  const { open, close, sheet } = useSheet();
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const desktop = useIsDesktop();
+  const signedIn = useMembersState().mode === "in";
   const loginOpen = sheet === "login";
   const accountOpen = sheet === "account";
   const mobile = variant === "mobile";
@@ -54,17 +77,33 @@ export function LoginSlot({ variant }: { variant: "desktop" | "mobile" }) {
       >
         로그인
       </button>
-      <button
-        type="button"
+      <div
+        ref={anchorRef}
         data-members-show="in"
-        aria-label="내 계정"
-        aria-haspopup="dialog"
-        onClick={() => open("account")}
-        {...hideWhile(accountOpen)}
-        className={`bg-fill/12 text-ink flex size-11 flex-none cursor-pointer items-center justify-center rounded-full ${invisible(accountOpen)}`}
+        className="relative flex-none"
       >
-        <Icon name="user" size={22} />
-      </button>
+        <button
+          type="button"
+          aria-label="내 계정"
+          aria-haspopup="dialog"
+          aria-expanded={accountOpen}
+          onClick={() => (!mobile && accountOpen ? close() : open("account"))}
+          {...hideWhile(accountOpen)}
+          className={`bg-fill/12 text-ink flex size-11 cursor-pointer items-center justify-center rounded-full ${!mobile && accountOpen ? "ring-lime ring-2" : ""} ${invisible(accountOpen)}`}
+        >
+          <Icon name="user" size={22} />
+        </button>
+        {!mobile && desktop && signedIn && accountOpen && (
+          <HeaderPopover label="내 계정" anchorRef={anchorRef} onClose={close}>
+            <span className="text-18 flex min-h-9 items-center px-1 font-bold">
+              내 계정
+            </span>
+            <Suspense fallback={null}>
+              <AccountPopoverBody onClose={close} />
+            </Suspense>
+          </HeaderPopover>
+        )}
+      </div>
     </>
   );
 }

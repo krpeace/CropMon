@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 
 import { badgeText, bellState } from "@/domain/notifications";
 
+import { HeaderPopover } from "../shell/HeaderPopover";
+import { useSheet } from "../shell/sheet-context";
 import { Icon } from "../ui/Icon";
 import { ProgressChip } from "../ui/ProgressChip";
 import { NoticeLine, UnreadBadge, useOpenNotice } from "./NoticeParts";
@@ -93,42 +94,22 @@ function MobileBell() {
 
 function DesktopBell() {
   const state = useBell();
-  const pathname = usePathname();
-  // 연 화면에서만 열려 있다 (다른 화면으로 옮기면 닫힘)
-  const [openAt, setOpenAt] = useState<string | null>(null);
-  const open = openAt === pathname;
+  // 열림은 시트 맥락의 한 값 — 내 계정 팝오버와 함께 열리지 않는다 (#251)
+  const sheet = useSheet();
+  const open = sheet.sheet === "notices";
   const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpenAt(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpenAt(null);
-      button.current?.focus();
-    };
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   return (
     <div ref={root}>
       <button
-        ref={button}
         type="button"
         aria-label={state.label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
-          if (!open) openedNotices();
-          setOpenAt(open ? null : pathname);
+          if (open) return sheet.close();
+          openedNotices();
+          sheet.open("notices");
         }}
         className="relative block size-11 cursor-pointer rounded-full"
       >
@@ -137,7 +118,11 @@ function DesktopBell() {
           className={`bg-fill/12 ${open ? "ring-lime ring-2" : ""}`}
         />
       </button>
-      {open && <Popover onClose={() => setOpenAt(null)} />}
+      {open && (
+        <HeaderPopover label="알림" anchorRef={root} onClose={sheet.close}>
+          <Popover onClose={sheet.close} />
+        </HeaderPopover>
+      )}
     </div>
   );
 }
@@ -148,11 +133,7 @@ function Popover({ onClose }: { onClose: () => void }) {
   const openNotice = useOpenNotice();
   const badge = badgeText(unread);
   return (
-    <div
-      role="dialog"
-      aria-label="알림"
-      className="fz-follow rounded-card bg-card shadow-popover absolute top-13 right-0 z-30 flex max-h-[75vh] w-102 flex-col gap-2.5 overflow-y-auto p-3.5"
-    >
+    <>
       <div className="flex min-h-9 items-center gap-2 px-1">
         <span className="text-18 font-bold">알림</span>
         {badge && <UnreadBadge text={badge} />}
@@ -210,6 +191,6 @@ function Popover({ onClose }: { onClose: () => void }) {
       >
         알림 센터 열기 ›
       </Link>
-    </div>
+    </>
   );
 }

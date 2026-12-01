@@ -112,7 +112,7 @@ test("비회원: 로그인으로 보내지 않고 잠긴 미리보기 — 칸은
   request,
 }, info) => {
   await page.goto(`${SETTINGS}?st=101&crop=apple`);
-  await expect(heading(page, "내 농장 설정")).toBeVisible();
+  await expect(heading(page, "농장/작기 설정")).toBeVisible();
   const guest = page.getByRole("region", { name: "로그인 안내" });
   await expect(guest).toContainText("로그인하면 내 밭에 맞춰 바꿀 수 있어요");
   await expect(guest).toContainText(
@@ -157,7 +157,7 @@ test("동의 전: 미리보기와 '동의하러 가기' (동의 화면으로 강
   await request.post(`${FAKE}/scenario`, { data: { consentMode: "needed" } });
   await signIn(page, "/water?st=101");
   await page.goto(`${SETTINGS}?st=101&crop=apple`);
-  await expect(heading(page, "내 농장 설정")).toBeVisible();
+  await expect(heading(page, "농장/작기 설정")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "동의하러 가기" }),
   ).toHaveAttribute("href", /^\/consent\?next=/);
@@ -317,7 +317,7 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
     },
   });
   await openSettings(page);
-  await expect(heading(page, "내 농장 설정")).toBeVisible();
+  await expect(heading(page, "농장/작기 설정")).toBeVisible();
   await expect(page.getByText("필수")).toHaveCount(0);
   await expect(
     page.getByRole("button", {
@@ -630,7 +630,7 @@ test("사용자 메뉴 '내 농장 설정'은 지금 화면을 from 으로 싣�
   await signIn(page, "/water?st=101&crop=apple");
   await page.locator("header").getByRole("button", { name: "내 계정" }).click();
   await sheet(page, "내 계정")
-    .getByRole("link", { name: /^내 농장 설정/ })
+    .getByRole("link", { name: /^농장\/작기 설정/ })
     .click();
   await expect(heading(page, "농장 등록")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("from")).toContain("/water");

@@ -5,6 +5,7 @@
  */
 import { PROGRESS_FAILED_RETRY } from "./calc-progress";
 import { monthDay } from "./datetime";
+import { FARM_SETTINGS_NAME } from "./my-menu";
 import { koreanDate } from "./water-outlook";
 
 export const KEEP_DAYS = 30;
@@ -268,7 +269,7 @@ const ROW_COPY: Record<
   calc_failed: {
     title: "계산하지 못했어요",
     body: `설정은 저장돼 있어요. ${PROGRESS_FAILED_RETRY}`,
-    action: "내 농장 설정 보기",
+    action: `${FARM_SETTINGS_NAME} 보기`,
     href: "/farm/settings",
   },
 };

@@ -213,10 +213,10 @@ test("내 농장 값: 농장 판정 · 계산 카드 · 내 농장 톤 · 갱신
   await expect(meta(page)).toContainText("기상청 ASOS 전주(146)");
   await expect(meta(page)).toContainText(/갱신\s*\d+월 \d+일 \d{2}:\d{2}/);
   await expect(bubble(page)).toContainText(
-    "토양은 사양토로 계산했어요. 농장 설정에서 고른 흙이에요",
+    "토양은 사양토로 계산했어요. 농장/작기 설정에서 고른 흙이에요",
   );
   await expect(
-    bubble(page).getByRole("link", { name: "농장 설정" }),
+    bubble(page).getByRole("link", { name: "농장/작기 설정" }),
   ).toHaveAttribute("href", "/farm/settings?from=%2Fwater");
   await termsFit(page);
   await shot(page, info, "mine-light-100");
