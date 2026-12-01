@@ -103,14 +103,13 @@ const line = (s: string) => [
 
 async function pickStart(page: Page, iso: string) {
   await page.getByRole("button", { name: /^올해 시작 / }).click();
-  const s = page.getByRole("dialog", { name: "올해 작기 시작일", exact: true });
+  const s = page.getByTestId("start-panel");
   const back = s.getByRole("button", { name: "앞 달" });
   while (await back.isEnabled()) await back.click();
   for (let m = 1; m < Number(iso.slice(5, 7)); m += 1) {
     await s.getByRole("button", { name: "다음 달" }).click();
   }
   await s.getByRole("button", { name: ko(iso), exact: true }).click();
-  await s.getByRole("button", { name: `${ko(iso)}로 고르기` }).click();
 }
 
 async function shot(page: Page, info: TestInfo, name: string) {
@@ -193,9 +192,10 @@ test("재배 방식을 바꾸면 그 방식의 표값으로 그리고 표준값�
   });
   await page.getByTestId("kc-box").click();
   await page
-    .getByRole("dialog", { name: "재배 방식", exact: true })
-    .getByRole("button", { name: /^청경 재배, 서리 지역/ })
+    .getByRole("listbox", { name: "재배 방식", exact: true })
+    .getByRole("option", { name: /^청경 재배, 서리 지역/ })
     .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.waitForTimeout(800);
   const seen = await page.evaluate(
     () => (window as unknown as { __peak: string[] }).__peak,

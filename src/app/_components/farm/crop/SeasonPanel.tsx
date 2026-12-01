@@ -30,23 +30,23 @@ import { monthDay } from "@/domain/datetime";
 import type { KcCurve } from "@/domain/kc-curve";
 import { changeChips, previewCurve } from "@/domain/kc-preview";
 import { cropItems, peakWindow } from "@/domain/my-farm-settings";
+import { topicParticle } from "@/domain/selection";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
 import { CardHead } from "../CardHead";
 import type { PanelHandle } from "../settings/FieldPanel";
 import { GuestCard } from "../GuestCard";
-import { OptionRow, PickerSheet } from "../settings/PickerSheet";
+import { Chooser } from "../inline-open";
 import { useTwoColumn } from "../two-column";
-import { StartPicker, StartSheet } from "./StartSheet";
+import { StartField } from "./StartField";
+import { StartPicker } from "./StartSheet";
 import {
   PreviewChip,
   WaterCalendar,
   WaterCalendarNotes,
 } from "./WaterCalendar";
 
-const LINK =
-  "text-16 text-brand-ink fh-44 flex cursor-pointer items-center self-start font-bold";
 const CHIP =
   "fz-cap text-12 rounded-full px-2 py-0.5 font-bold whitespace-nowrap";
 const NOTE = "rounded-card bg-card text-17 m-0 p-5";
@@ -106,8 +106,6 @@ function CropForm({
 }) {
   const locked = view.lock !== null;
   const twoCol = useTwoColumn();
-  // PC 카드 안 달력을 저장 · 되돌리기 뒤 저장된 날로 다시 그린다
-  const [pickerKey, setPickerKey] = useState(0);
   const { season, kcSets, saved, current } = view;
   const defaultSet = kcSets.find((k) => k.isDefault) ?? kcSets[0];
   const setOf = (id: string | null) =>
@@ -117,9 +115,6 @@ function CropForm({
   const [kcId, setKcId] = useState(setOf(saved.kcSetId).kcSetId);
   const [days, setDays] = useState<StageDays>(savedDays);
   const [start, setStart] = useState<StartChoice | null>(null);
-  const [sheet, setSheet] = useState<
-    { kind: "start"; scope: StartChoice["scope"] } | { kind: "kc" } | null
-  >(null);
   const [error, setError] = useState<string | null>(null);
 
   const picked = setOf(kcId);
@@ -219,6 +214,12 @@ function CropForm({
       : "yearly"
     : (current?.source ?? "default");
   const dates = seasonDates(nextStart, days);
+  const savedYearly = saved.yearlyMmdd
+    ? monthDay(`2000-${saved.yearlyMmdd}`)
+    : null;
+  const startIntro = `${season.name}${topicParticle(season.name)} ${season.startEvent}부터 작기를 세요${savedYearly ? ` · 매년 기본 ${savedYearly}` : ""}`;
+  const kcLabel = (k: (typeof kcSets)[number]) =>
+    k.isDefault && kcSets.length > 1 ? `${k.name} (기본)` : k.name;
 
   // 저장 바가 부른다 (이슈 #235). 화면을 다시 읽는 것(router.refresh)은 저장 바가 한 번에 한다.
   useImperativeHandle(
@@ -236,7 +237,6 @@ function CropForm({
             refreshFarmContext(); // 화면 위 "내 농장" 값을 다시 읽는다 (이슈 #220)
             // 시작일 고르기는 저장된 값이 되었으니 비운다 (11/30 시연 버그: 저장 뒤 이 화면에 남는다)
             setStart(null);
-            setPickerKey((k) => k + 1);
             return "ok";
           }
           const body = (await res.json().catch(() => null)) as {
@@ -260,9 +260,7 @@ function CropForm({
         setKcId(setOf(saved.kcSetId).kcSetId);
         setDays(savedDays);
         setStart(null);
-        setSheet(null);
         setError(null);
-        setPickerKey((k) => k + 1);
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setOf 는 kcSets 로 정해진다
@@ -302,6 +300,7 @@ function CropForm({
         // 휴대폰: 탭 아래에 붙어 있는 작은 물 소비 달력 (시안 13절 「결과 고정」). 2단 화면의 첫 그림에서는 CSS 가 숨긴다
         <section
           aria-label="물 소비 달력"
+          data-reveal-top
           className={`rounded-card bg-card max-desktop:sticky max-desktop:top-13 two-col:hidden z-10 flex flex-col gap-1.5 px-3.5 py-3 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.4)] ${locked ? "opacity-55" : ""}`}
         >
           {graphHead}
@@ -322,47 +321,12 @@ function CropForm({
             <CardHead title="올해 작기" unsaved={itemsKey !== ""} />
             {current ? (
               <>
-                <button
-                  type="button"
-                  // PC 2단은 시트 없이 아래 달력에서 바로 고른다
-                  onClick={() =>
-                    !twoCol && setSheet({ kind: "start", scope: "this" })
-                  }
-                  className="rounded-box bg-tile two-col:cursor-default flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
+                <StartField
+                  title={headline.title}
+                  sub={`${headline.subPrefix}${startSubline(source, yearly)}`}
+                  intro={startIntro}
                 >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span
-                      data-testid="start-headline"
-                      className="text-28 leading-tight font-bold"
-                    >
-                      {headline.title}
-                    </span>
-                    <span className="text-14 text-ink-2/80">
-                      {headline.subPrefix}
-                      {startSubline(source, yearly)}
-                    </span>
-                  </span>
-                  <span className="text-16 text-brand-ink two-col:hidden flex-none font-bold">
-                    바꾸기
-                  </span>
-                </button>
-                {line && (
-                  <div
-                    data-testid="season-line"
-                    className="rounded-box bg-tile flex flex-col items-start gap-1 px-3.5 py-3"
-                  >
-                    <span className="text-14 text-ink-2/80 font-bold">
-                      {preview ? "저장하면 이렇게 돼요" : "지금 작기"}
-                    </span>
-                    <span className={`${CHIP} bg-emerald/15 text-brand-ink`}>
-                      {line.badge}
-                    </span>
-                    <span className="text-16">{line.text}</span>
-                  </div>
-                )}
-                {twoCol ? (
                   <StartPicker
-                    key={pickerKey}
                     yearlyMmdd={saved.yearlyMmdd}
                     initial={{
                       month: Number(nextStart.slice(5, 7)),
@@ -376,14 +340,20 @@ function CropForm({
                       setError(null);
                     }}
                   />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setSheet({ kind: "start", scope: "this" })}
-                    className={LINK}
+                </StartField>
+                {line && (
+                  <div
+                    data-testid="season-line"
+                    className="rounded-box bg-tile flex flex-col items-start gap-1 px-3.5 py-3"
                   >
-                    올해 실제 {season.startEvent}로 바꾸기 ›
-                  </button>
+                    <span className="text-14 text-ink-2/80 font-bold">
+                      {preview ? "저장하면 이렇게 돼요" : "지금 작기"}
+                    </span>
+                    <span className={`${CHIP} bg-emerald/15 text-brand-ink`}>
+                      {line.badge}
+                    </span>
+                    <span className="text-16">{line.text}</span>
+                  </div>
                 )}
               </>
             ) : (
@@ -474,42 +444,55 @@ function CropForm({
               )}
             </div>
 
-            <div className="border-ink-2/15 flex flex-col gap-1.5 border-t-(length:--hairline) pt-2">
-              <div className="flex min-h-11 items-center gap-2">
-                <h3 className="text-17 m-0 flex-1 font-bold">재배 방식</h3>
-                {kcSets.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setSheet({ kind: "kc" })}
-                    className="text-16 text-brand-ink fh-44 cursor-pointer font-bold"
-                  >
-                    바꾸기
-                  </button>
+            <div
+              data-testid="kc-row"
+              className="border-ink-2/15 flex flex-col gap-1.5 border-t-(length:--hairline) pt-2"
+            >
+              <div className="flex min-h-11 flex-wrap items-center gap-2">
+                <h3 className="text-17 m-0 font-bold">재배 방식</h3>
+                {!picked.isDefault ? (
+                  <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
+                    바꿈
+                  </span>
+                ) : (
+                  kcSets.length > 1 && (
+                    <span className="text-14 text-ink-2/80">
+                      대부분 기본값 그대로 써요
+                    </span>
+                  )
                 )}
               </div>
-              <button
-                type="button"
-                data-testid="kc-box"
-                disabled={kcSets.length <= 1}
-                onClick={() => setSheet({ kind: "kc" })}
-                className="bg-tile flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-[14px] px-3.5 py-3 text-left disabled:cursor-default"
-              >
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <b className="text-16">
-                    {picked.name}
-                    {picked.isDefault && kcSets.length > 1 ? " (기본)" : ""}
-                  </b>
-                  {!picked.isDefault && (
-                    <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
-                      바꿈
-                    </span>
-                  )}
-                </span>
-                <span className="text-14 text-ink-2/80 leading-snug">
-                  {kcSetNote(picked.kcSetId, picked.note)}
-                  {kcSets.length > 1 && " · 대부분 기본값 그대로 써요"}
-                </span>
-              </button>
+              {kcSets.length > 1 ? (
+                <Chooser
+                  name="재배 방식"
+                  testId="kc-box"
+                  value={kcLabel(picked)}
+                  guide="바꾸면 물 소비 달력이 다시 그려져요"
+                  options={kcSets.map((k) => ({
+                    key: k.kcSetId,
+                    label: kcLabel(k),
+                    note: kcSetNote(k.kcSetId, k.note),
+                    selected: picked.kcSetId === k.kcSetId,
+                  }))}
+                  onPick={(id) => {
+                    setKcId(id);
+                    setError(null);
+                  }}
+                />
+              ) : (
+                // 방식이 하나뿐인 작물: 고를 것이 없어 눌리지 않는 글 칸
+                <button
+                  type="button"
+                  data-testid="kc-box"
+                  disabled
+                  className="bg-tile flex w-full flex-col items-start gap-0.5 rounded-[14px] px-3.5 py-3 text-left"
+                >
+                  <b className="text-16">{picked.name}</b>
+                  <span className="text-14 text-ink-2/80 leading-snug">
+                    {kcSetNote(picked.kcSetId, picked.note)}
+                  </span>
+                </button>
+              )}
             </div>
             {!twoCol && (
               <div className="border-ink-2/15 two-col:hidden border-t-(length:--hairline) pt-3">
@@ -559,49 +542,6 @@ function CropForm({
           {peak}
           <WaterCalendarNotes {...notesProps} dense />
         </section>
-      )}
-
-      {sheet?.kind === "start" && (
-        <StartSheet
-          cropName={season.name}
-          startEvent={season.startEvent}
-          yearlyMmdd={saved.yearlyMmdd}
-          initial={{
-            month: Number(nextStart.slice(5, 7)),
-            day: Number(nextStart.slice(8, 10)),
-            scope: sheet.scope,
-          }}
-          yearOf={base}
-          graph={<WaterCalendar {...graphProps} compact chip={false} />}
-          onPick={(choice) => {
-            setStart(choice);
-            setError(null);
-            setSheet(null);
-          }}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet?.kind === "kc" && (
-        <PickerSheet title="재배 방식" onClose={() => setSheet(null)}>
-          <p className="text-14 text-ink-2/85 m-0 mb-1 leading-snug">
-            대부분 기본값 그대로 써요. 바꾸면 물 소비 달력이 다시 그려져요
-          </p>
-          <ul className="m-0 list-none p-0">
-            {kcSets.map((k) => (
-              <OptionRow
-                key={k.kcSetId}
-                label={k.isDefault ? `${k.name} (기본)` : k.name}
-                note={kcSetNote(k.kcSetId, k.note)}
-                selected={picked.kcSetId === k.kcSetId}
-                onClick={() => {
-                  setKcId(k.kcSetId);
-                  setError(null);
-                  setSheet(null);
-                }}
-              />
-            ))}
-          </ul>
-        </PickerSheet>
       )}
     </div>
   );
