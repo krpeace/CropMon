@@ -53,7 +53,7 @@ export function loginButtonHref(provider: AuthProvider, next: string): string {
 
 /**
  * 로그인 시트의 공급자 버튼 순서와 문구 (시안 v0.4.6: 카카오 · 네이버 · 구글, 같은 크기).
- * 색 · 심볼은 각 회사 공식 값이라 화면 부품이 갖는다. 구글 문구는 구글이 허용한 한국어 "Google 계정으로 로그인".
+ * 색 · 심볼은 각 회사 공식 값이라 화면 부품이 갖는다. 세 문구는 「○○ 로그인」으로 통일(결정 0090). 구글은 현지화가 허용된다.
  */
 export const LOGIN_PROVIDERS: readonly {
   provider: AuthProvider;
@@ -61,5 +61,5 @@ export const LOGIN_PROVIDERS: readonly {
 }[] = [
   { provider: "kakao", label: "카카오 로그인" },
   { provider: "custom:naver", label: "네이버 로그인" },
-  { provider: "google", label: "Google 계정으로 로그인" },
+  { provider: "google", label: "구글 로그인" },
 ];
