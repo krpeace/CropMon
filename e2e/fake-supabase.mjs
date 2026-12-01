@@ -126,7 +126,10 @@ const kcSets = [
 // 작기는 오늘 기준 상대 날짜. 사과: 오늘이 작기 안(1월 1일은 휴면기). 배추: 오늘이 작기 밖(아직 안 심음).
 // 사과 시작: 올해 2월 1일 (1월 한 달은 늘 휴면기). 오늘이 2월 1일 이전이면 오늘이 작기 안이도록 1월 2일 (1월 1일만 휴면기).
 const APPLE_START = today > `${year}-02-01` ? `${year}-02-01` : `${year}-01-02`;
-const APPLE_END = add(today, 30);
+// 끝: 오늘+30일. 다만 12월에는 해를 넘기지 않게 12월 31일에서 멈춘다 — 해를 넘기면 작기 그래프 가로축이
+// 2월부터로 바뀌어 '왼쪽 끝 = 1월 1일' 화면 테스트가 12월 한 달 동안 깨진다 (2026-12-02 CI).
+const APPLE_END =
+  add(today, 30) <= `${year}-12-31` ? add(today, 30) : `${year}-12-31`;
 const CABBAGE_START = add(today, 60);
 const CABBAGE_END = add(today, 150);
 const SEASON = {
