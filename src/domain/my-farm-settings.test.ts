@@ -8,7 +8,6 @@ import {
   farmItems,
   parseTab,
   isTwoColumn,
-  peakWindow,
   saveOutcome,
   savePlan,
   seasonChanged,
@@ -185,14 +184,6 @@ describe("saveOutcome — 저장 뒤 알림 (올해 작기 값 남김은 그 칸
   it("첫 저장이 실패하면 알림 없이 (화면의 오류 줄이 말한다)", () => {
     expect(saveOutcome({ farm: "failed" }, false)).toEqual({ toast: null });
     expect(saveOutcome({ crop: "failed" }, false)).toEqual({ toast: null });
-  });
-});
-
-describe("peakWindow — 물을 가장 많이 쓰는 때", () => {
-  it("중기 시작 ~ 후기 시작 전날 (꼭짓점 날짜 그대로)", () => {
-    expect(peakWindow({ mid: "2026-07-02", late: "2026-10-01" })).toBe(
-      "물을 가장 많이 쓰는 때 7월 2일 ~ 9월 30일",
-    );
   });
 });
 

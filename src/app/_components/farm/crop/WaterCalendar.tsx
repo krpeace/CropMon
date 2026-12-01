@@ -11,13 +11,14 @@ import {
   KC_TICKS,
   type KcCurve,
   kcGeometry,
-  kcText,
   type KcPoint,
 } from "@/domain/kc-curve";
 import { axisWindow, tweenCurve } from "@/domain/kc-preview";
+import { stageKcText } from "@/domain/stage-guide";
 import type { CropFarmView, KcSet } from "@/services/crop-view";
 
 import { useTween } from "../../ui/use-tween";
+import { StageButtons } from "./StageGuide";
 
 export const PROVISIONAL_NOTE =
   "점선: 아직 그 시기가 오지 않아 표준 날씨로 맞춘 값이에요";
@@ -37,6 +38,7 @@ const updatedText = (at: string | null) => {
  * 저장 전에도 흐리게 하지 않는다. 선이 바뀌면 0.56초(저장 뒤 새 값은 0.7초) 옮겨 그리고, 움직임 줄이기 기기에서는 바로 바뀐다.
  * 「내 농장 설정」(이슈 #235)에서는 그래프만 탭 아래에 붙여 두고(`compact` 358×122 쯤), 범례 · 말풍선 · 출처는
  * `WaterCalendarNotes` 가 아래 칸에 그린다.
+ * 단계 단추(#254)를 누르면 그 구간에 바탕색 + 굵은 선 + 선 위 물 계수 하나. 강조는 움직임 없이 바로 바뀐다.
  */
 export function WaterCalendar({
   view,
@@ -48,6 +50,8 @@ export function WaterCalendar({
   compact = false,
   fit = false,
   chip = preview,
+  stage,
+  onStage,
 }: {
   view: CropFarmView;
   shown: KcCurve;
@@ -63,6 +67,9 @@ export function WaterCalendar({
   fit?: boolean;
   /** 「저장 전 미리보기」 칩을 그래프 위에 보일지 (PC 카드는 제목 줄에 둔다). */
   chip?: boolean;
+  /** 고른 단계 (0 초기 ~ 3 후기). */
+  stage: number;
+  onStage: (stage: number) => void;
 }) {
   const vertex = view.curve;
   // 가로축은 옮겨 그리는 동안 흔들리지 않게 도착할 선(과 이전 모양)으로 정한다
@@ -91,7 +98,28 @@ export function WaterCalendar({
     return g.y(s.from.kc) + t * (g.y(s.to.kc) - g.y(s.from.kc));
   })();
   const marks = [shown.dates.dev, shown.dates.mid, shown.dates.late];
-  const edges = [shown.dates.start, ...marks, shown.dates.end].map(g.x);
+  const bounds = [shown.dates.start, ...marks, shown.dates.end];
+  const edges = bounds.map(g.x);
+  // 강조 구간의 날짜(읽기용)는 도착할 선의 것, 좌표는 지금 그리는 선의 것
+  const targetBounds = [
+    target.dates.start,
+    target.dates.dev,
+    target.dates.mid,
+    target.dates.late,
+    target.dates.end,
+  ];
+  // 선 위 물 계수 하나: 고른 구간 가운데, 선 위. 오늘이 그 구간이고 선이 위쪽이면 「오늘」과 겹치지 않게 선 아래
+  const selected = segments[stage];
+  const capX = Math.min(
+    87,
+    Math.max(13, (edges[stage] + edges[stage + 1]) / 2),
+  );
+  const capY = Math.min(g.y(selected.from.kc), g.y(selected.to.kc));
+  const capBelow =
+    today !== null &&
+    today >= selected.from.date &&
+    today <= selected.to.date &&
+    capY < 50;
   // 반짝(굵기 3 → 4.5 → 3, 띠 연두)은 도착할 선이 바뀔 때마다 한 번 — key 가 바뀌면 CSS 움직임이 다시 돈다
   const flashKey = curveKey(target);
   const [firstKey] = useState(flashKey);
@@ -103,7 +131,7 @@ export function WaterCalendar({
         data-testid="kc-calendar"
         data-preview={preview ? "true" : "false"}
         data-axis={axis.fixed ? "fixed" : "season"}
-        className={`flex flex-col ${compact ? "gap-1" : fit ? "gap-1.5" : "gap-2.5"}`}
+        className={`flex flex-col ${compact || fit ? "gap-1" : "gap-2.5"}`}
       >
         {chip && <PreviewChip />}
         <div
@@ -112,7 +140,7 @@ export function WaterCalendar({
             compact
               ? "h-19"
               : fit
-                ? "h-[clamp(96px,calc(100dvh-704px),150px)]"
+                ? "h-[clamp(88px,calc(100dvh-712px),150px)]"
                 : "h-37.5"
           }`}
         >
@@ -153,6 +181,16 @@ export function WaterCalendar({
               d={`${path(points)}L100 100L0 100Z`}
               fill="rgb(55 183 124 / 0.18)"
             />
+            <rect
+              data-testid="kc-zone"
+              data-from={targetBounds[stage]}
+              data-to={targetBounds[stage + 1]}
+              x={edges[stage]}
+              y={0}
+              width={edges[stage + 1] - edges[stage]}
+              height={100}
+              fill="rgb(55 183 124 / 0.22)"
+            />
             {others.map((k) => (
               <path
                 key={k.kcSetId}
@@ -187,12 +225,19 @@ export function WaterCalendar({
                 data-testid="kc-segment"
                 data-points={`${s.from.date}:${s.from.kc} ${s.to.date}:${s.to.kc}`}
                 data-dashed={s.dashed ? "true" : "false"}
+                data-selected={i === stage ? "true" : "false"}
                 d={path([s.from, s.to])}
                 stroke="var(--color-brand-ink)"
-                strokeWidth={3}
+                strokeWidth={i === stage ? 5 : 3}
+                strokeOpacity={i === stage ? 1 : 0.5}
                 strokeDasharray={s.dashed ? "5 4" : undefined}
                 fill="none"
-                className={flash ? "motion-safe:animate-kc-flash" : undefined}
+                // 고른 구간은 이미 굵다 — 반짝(3 → 4.5 → 3)은 나머지만
+                className={
+                  flash && i !== stage
+                    ? "motion-safe:animate-kc-flash"
+                    : undefined
+                }
               />
             ))}
             {today && (
@@ -205,15 +250,14 @@ export function WaterCalendar({
             )}
           </svg>
           <span
-            data-testid="kc-peak"
-            className="bg-brand-ink text-card text-12 absolute -translate-y-[150%] rounded-full px-2 py-0.5 font-bold"
-            style={{
-              left: `${g.x(shown.dates.mid)}%`,
-              top: `${g.y(shown.mid)}%`,
-            }}
+            data-testid="kc-cap"
+            className={`bg-brand-ink text-card text-12 absolute -translate-x-1/2 rounded-full px-2 py-0.5 font-bold whitespace-nowrap ${
+              capBelow ? "translate-y-1/2" : "-translate-y-[140%]"
+            }`}
+            style={{ left: `${capX}%`, top: `${capY}%` }}
           >
             {/* 자리는 움직이는 선을 따라가고, 글자는 처음부터 도착할 선의 값(사이 값을 숫자로 보이지 않는다, #245 검토) */}
-            {kcText(target.mid)}
+            {stageKcText(target, stage)}
           </span>
           {today && (
             <>
@@ -245,26 +289,14 @@ export function WaterCalendar({
             </span>
           ))}
         </div>
-        {!compact && (
-          <>
-            <div className="bg-fill/10 relative ml-7 h-7 overflow-hidden rounded-[9px]">
-              {STAGE_FAO.map((name, i) => (
-                <span
-                  key={flash && flashStage === i ? `${name}-${flashKey}` : name}
-                  className={`fz-cap text-12 border-card absolute inset-y-0 flex items-center justify-center overflow-hidden border-l font-bold whitespace-nowrap ${
-                    i === 2 ? "bg-emerald/20" : ""
-                  } ${flash && flashStage === i ? "motion-safe:animate-kc-band" : ""}`}
-                  style={{
-                    left: `${edges[i]}%`,
-                    width: `${edges[i + 1] - edges[i]}%`,
-                  }}
-                >
-                  {name}
-                </span>
-              ))}
-            </div>
-          </>
-        )}
+        <StageButtons
+          labels={view.season.stageLabels}
+          selected={stage}
+          onSelect={onStage}
+          edges={compact ? undefined : edges}
+          flashStage={flashStage}
+          flashKey={flash ? flashKey : null}
+        />
       </div>
     </div>
   );
@@ -295,6 +327,38 @@ const useTweenedCurve = (target: KcCurve, ms: number) =>
   useTween(target, curveKey, tweenCurve, ms);
 
 /**
+ * 중기의 지역 보정 한 줄 — 표준(저장된 재배 방식) · 보정(DB 꼭짓점) 두 값을 글자로. 꼭짓점이 없으면 그 말.
+ * 저장 전에 다른 재배 방식을 골랐으면(`otherKc`) 선은 그 방식의 표값이라, 이 줄은 「저장된 값」의 것이라고 붙인다.
+ */
+export function peakCorrection(
+  view: CropFarmView,
+  savedSet: KcSet,
+  otherKc: boolean,
+): string {
+  const bubble = peakBubbleOf(view, savedSet);
+  if (bubble === null) return noVertexText(view);
+  const text =
+    bubble.kind === "same" ? bubble.text : `${bubble.line} · ${bubble.text}`;
+  if (!otherKc) return text;
+  // 미리보기에는 「표준값으로 먼저 그려요」 문장이 따로 있어, 두 값만 짧게 (1280×800 에서 카드가 다 보이게)
+  return `저장된 값: ${bubble.kind === "same" ? bubble.text : bubble.line}`;
+}
+
+const peakBubbleOf = (view: CropFarmView, savedSet: KcSet) =>
+  view.curve
+    ? peakBubble(
+        savedSet.mid,
+        view.curve.mid,
+        view.season.stageLabels[2] ?? STAGE_FAO[2],
+      )
+    : null;
+
+const noVertexText = (view: CropFarmView) =>
+  view.calcPhase === "pending"
+    ? `${NO_VERTEX_NOTE} · ${CALC_DURATION}`
+    : NO_VERTEX_NOTE;
+
+/**
  * 물 소비 달력의 범례 · 바꿈 칩 · 잠정 안내 · 말풍선 · 출처 (프로젝트 규칙 6). 그래프와 떨어져 있어도 같은 값을 말한다.
  * 저장 전 미리보기면 범례가 「지금 고른 값 (미리보기)」 + 「저장된 값 (바꾸기 전)」 점선이 되고, 바꿈 칩 · 표준값 말이 붙는다 (#237).
  */
@@ -312,18 +376,12 @@ export function WaterCalendarNotes({
   chips?: readonly string[];
   /** 저장하지 않은 재배 방식을 고르면 「미리보기는 표준값으로 먼저 그려요 …」. */
   kcNote?: string | null;
-  /** PC 2단 카드: 범례를 가로로 놓고 사이를 좁힌다 (#252). */
+  /** PC 2단 카드: 범례를 가로로 놓고 사이를 좁힌다 (#252). 말풍선은 중기 설명 칸에 있다 (#254). */
   dense?: boolean;
 }) {
   const vertex = view.curve;
   const others = view.kcSets.filter((k) => k.kcSetId !== savedSet.kcSetId);
-  const bubble = vertex
-    ? peakBubble(
-        savedSet.mid,
-        vertex.mid,
-        view.season.stageLabels[2] ?? STAGE_FAO[2],
-      )
-    : null;
+  const bubble = peakBubbleOf(view, savedSet);
   const provisional = vertex !== null && (!vertex.midFinal || !vertex.endFinal);
   return (
     <div
@@ -377,27 +435,23 @@ export function WaterCalendarNotes({
           {PROVISIONAL_NOTE}
         </p>
       )}
-      <div
-        className={`rounded-box bg-tile flex flex-col gap-0.5 px-3.5 ${dense ? "py-2" : "py-3"}`}
-      >
-        {bubble === null ? (
-          <span className="text-14 text-ink-2/85">
-            {view.calcPhase === "pending"
-              ? `${NO_VERTEX_NOTE} · ${CALC_DURATION}`
-              : NO_VERTEX_NOTE}
-          </span>
-        ) : bubble.kind === "same" ? (
-          <span className="text-14 text-ink-2/85">{bubble.text}</span>
-        ) : (
-          <>
-            <span className="text-14 text-ink-2/85 font-bold">
-              {bubble.title}
-            </span>
-            <b className="text-17 tabular-nums">{bubble.line}</b>
+      {!dense && (
+        <div className="rounded-box bg-tile flex flex-col gap-0.5 px-3.5 py-3">
+          {bubble === null ? (
+            <span className="text-14 text-ink-2/85">{noVertexText(view)}</span>
+          ) : bubble.kind === "same" ? (
             <span className="text-14 text-ink-2/85">{bubble.text}</span>
-          </>
-        )}
-      </div>
+          ) : (
+            <>
+              <span className="text-14 text-ink-2/85 font-bold">
+                {bubble.title}
+              </span>
+              <b className="text-17 tabular-nums">{bubble.line}</b>
+              <span className="text-14 text-ink-2/85">{bubble.text}</span>
+            </>
+          )}
+        </div>
+      )}
       <p className="text-13 text-ink-2/75 m-0">
         {vertex
           ? `FAO-56 · ${view.stationLabel} 기상 보정 · ${updatedText(view.updated)}`

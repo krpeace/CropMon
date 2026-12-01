@@ -90,6 +90,8 @@ async function open(page: Page) {
 
 const calendar = (page: Page) => page.getByTestId("kc-calendar");
 const notes = (page: Page) => page.getByTestId("kc-notes");
+const slash = (iso: string) =>
+  `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}`;
 const points = (page: Page) =>
   page
     .getByTestId("kc-segment")
@@ -148,8 +150,9 @@ test("시작일을 바꾸면 같은 꼭짓점이 새 날짜로 옮겨 가고, �
   await expect(notes(page)).toContainText("지금 고른 값 (미리보기)");
   await expect(notes(page)).toContainText("저장된 값 (바꾸기 전)");
   await expect(page.getByTestId("kc-chips")).toHaveText(["시작 9일 늦춤"]);
-  await expect(page.getByTestId("peak-window")).toHaveText(
-    `물을 가장 많이 쓰는 때 ${ko(add(next, 90))} ~ ${ko(add(next, 179))}`,
+  // 처음 고른 중기 — 설명 기간도 미리보기 경계로 (#254)
+  await expect(page.getByTestId("kc-stage-line")).toContainText(
+    `${slash(add(next, 90))} ~ ${slash(add(next, 179))}`,
   );
   await shot(page, info, "start");
 });
@@ -182,7 +185,7 @@ test("재배 방식을 바꾸면 그 방식의 표값으로 그리고 표준값�
   await open(page);
   // 옮겨 그리는 동안에도 꼭짓점 칸의 글자는 처음부터 끝 값(표값 0.95) — 사이 값 숫자를 보이지 않는다.
   // 고르기 전에 브라우저 안에서 칸 글자의 바뀜을 모두 모은다 (기다리는 사이 값을 놓치지 않게)
-  await page.getByTestId("kc-peak").evaluate((el) => {
+  await page.getByTestId("kc-cap").evaluate((el) => {
     const w = window as unknown as { __peak: string[] };
     w.__peak = [];
     new MutationObserver(() => w.__peak.push(el.textContent ?? "")).observe(
@@ -202,7 +205,7 @@ test("재배 방식을 바꾸면 그 방식의 표값으로 그리고 표준값�
   );
   expect(seen.length).toBeGreaterThan(0);
   expect(new Set(seen)).toEqual(new Set(["0.95"]));
-  await expect(page.getByTestId("kc-peak")).toHaveText("0.95");
+  await expect(page.getByTestId("kc-cap")).toHaveText("0.95");
   await expect
     .poll(() => points(page))
     .toEqual([
