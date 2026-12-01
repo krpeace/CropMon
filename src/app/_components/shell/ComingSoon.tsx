@@ -1,12 +1,15 @@
-import Image from "next/image";
 import Link from "next/link";
 
 import { Badge } from "../ui/Badge";
 import { Grid } from "../ui/Grid";
+import type { SoonImage } from "./pages";
+import { SoonCharacter } from "./SoonCharacter";
 
 type Props = {
   /** 이 메뉴가 답할 질문 (PAGE_INFO 의 것). */
   question: string;
+  /** 메뉴별 캐릭터 그림 (`PAGE_INFO` 의 것). */
+  image?: SoonImage;
   /** 열리면 보여 줄 것 4개. */
   items: string[];
   /** 쓸 자료 이름. */
@@ -17,9 +20,15 @@ type Props = {
 
 /**
  * "준비 중" 본문 (시안 sSoon, 이슈 #27·#145). 토양·시세·관측·농사정보·병해충·일지가 같은 모양에 글만 다르다.
- * 위 큰 카드(말풍선·캐릭터·질문) → 아래 두 칸(열리면 보여 줄 것 | 쓸 자료와 물 판정 버튼). 정적인 화면이다.
+ * 캐릭터는 메뉴마다 다르다(이슈 #250). 위 큰 카드(말풍선·캐릭터·질문) → 아래 두 칸(열리면 보여 줄 것 | 쓸 자료와 물 판정 버튼). 정적인 화면이다.
  */
-export function ComingSoon({ question, items, source, waterHref }: Props) {
+export function ComingSoon({
+  question,
+  image,
+  items,
+  source,
+  waterHref,
+}: Props) {
   return (
     <section aria-label="준비 중 안내" className="flex flex-col gap-4">
       <div className="rounded-card bg-card flex flex-col items-center gap-3.5 px-5 pt-7 pb-6 text-center">
@@ -27,13 +36,7 @@ export function ComingSoon({ question, items, source, waterHref }: Props) {
           <div className="bg-bubble text-19 text-mint-ink rounded-bubble px-4.5 py-3 font-bold">
             준비하고 있어요
           </div>
-          <Image
-            src="/brand/mon.png"
-            alt=""
-            width={165}
-            height={196}
-            className="block h-auto w-26"
-          />
+          <SoonCharacter image={image} />
         </div>
         <span className="text-15 text-ink-2/80 font-bold">
           이 메뉴가 답할 질문

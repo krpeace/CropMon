@@ -32,6 +32,7 @@ croplib-dp (Python, 별도 저장소)  →  Supabase (DB)  →  이 저장소 (N
 - **화면 테스트용 가짜 DB**: `e2e/fake-supabase.mjs`가 PostgREST 흉내를 냅니다. 오늘 날짜 기준으로 춘천(101) 사과·배추 자료를 만들고, 태백(216)은 일부러 오류를 돌려줍니다. Playwright 가 먼저 띄웁니다. **날짜 규칙**: 달력 날짜(예: 04-01)를 고정해 쓰지 않고, 작기는 "오늘" 기준 상대 날짜(사과 = 오늘 안, 배추 = 오늘 밖)라 어느 날 돌려도 같은 결과입니다. 날짜를 바꿔 돌려 보려면 `E2E_TODAY=YYYY-MM-DD npm run test:e2e` (서버 쪽은 `e2e/fake-clock.mjs`, 시험·브라우저 쪽은 `e2e/fixtures.ts` 의 `e2eNow()`·브라우저 시계가 같은 날로 맞춤). 한국 날짜가 1월 1~3일이면 올해 자료가 거의 없어 `E2E_TODAY`를 주지 않아도 자동으로 그해 1월 4일로 돌립니다 (`playwright.config.ts`).
 - `src/app/_components` — 여러 쪽이 함께 쓰는 화면 부품. `shell/`(헤더·바닥글·쪽 제목·자료 상자·가운데 창), `ui/`(아이콘·배지·게이지·카드 격자), `home/`(종합 화면 조각).
 - **"준비 중" 본문** (이슈 #27, #145): `ShellPage` 가 토양·시세(`/market`, 예전 도매시장)·관측·농사정보·병해충·일지 쪽에만 `shell/ComingSoon.tsx`(정적 조각, DB 읽기 없음)를 제목과 자료 상자 사이에 넣습니다. 글(열리면 보여 줄 것 4개·쓸 자료)은 `src/services/shell.ts` 의 `getComingSoon` 값이고, 질문은 `PAGE_INFO` 에서 읽습니다.
+- **준비 중 화면의 캐릭터** (이슈 #250, 결정 0087): 메뉴 ↔ 그림의 짝은 `shell/pages.ts` 의 `PAGE_INFO.soonImage` 한 곳, 파일은 `public/brand/menu/<이름>.webp`(256, 대표님 제공). `shell/SoonCharacter.tsx` 만 브라우저 부품이고(못 읽으면 `mon.png`) 본문은 서버에서 그린다.
 - **파비콘·앱 아이콘** (이슈 #29): Next.js 파일 규칙에 따라 `src/app/` 에 `favicon.ico`(16·32·48), `icon.png`(512×512), `apple-icon.png`(180×180, iOS 흰 배경)를 둡니다. `<head>` 연결 태그가 자동으로 들어가므로 직접 `<link>` 나 `metadata.icons` 를 쓰지 않습니다.
 - `e2e` — 실제 브라우저로 쪽을 열어 보는 화면 테스트(Playwright).
 
