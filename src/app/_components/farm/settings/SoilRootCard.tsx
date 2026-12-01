@@ -12,13 +12,15 @@ import {
   type Bowl,
   calcDateText,
   type FarmInput,
+  SOIL_SHEET_GUIDE,
   zrText,
 } from "@/domain/farm-settings";
 import type { FarmDictionary } from "@/services/farm-view";
 
 import { useTween } from "../../ui/use-tween";
 import { CardHead } from "../CardHead";
-import { PickButton } from "./PickButton";
+import { Chooser } from "../inline-open";
+import { patchOf, rootChoices, soilChoices } from "./choices";
 
 /** 흙을 고른 적이 없으면 칸 오른쪽에 붙는 말. */
 const SOIL_UNKNOWN_SHORT = "잘 모르겠어요";
@@ -52,8 +54,7 @@ export function SoilRootCard({
   dictionary,
   farmAreaM2,
   locked,
-  onPickSoil,
-  onPickRoot,
+  onPick,
   onReset,
 }: {
   /** 흙의 종류 · 뿌리 깊이를 바꾸고 저장 전. */
@@ -69,13 +70,14 @@ export function SoilRootCard({
   /** "내 밭 전체" 줄의 면적. 등록 전 · 비회원은 null. */
   farmAreaM2: number | null;
   locked: boolean;
-  onPickSoil: () => void;
-  onPickRoot: () => void;
+  onPick: (patch: Partial<FarmInput>) => void;
   onReset: () => void;
 }) {
   const common = input.cropId === "common";
   const crop = common ? null : dictionary.crops[input.cropId];
   const soil = dictionary.soils.find((s) => s.code === input.soilCode);
+  const soils = soilChoices(input, dictionary);
+  const roots = crop ? rootChoices(input, crop.zrM) : [];
   const isDefault = input.soilSource === "default" && input.zrM === null;
   const value = bowl.value;
   // 그릇 높이 · 관수 시작점 선만 옮겨 그린다(0.56초, 움직임 줄이기는 바로). 숫자 글자는 처음부터 끝 값 (#238 · #245)
@@ -187,24 +189,28 @@ export function SoilRootCard({
       </div>
 
       <Choice label="흙의 종류" changed={input.soilSource !== "default"}>
-        <PickButton
+        <Chooser
           name="흙의 종류"
           value={soil?.name ?? input.soilCode}
           right={
             input.soilSource === "default" ? SOIL_UNKNOWN_SHORT : undefined
           }
+          guide={SOIL_SHEET_GUIDE}
           disabled={locked}
-          onClick={onPickSoil}
+          options={soils}
+          onPick={(key) => onPick(patchOf(soils, key))}
         />
       </Choice>
       {crop && (
         <Choice label="뿌리 깊이" changed={input.zrM !== null}>
-          <PickButton
+          <Chooser
             name="뿌리 깊이"
             value={zrText(input.zrM ?? crop.zrM)}
             right={input.zrM === null ? "작물 기본" : undefined}
+            guide="작물이 수분을 흡수하는 뿌리 깊이"
             disabled={locked}
-            onClick={onPickRoot}
+            options={roots}
+            onPick={(key) => onPick(patchOf(roots, key))}
           />
         </Choice>
       )}

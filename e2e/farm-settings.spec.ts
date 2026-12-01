@@ -66,6 +66,11 @@ const pick = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^${name} 고르기`) });
 const sheet = (page: Page, name: string) =>
   page.getByRole("dialog", { name, exact: true });
+/** 「펼침 선택」의 목록 · 칸 전체(안내 글 포함) (#253). */
+const choices = (page: Page, name: string) =>
+  page.getByRole("listbox", { name, exact: true });
+const chooser = (page: Page, name: string) =>
+  page.locator(`[data-inline-select="${name}"]`);
 const soilRoot = (page: Page) =>
   page.getByRole("region", { name: "흙과 뿌리" });
 const bowl = (page: Page) => page.getByTestId("bowl");
@@ -84,8 +89,8 @@ async function fillRequired(page: Page) {
     .first()
     .click();
   await pick(page, "작목 · 작형").click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: "사과" })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: "사과" })
     .click();
   await page.getByRole("textbox", { name: "관수 면적" }).fill("3300");
 }
@@ -198,11 +203,15 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
 
   // 다른 흙을 고르면 흐리게 — 새 숫자를 만들지 않는다
   await pick(page, "흙의 종류").click();
-  const soil = sheet(page, "흙의 종류");
-  await expect(soil.getByRole("listitem")).toHaveCount(13);
-  await expect(soil).toContainText("모르면 양토로 두세요.");
-  await shot(page, info, "soil-sheet");
-  await soil.getByRole("button", { name: /^사토/ }).click();
+  const soil = choices(page, "흙의 종류");
+  await expect(soil.getByRole("option")).toHaveCount(13);
+  await expect(chooser(page, "흙의 종류")).toContainText(
+    "모르면 양토로 두세요.",
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await shot(page, info, "soil-open");
+  await soil.getByRole("option", { name: /^사토/ }).click();
+  await expect(soil).toHaveCount(0);
   await expect(bowl(page)).toHaveAttribute("data-faded", "true");
   await expect(soilRoot(page)).toContainText("저장하면 다시 계산해요");
   await expect(bowl(page)).toContainText("130톤");
@@ -214,14 +223,14 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
 
   await pick(page, "관수 방법").click();
-  const water = sheet(page, "관수 방법");
-  await expect(water.getByRole("listitem")).toHaveText([
+  const water = choices(page, "관수 방법");
+  await expect(water.getByRole("option")).toHaveText([
     /점적관수 \(기본\).*점적 호스로 뿌리 주변에 직접 공급.*효율 95%/,
     /스프링클러.*효율 75%/,
     /도랑관수.*효율 40%/,
   ]);
-  await shot(page, info, "irrigation-sheet");
-  await water.getByRole("button", { name: /^도랑관수/ }).click();
+  await shot(page, info, "irrigation-open");
+  await water.getByRole("option", { name: /^도랑관수/ }).click();
   await expect(
     page.getByText("도랑관수는 물이 많이 새서 권장 관수량이 크게 나와요"),
   ).toBeVisible();
@@ -276,8 +285,8 @@ test("키 없는 길(검색 실패): 적은 주소를 그대로 두고 지점을
     "관측 지점 · 춘천 101",
   );
   await pick(page, "작목 · 작형").click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: "사과" })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: "사과" })
     .click();
   await page.getByRole("button", { name: "평" }).click();
   await page.getByRole("textbox", { name: "관수 면적" }).fill("300");
@@ -293,12 +302,12 @@ test("키 없는 길(검색 실패): 적은 주소를 그대로 두고 지점을
   });
 });
 
-test("작목 · 작형 시트: 사과 · 고랭지배추 · 그 밖의 작물만 (포도 · 일수 없는 작형은 없음)", async ({
+test("작목 · 작형 펼침: 사과 · 고랭지배추 · 그 밖의 작물만 (포도 · 일수 없는 작형은 없음)", async ({
   page,
 }) => {
   await openSettings(page);
   await pick(page, "작목 · 작형").click();
-  await expect(sheet(page, "작목 · 작형").getByRole("listitem")).toHaveText([
+  await expect(choices(page, "작목 · 작형").getByRole("option")).toHaveText([
     /^사과/,
     /^고랭지배추/,
     /^그 밖의 작물/,
@@ -338,11 +347,11 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await soilRoot(page)
     .getByRole("button", { name: /^뿌리 깊이 고르기/ })
     .click();
-  const root = sheet(page, "뿌리 깊이");
-  await expect(root.getByRole("listitem")).toHaveCount(6);
+  const root = choices(page, "뿌리 깊이");
+  await expect(root.getByRole("option")).toHaveCount(6);
   await expect(root).toContainText("작물 기본");
-  await shot(page, info, "root-sheet");
-  await root.getByRole("button", { name: /^0\.8 m/ }).click();
+  await shot(page, info, "root-open");
+  await root.getByRole("option", { name: /^0\.8 m/ }).click();
   await expect(bowl(page)).toHaveAttribute("data-faded", "true");
   await expect(soilRoot(page)).toContainText("저장하면 다시 계산해요");
   await expect(bowl(page)).not.toContainText("계산이에요");
@@ -371,14 +380,14 @@ test("작형과 뿌리 깊이를 함께 바꾸면 두 번에 나눠 저장해 �
   await seed(request, { farm: FARM_ROW, water: null, calc: null });
   await openSettings(page);
   await pick(page, "작목 · 작형").click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: "고랭지배추" })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: "고랭지배추" })
     .click();
   await soilRoot(page)
     .getByRole("button", { name: /^뿌리 깊이 고르기/ })
     .click();
-  await sheet(page, "뿌리 깊이")
-    .getByRole("button", { name: /^0\.3 m/ })
+  await choices(page, "뿌리 깊이")
+    .getByRole("option", { name: /^0\.3 m/ })
     .click();
   await saveButton(page).click();
   await expect(page.getByTestId("toast")).toHaveText("저장했어요");
@@ -630,7 +639,7 @@ test("사용자 메뉴 '내 농장 설정'은 지금 화면을 from 으로 싣�
 for (const theme of ["light", "dark"] as const) {
   for (const step of ["normal", "xxlarge"] as const) {
     const name = `${theme}-${step === "normal" ? 100 : 150}`;
-    test(`${name}: 등록 뒤 화면 · 흙과 뿌리 · 시트가 가로로 넘치지 않는다 (캡처)`, async ({
+    test(`${name}: 등록 뒤 화면 · 흙과 뿌리 · 펼친 목록이 가로로 넘치지 않는다 (캡처)`, async ({
       page,
       request,
     }, info) => {
@@ -648,19 +657,22 @@ for (const theme of ["light", "dark"] as const) {
       await openSettings(page);
       await shot(page, info, `matrix-${name}`);
       await pick(page, "관수 방법").click();
-      await expect(sheet(page, "관수 방법")).toBeVisible();
-      await shot(page, info, `matrix-sheet-${name}`);
+      await expect(choices(page, "관수 방법")).toBeVisible();
+      await shot(page, info, `matrix-open-${name}`);
     });
   }
 }
 
-test("데스크톱 폭: 시트 대신 가운데 창으로 고른다", async ({ page }) => {
+test("데스크톱 폭: 가운데 창 없이 그 자리에서 펼쳐 고른다", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSettings(page);
   await pick(page, "관수 방법").click();
-  const dialog = sheet(page, "관수 방법");
-  await expect(dialog).toBeVisible();
-  await expect(page.getByTestId("sheet-grip")).toHaveCount(0);
-  await dialog.getByRole("button", { name: /^스프링클러/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await choices(page, "관수 방법")
+    .getByRole("option", { name: /^스프링클러/ })
+    .click();
   await expect(pick(page, "관수 방법")).toContainText("스프링클러");
+  await expect(choices(page, "관수 방법")).toHaveCount(0);
 });

@@ -53,10 +53,11 @@ async function open(page: Page) {
   await page.waitForLoadState("networkidle");
 }
 
+/** 「펼침 선택」의 목록 · 칸 전체(안내 글 포함) (#253). */
+const choices = (page: Page, name: string) =>
+  page.getByRole("listbox", { name, exact: true });
 const soilRoot = (page: Page) =>
   page.getByRole("region", { name: "흙과 뿌리" });
-const sheet = (page: Page, name: string) =>
-  page.getByRole("dialog", { name, exact: true });
 const pick = (page: Page, name: string) =>
   soilRoot(page).getByRole("button", { name: new RegExp(`^${name} 고르기`) });
 
@@ -83,8 +84,8 @@ test("흙 · 뿌리 깊이를 바꾸면 표 값으로 바로, 점선 · 「저�
   await expect(page.getByTestId("bowl-preview-chip")).toHaveCount(0);
 
   await pick(page, "흙의 종류").click();
-  await sheet(page, "흙의 종류")
-    .getByRole("button", { name: /^사양토/ })
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
     .click();
   await expect(page.getByTestId("bowl-taw")).toHaveText("70톤");
   await expect(page.getByTestId("bowl")).toHaveAttribute("data-faded", "false");
@@ -103,8 +104,8 @@ test("흙 · 뿌리 깊이를 바꾸면 표 값으로 바로, 점선 · 「저�
   await shot(page, info, "soil");
 
   await pick(page, "뿌리 깊이").click();
-  await sheet(page, "뿌리 깊이")
-    .getByRole("button", { name: /^1\.5 m/ })
+  await choices(page, "뿌리 깊이")
+    .getByRole("option", { name: /^1\.5 m/ })
     .click();
   await expect(page.getByTestId("bowl-taw")).toHaveText("105톤");
   await expect(page.getByTestId("bowl-saved")).toHaveText(
@@ -119,8 +120,8 @@ test("표에 없는 조합은 미리보기 없이 지금처럼 흐림 + 「저�
   await seed(request);
   await open(page);
   await pick(page, "뿌리 깊이").click();
-  await sheet(page, "뿌리 깊이")
-    .getByRole("button", { name: /^0\.8 m/ })
+  await choices(page, "뿌리 깊이")
+    .getByRole("option", { name: /^0\.8 m/ })
     .click();
   await expect(page.getByTestId("bowl")).toHaveAttribute("data-faded", "true");
   await expect(soilRoot(page)).toContainText("저장하면 다시 계산해요");
@@ -143,8 +144,8 @@ test("움직이는 동안에도 숫자 글자는 처음부터 끝 값만", async
     });
   });
   await pick(page, "흙의 종류").click();
-  await sheet(page, "흙의 종류")
-    .getByRole("button", { name: /^사양토/ })
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
     .click();
   await page.waitForTimeout(800);
   const seen = await page.evaluate(
@@ -158,8 +159,8 @@ test("저장하면 점선 · 칩이 없어진다", async ({ page, request }) => 
   await seed(request);
   await open(page);
   await pick(page, "흙의 종류").click();
-  await sheet(page, "흙의 종류")
-    .getByRole("button", { name: /^사양토/ })
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
     .click();
   await page
     .getByTestId("save-bar")
@@ -177,25 +178,25 @@ test("작물 공통: 뿌리 깊이 고르기가 숨고 한 줄, 다른 작물로
   await seed(request);
   await open(page);
   await pick(page, "뿌리 깊이").click();
-  await sheet(page, "뿌리 깊이")
-    .getByRole("button", { name: /^0\.8 m/ })
+  await choices(page, "뿌리 깊이")
+    .getByRole("option", { name: /^0\.8 m/ })
     .click();
   await page.getByRole("button", { name: /^작목 · 작형 고르기/ }).click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: /^그 밖의 작물/ })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: /^그 밖의 작물/ })
     .click();
   await expect(pick(page, "뿌리 깊이")).toHaveCount(0);
   await expect(soilRoot(page)).toContainText(
     "작물 공통은 뿌리 깊이 0.5 m 로 계산해요",
   );
   await page.getByRole("button", { name: /^작목 · 작형 고르기/ }).click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: "사과" })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: "사과" })
     .click();
   await expect(pick(page, "뿌리 깊이")).toHaveCount(1);
   await page.getByRole("button", { name: /^작목 · 작형 고르기/ }).click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: /^그 밖의 작물/ })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: /^그 밖의 작물/ })
     .click();
   await page
     .getByTestId("save-bar")
@@ -207,7 +208,7 @@ test("작물 공통: 뿌리 깊이 고르기가 숨고 한 줄, 다른 작물로
   }
 });
 
-test("PC 1280: 결과 열의 물그릇 하나 — 숫자 · 칩이 두 번 읽히지 않는다", async ({
+test("PC 1280: 물그릇 하나 — 숫자 · 칩이 두 번 읽히지 않는다", async ({
   page,
   request,
 }) => {
@@ -215,8 +216,8 @@ test("PC 1280: 결과 열의 물그릇 하나 — 숫자 · 칩이 두 번 읽�
   await seed(request);
   await open(page);
   await pick(page, "흙의 종류").click();
-  await sheet(page, "흙의 종류")
-    .getByRole("button", { name: /^사양토/ })
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
     .click();
   await expect(page.getByRole("region", { name: "흙과 뿌리" })).toHaveCount(1);
   await expect(page.getByTestId("bowl-taw")).toHaveCount(1);
@@ -238,8 +239,8 @@ for (const theme of ["light", "dark"] as const) {
     });
     await open(page);
     await pick(page, "흙의 종류").click();
-    await sheet(page, "흙의 종류")
-      .getByRole("button", { name: /^사양토/ })
+    await choices(page, "흙의 종류")
+      .getByRole("option", { name: /^사양토/ })
       .click();
     await expect(page.getByTestId("bowl-preview-chip")).toBeVisible();
     await shot(page, info, `${theme}-150`);

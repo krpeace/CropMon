@@ -98,8 +98,13 @@ async function pickDate(s: ReturnType<Page["getByRole"]>, iso: string) {
   }
   await s.getByRole("button", { name: ko(iso), exact: true }).click();
 }
-const sheet = (page: Page, name: string) =>
-  page.getByRole("dialog", { name, exact: true });
+/** 「펼침 선택」의 목록 (#253). */
+const choices = (page: Page, name: string) =>
+  page.getByRole("listbox", { name, exact: true });
+/** 시작일 칸을 눌러 그 자리에서 펼치는 달력 (#253). */
+const startPanel = (page: Page) => page.getByTestId("start-panel");
+const startToggle = (page: Page) =>
+  page.getByRole("button", { name: /^올해 (시작|심은 날) / });
 const saveButton = (page: Page) =>
   page.getByRole("button", { name: "저장", exact: true });
 const segments = (page: Page) =>
@@ -190,16 +195,21 @@ test("꼭짓점이 없거나 계산 반영 중이면 표값 + '지역 보정값�
   await shot(page, info, "no-vertex");
 });
 
-test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 → 날(닫히지 않음) → 올해만/매년 → 고르기, 저장 전 표시와 관수 기록 경고", async ({
+test("시작일 달력: 접어 둠 → 칸을 누르면 그 자리에서 펼침 → 날을 눌러도 열려 있고 바로 반영 → 저장하면 닫힘, 저장 전 표시와 관수 기록 경고", async ({
   page,
   request,
 }, info) => {
   await seed(request, { logs: [add(START, 2), add(START, 50)] });
   await open(page);
-  await page
-    .getByRole("button", { name: "올해 실제 싹 튼 날로 바꾸기 ›" })
-    .click();
-  const s = sheet(page, "올해 작기 시작일");
+  await expect(startPanel(page)).toHaveCount(0);
+  await expect(startToggle(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(startToggle(page)).toContainText("바꾸기");
+  await expect(page.getByText(/올해 실제 .*로 바꾸기/)).toHaveCount(0);
+  await startToggle(page).click();
+  await expect(startToggle(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(startToggle(page)).toContainText("접기");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const s = startPanel(page);
   await expect(s).toContainText(
     "사과는 싹 튼 날부터 작기를 세요 · 매년 기본 4월 1일",
   );
@@ -207,10 +217,7 @@ test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 →
   await expect(
     s.getByRole("button", { name: ko(START), exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    s.getByRole("button", { name: `${ko(START)}로 고르기` }),
-  ).toBeEnabled();
-  // 지금 줄 시작 5일 뒤를 고른다
+  // 지금 줄 시작 5일 뒤를 고른다 — 누르면 바로 반영하고 달력은 열려 있다
   const next = add(START, 5);
   await pickDate(s, next);
   await expect(s).toBeVisible();
@@ -221,8 +228,14 @@ test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 →
   await s.getByRole("button", { name: "매년 이 날로" }).click();
   await expect(s).toContainText("내년부터도 이 날로 시작해요");
   await s.getByRole("button", { name: "올해만 이 날로" }).click();
-  await shot(page, info, "start-sheet");
-  await s.getByRole("button", { name: `${ko(next)}로 고르기` }).click();
+  await shot(page, info, "start-open");
+  // 칸을 다시 누르면 접힌다. 고른 날은 남는다
+  await startToggle(page).click();
+  await expect(s).toHaveCount(0);
+  await startToggle(page).click();
+  await expect(
+    s.getByRole("button", { name: ko(next), exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 
   await expect(page.getByTestId("start-headline")).toHaveText(
     `올해 시작 ${ko(next)}`,
@@ -242,6 +255,7 @@ test("시작일 시트(한 시트): 지금 시작일이 골라진 채 열림 →
   await saveButton(page).click();
   // 저장 뒤 작물 설정에 남는다 (11/30 시연 버그: 물 화면으로 넘어가던 것)
   await expect(page.getByText("저장했어요")).toBeVisible();
+  await expect(startPanel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/farm\/settings\?.*tab=season/);
   const f = await fake(request);
   expect(f.writes.map((w) => w.method)).toEqual(["RPC"]);
@@ -255,15 +269,15 @@ test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저
   await seed(request);
   await open(page);
   await page.getByTestId("kc-box").click();
-  const s = sheet(page, "재배 방식");
-  await expect(s.getByRole("listitem")).toHaveCount(4);
+  const s = choices(page, "재배 방식");
+  await expect(s.getByRole("option")).toHaveCount(4);
   await expect(s).toContainText("청경재배(맨땅) · 봄 서리 지역");
-  await shot(page, info, "kc-sheet");
-  await s.getByRole("button", { name: /^청경 재배, 서리 지역/ }).click();
+  await shot(page, info, "kc-open");
+  await s.getByRole("option", { name: /^청경 재배, 서리 지역/ }).click();
   // 흐림 대신 저장 전 미리보기 (#237)
   await expect(calendar(page)).toHaveAttribute("data-preview", "true");
   await expect(page.getByText("저장하면 다시 그려요")).toHaveCount(0);
-  await expect(page.getByTestId("kc-box")).toContainText("바꿈");
+  await expect(page.getByTestId("kc-row")).toContainText("바꿈");
 
   await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
   const section = page.getByRole("region", { name: "올해 작기" });
@@ -272,11 +286,10 @@ test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저
     `작기 끝 ${ko(add(START, 225))} · 모두 226일`,
   );
 
-  await page.getByRole("button", { name: /^올해 시작 / }).click();
-  const start = sheet(page, "올해 작기 시작일");
+  await startToggle(page).click();
+  const start = startPanel(page);
   await pickDate(start, `${START.slice(0, 4)}-04-10`);
   await start.getByRole("button", { name: "매년 이 날로" }).click();
-  await start.getByRole("button", { name: "4월 10일로 고르기" }).click();
   await shot(page, info, "changed");
 
   await saveButton(page).click();
@@ -310,10 +323,9 @@ test("올해만이 거절되면 화면에 머물고, 앞의 저장은 남았다�
   });
   await open(page);
   await page.getByRole("button", { name: "신초·유과기 하루 줄이기" }).click();
-  await page.getByRole("button", { name: /^올해 시작 / }).click();
-  const s = sheet(page, "올해 작기 시작일");
+  await startToggle(page).click();
+  const s = startPanel(page);
   await pickDate(s, `${START.slice(0, 4)}-01-05`);
-  await s.getByRole("button", { name: "1월 5일로 고르기" }).click();
   await saveButton(page).click();
   await expect(
     page.getByText(
@@ -326,6 +338,8 @@ test("올해만이 거절되면 화면에 머물고, 앞의 저장은 남았다�
     "PATCH",
     "RPC",
   ]);
+  // 저장에 실패하면 달력은 열어 둔다
+  await expect(startPanel(page)).toBeVisible();
   await shot(page, info, "start-error");
 });
 
@@ -373,18 +387,19 @@ test("고랭지배추: 단계 일수는 못 고치고, 재배 방식이 하나�
     `올해 심은 날 ${ko(start)}`,
   );
   await expect(page.getByText("정식일 · 매년 기본")).toBeVisible();
-  await expect(
-    page.getByRole("button", {
-      name: "올해 실제 심은 날(정식일)로 바꾸기 ›",
-    }),
-  ).toBeVisible();
+  await startToggle(page).click();
+  await expect(startPanel(page)).toContainText(
+    "심은 날(정식일)부터 작기를 세요",
+  );
+  await startToggle(page).click();
   await expect(page.getByRole("button", { name: /하루/ })).toHaveCount(0);
   await expect(
     page.getByText("배추 단계 일수는 실측으로 다듬는 중이에요"),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "바꾸기", exact: true }),
+    page.getByRole("button", { name: /^재배 방식 고르기/ }),
   ).toHaveCount(0);
+  await expect(page.getByTestId("kc-box")).toBeDisabled();
   await expect(page.getByTestId("kc-other")).toHaveCount(0);
   await shot(page, info, "cabbage");
 });
@@ -444,7 +459,7 @@ test("농장 탭에는 작기 시작일 줄이 없고, 「올해 작기」 탭�
 for (const theme of ["light", "dark"] as const) {
   for (const step of ["normal", "xxlarge"] as const) {
     const name = `${theme}-${step === "normal" ? 100 : 150}`;
-    test(`${name}: 화면이 가로로 넘치지 않고, 시작일 시트가 스크롤 없이 한 화면 (캡처)`, async ({
+    test(`${name}: 화면이 가로로 넘치지 않고, 달력을 펼쳐도 위 작은 그래프가 보인다 (캡처)`, async ({
       page,
       request,
     }, info) => {
@@ -458,21 +473,22 @@ for (const theme of ["light", "dark"] as const) {
       }, step);
       await open(page);
       await shot(page, info, `matrix-${name}`);
-      await page.getByRole("button", { name: /^올해 시작 / }).click();
-      const s = sheet(page, "올해 작기 시작일");
-      const fits = () =>
-        s.evaluate((el) =>
-          [el, ...el.querySelectorAll("div")]
-            .filter((d) => getComputedStyle(d).overflowY === "auto")
-            .every((d) => d.scrollHeight <= d.clientHeight + 1),
-        );
-      expect(await fits(), "열자마자").toBe(true);
+      await startToggle(page).click();
+      const s = startPanel(page);
       // 31일까지 있는 달 (날 칸이 가장 많다)
       await pickDate(s, `${START.slice(0, 4)}-01-31`);
-      expect(await fits(), "31일 달").toBe(true);
-      await page.screenshot({
-        path: info.outputPath(`crop-matrix-sheet-${name}.png`),
-      });
+      await expect(
+        page.getByRole("region", { name: "물 소비 달력" }),
+      ).toBeInViewport({ ratio: 0.9 });
+      // 달력 안에 따로 스크롤되는 상자가 없다
+      expect(
+        await s.evaluate((el) =>
+          [el, ...el.querySelectorAll("*")].some((d) =>
+            /auto|scroll/.test(getComputedStyle(d).overflowY),
+          ),
+        ),
+      ).toBe(false);
+      await shot(page, info, `matrix-start-${name}`);
     });
   }
 }

@@ -61,7 +61,7 @@ export function WaterCalendar({
   compact?: boolean;
   /** PC 2단 카드: 낮은 화면에서는 그래프 높이를 줄여 카드가 화면 안에 다 들어온다 (#252, 칸 안 스크롤 없음). */
   fit?: boolean;
-  /** 「저장 전 미리보기」 칩을 보일지 (시작일 시트의 작은 그래프는 자리를 아끼려고 뺀다). */
+  /** 「저장 전 미리보기」 칩을 그래프 위에 보일지 (PC 카드는 제목 줄에 둔다). */
   chip?: boolean;
 }) {
   const vertex = view.curve;
