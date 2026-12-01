@@ -116,7 +116,7 @@ describe("LOGIN_PROVIDERS — 버튼 순서", () => {
     expect(LOGIN_PROVIDERS.map((p) => p.label)).toEqual([
       "카카오 로그인",
       "네이버 로그인",
-      "Google 계정으로 로그인",
+      "구글 로그인",
     ]);
   });
 });
