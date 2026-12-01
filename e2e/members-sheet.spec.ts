@@ -334,7 +334,8 @@ test.describe("내 계정 시트 · 로그아웃", () => {
     await profileButton(page).click();
     const dialog = accountDialog(page);
     await expect(dialog).toBeVisible();
-    expect((await dialog.boundingBox())!.width).toBeCloseTo(520, 0);
+    // PC 내 계정은 아이콘 아래 팝오버 (이슈 #251) — 알림 팝오버와 같은 폭 400
+    expect((await dialog.boundingBox())!.width).toBeCloseTo(400, 0);
 
     const labels = await dialog
       .locator("li, form button")
@@ -347,9 +348,9 @@ test.describe("내 계정 시트 · 로그아웃", () => {
         t.replace(/준비 중|›|(9\+|\d)안 읽음 \d+개/g, "").trim(),
       ),
     ).toEqual([
-      // 7줄 (시안 v0.4.8, 이슈 #235): 「농장 설정」 「작물 설정」은 「내 농장 설정」 하나로, 「알림 설정」은 알림 센터로
+      // 7줄 (이슈 #235 · #251): 이름은 「농장/작기 설정」(부제 없음), 「알림 설정」은 알림 센터로
       "알림",
-      "내 농장 설정밭 · 흙 · 올해 작기",
+      "농장/작기 설정",
       "화면 구성",
       "글씨 크기",
       "다크 모드",
@@ -366,9 +367,9 @@ test.describe("내 계정 시트 · 로그아웃", () => {
     await expect(
       dialog.getByRole("link", { name: /글씨 크기/ }),
     ).toHaveAttribute("href", /^\/font-size/);
-    // 내 농장 설정 (이슈 #218 · #219 → #235 한 화면). 연 화면(from)을 싣는다
+    // 농장/작기 설정 (이슈 #218 · #219 → #235 한 화면 → #251 이름). 연 화면(from)을 싣는다
     await expect(
-      dialog.getByRole("link", { name: /내 농장 설정/ }),
+      dialog.getByRole("link", { name: /농장\/작기 설정/ }),
     ).toHaveAttribute("href", /^\/farm\/settings\?from=/);
     // 회원 정보는 이슈 #195(결정 0067)부터 화면이 있는 줄이다
     await expect(
@@ -376,22 +377,37 @@ test.describe("내 계정 시트 · 로그아웃", () => {
     ).toHaveAttribute("href", "/account");
   });
 
-  test("제목 줄(×)이 안에서 스크롤해도 고정이고 잘리지 않는다 · 다크 모드가 시트 안에 있다", async ({
+  test("낮은 창에서도 내 계정 팝오버가 화면 안에 있고 안에서 스크롤한다 · 다크 모드가 안에 있다", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 420 });
     await signIn(page);
     await profileButton(page).click();
     const dialog = accountDialog(page);
+    const box = (await dialog.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(420);
+    await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(
+      dialog.getByRole("button", { name: "로그아웃" }),
+    ).toBeInViewport();
+
+    await dialog.getByRole("button", { name: "다크 모드로 보기" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("가운데 창(로그인)은 제목 줄(×)이 안에서 스크롤해도 고정이고 잘리지 않는다", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await open(page, "/water?st=105&crop=apple");
+    await loginButton(page).click();
+    const dialog = loginDialog(page);
     const close = dialog.getByRole("button", { name: "닫기" });
     await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight));
     const box = (await close.boundingBox())!;
     const win = (await dialog.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(win.y - 1);
     expect(box.y + box.height).toBeLessThanOrEqual(win.y + win.height + 1);
-
-    await dialog.getByRole("button", { name: "다크 모드로 보기" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 
   test("화면 구성 줄을 누르면 시트가 닫히고 그 화면이 열린다", async ({

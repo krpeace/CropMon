@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { BAR_RESULT_MS } from "@/domain/calc-progress";
+import { FARM_SETTINGS_NAME } from "@/domain/my-menu";
 import {
   barText,
   SEASON_EDITS_CLEARED,
@@ -36,7 +37,7 @@ import {
 } from "./settings/FieldPanel";
 
 const TABS: readonly { id: SettingsTab; label: string }[] = [
-  { id: "field", label: "밭 · 흙" },
+  { id: "field", label: "농장" },
   { id: "season", label: "올해 작기" },
 ];
 
@@ -207,23 +208,19 @@ export function MyFarmSettingsScreen({
     >
       {/* PC 1280 이상: 왼쪽 레일 (#236) */}
       <div className="two-col:wide:block two-col:wide:sticky top-(--settings-top) hidden self-start pt-1">
-        <SettingsRail
-          dirty={{ field: fieldDirty, season: seasonDirty }}
-          showSeason={showTabs}
-          onGo={go}
-        />
+        <SettingsRail />
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
         <h1 className="text-24 m-0 pt-1 font-bold">
-          {registering ? "농장 등록" : "내 농장 설정"}
+          {registering ? "농장 등록" : FARM_SETTINGS_NAME}
         </h1>
         {/* 농장이 둘 이상일 때(1/1 뒤) 농장 고르기 칩이 들어갈 자리 — 지금은 비워 둔다 */}
         <div data-slot="farm-switch" hidden />
         {showTabs && (
           <div
             role="tablist"
-            aria-label="내 농장 설정"
+            aria-label={FARM_SETTINGS_NAME}
             className="bg-fill/14 two-col:hidden flex gap-0.75 rounded-[14px] p-0.75"
           >
             {TABS.map((t) => {

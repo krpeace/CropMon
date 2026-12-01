@@ -10,8 +10,11 @@ import {
   useState,
 } from "react";
 
-/** `login`: 비회원 로그인(스위치 끔이면 "곧 열려요" 안내, 켬이면 로그인 시트) · `account`: 회원의 내 계정 시트(이슈 #189) */
-export type SheetKind = "login" | "about" | "account";
+/**
+ * `login`: 비회원 로그인(스위치 끔이면 "곧 열려요" 안내, 켬이면 로그인 시트) · `account`: 회원의 내 계정(휴대폰 시트 · PC 팝오버, 이슈 #189 · #251) ·
+ * `notices`: PC 알림 팝오버. **한 값이라 한 번에 하나만 열린다** (#251).
+ */
+export type SheetKind = "login" | "about" | "account" | "notices";
 export type PopoverKind = "region" | "crop" | null;
 
 type SheetState = {

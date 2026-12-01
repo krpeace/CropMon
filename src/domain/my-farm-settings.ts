@@ -100,7 +100,7 @@ export function saveOutcome(
   const first = ran[0];
   if (!first || results[first] === "failed") return { toast: null };
   if (results.crop === "failed") {
-    return { toast: "밭 · 흙은 저장했어요. 올해 작기는 저장하지 못했어요" };
+    return { toast: "농장 정보는 저장했어요. 올해 작기는 저장하지 못했어요" };
   }
   return { toast: registering ? "농장을 등록했어요" : "저장했어요" };
 }

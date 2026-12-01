@@ -275,7 +275,7 @@ test("설정 · 더보기 화면의 주소는 바꾸지 않고, 거기서 누르
   await seedFarm(request);
   await signIn(page, "/farm/settings");
   await expect(
-    page.getByRole("heading", { level: 1, name: "내 농장 설정" }),
+    page.getByRole("heading", { level: 1, name: "농장/작기 설정" }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/farm\/settings$/);
 

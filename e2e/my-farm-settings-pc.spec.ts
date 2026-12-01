@@ -120,8 +120,19 @@ test("1280 첫 화면: 레일 · 두 묶음 · 결과 열이 한 화면, 탭 없
   await page.screenshot({ path: info.outputPath("my-farm-pc-first.png") });
 
   await expect(rail(page)).toBeVisible();
-  await expect(rail(page)).toContainText("밭과 흙");
-  await expect(rail(page)).toContainText("올해 작기");
+  // 왼쪽 메뉴는 내 계정과 같은 줄 · 같은 순서, 지금 화면 표시, 아래 줄 없음 (이슈 #251)
+  await expect(rail(page).getByRole("listitem")).toHaveText([
+    /^알림/,
+    /^농장\/작기 설정/,
+    /^화면 구성/,
+    /^글씨 크기/,
+    /^다크 모드/,
+    /^회원 정보/,
+  ]);
+  await expect(rail(page).locator('[aria-current="page"]')).toHaveText(
+    "농장/작기 설정",
+  );
+  await expect(rail(page)).not.toContainText("밭과 흙");
   for (const name of ["화면 구성", "글씨 크기", "회원 정보"]) {
     await expect(rail(page).getByRole("link", { name })).toBeVisible();
   }
@@ -151,10 +162,7 @@ test("1280 첫 화면: 레일 · 두 묶음 · 결과 열이 한 화면, 탭 없
   await shot(page, info, "1280");
 });
 
-test("결과 열은 스크롤을 따라오고, 레일 「올해 작기」는 그 묶음으로 데려간다", async ({
-  page,
-  request,
-}) => {
+test("결과 열은 스크롤을 따라온다", async ({ page, request }) => {
   await seed(request);
   await open(page);
   // 붙는 자리(머리말 바로 아래)에 닿을 만큼 내린 뒤, 더 내려도 그 자리에 있다
@@ -169,15 +177,9 @@ test("결과 열은 스크롤을 따라오고, 레일 「올해 작기」는 그
   // 머리말에 가려지지 않는다
   const header = (await page.locator("header").boundingBox())!;
   expect(after).toBeGreaterThanOrEqual(header.y + header.height);
-
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await rail(page)
-    .getByRole("button", { name: /^올해 작기/ })
-    .click();
-  await expect(page.getByTestId("start-headline")).toBeInViewport();
 });
 
-test("시작일은 카드 안 달력에서 바로 고르고, 레일 「바뀜」 · 저장 바 「바뀐 곳」, [되돌리기] 는 저장된 값으로", async ({
+test("시작일은 카드 안 달력에서 바로 고르고, 저장 바 「바뀐 곳」, [되돌리기] 는 저장된 값으로", async ({
   page,
   request,
 }, info) => {
@@ -198,7 +200,6 @@ test("시작일은 카드 안 달력에서 바로 고르고, 레일 「바뀜」
   );
   await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
   await expect(bar(page)).toContainText("바뀐 곳 2 · 시작일, 단계 일수");
-  await expect(rail(page)).toContainText("바뀜");
   await shot(page, info, "dirty");
 
   await bar(page).getByRole("button", { name: "되돌리기" }).click();
@@ -206,7 +207,6 @@ test("시작일은 카드 안 달력에서 바로 고르고, 레일 「바뀜」
   await expect(page.getByTestId("start-headline")).toHaveText(
     `올해 시작 ${ko(START)}`,
   );
-  await expect(rail(page)).not.toContainText("바뀜");
   await expect(bar(page).getByRole("button", { name: "저장" })).toBeDisabled();
   expect((await fake(request)).writes).toEqual([]);
 });

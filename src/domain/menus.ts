@@ -2,6 +2,7 @@
  * 메뉴 사전과 "저장값 → 보여 줄 메뉴" 규칙 (이슈 #145, 결정 0046).
  * ID 는 기기·계정에 저장되는 값이므로 한 번 정하면 바꾸지 않는다. 이름·주소만 화면용으로 고친다.
  */
+import { FARM_SETTINGS_NAME } from "./my-menu";
 
 export const MENU_IDS = [
   "home",
@@ -216,6 +217,8 @@ const EXTRA_SCREENS: Record<string, ScreenContext> = {
   // 회원 정보 · 회원 탈퇴 확인 (이슈 #195)
   "/account": { kind: "title", title: "회원 정보", back: true },
   "/account/withdraw": { kind: "title", title: "회원 탈퇴", back: true },
+  // 농장/작기 설정 (이슈 #251, 시안 PhoneFollow)
+  "/farm/settings": { kind: "title", title: FARM_SETTINGS_NAME, back: true },
   // 알림 센터 · 알림 설정 (이슈 #240)
   "/notifications": { kind: "title", title: "알림", back: true },
   "/notifications/settings": { kind: "title", title: "알림 설정", back: true },
