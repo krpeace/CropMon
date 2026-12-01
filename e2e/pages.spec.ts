@@ -354,3 +354,103 @@ test.describe("내 농장 데모 화면 (정적 미리보기)", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+// 「준비 중」 화면의 메뉴별 캐릭터 (이슈 #250, 결정 0087). 대표님 그림 여섯 장, 못 읽으면 지금 도깨비.
+const CHARACTERS = [
+  ["/outlook", "observe"],
+  ["/market", "price"],
+  ["/farminfo", "info"],
+  ["/pest", "pest"],
+  ["/soil", "soil"],
+  ["/diary", "log"],
+] as const;
+
+const character = (page: Page) => soon(page).getByTestId("soon-character");
+
+/** 그림 상자가 말풍선 · 아래 글 상자와 겹치지 않고, 옆으로 넘치지 않는다. */
+async function expectClear(page: Page, label: string) {
+  const img = (await character(page).boundingBox())!;
+  const bubble = (await soon(page).getByText("준비하고 있어요").boundingBox())!;
+  const below = (await soon(page)
+    .getByText("이 메뉴가 답할 질문")
+    .boundingBox())!;
+  expect(img.y, `${label}: 말풍선과 겹침`).toBeGreaterThanOrEqual(
+    bubble.y + bubble.height - 0.5,
+  );
+  expect(below.y, `${label}: 아래 글과 겹침`).toBeGreaterThanOrEqual(
+    img.y + img.height - 0.5,
+  );
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow, `${label}: 가로 넘침`).toBeLessThanOrEqual(0);
+}
+
+const loaded = (page: Page) =>
+  expect
+    .poll(() =>
+      character(page).evaluate(
+        (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
+      ),
+    )
+    .toBe(true);
+
+for (const [path, image] of CHARACTERS) {
+  test(`${path}: 메뉴별 캐릭터 ${image} 그림이 160 칸에 보인다`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${path}?st=101&crop=apple`);
+    await expect(character(page)).toHaveAttribute(
+      "src",
+      new RegExp(`${image}\.webp`),
+    );
+    await expect(character(page)).toHaveAttribute("alt", "");
+    // 불러오는 동안 자리가 흔들리지 않게 크기를 정해 둔다
+    await expect(character(page)).toHaveAttribute("width", "160");
+    await expect(character(page)).toHaveAttribute("height", "160");
+    await loaded(page);
+    const box = (await character(page).boundingBox())!;
+    expect(Math.round(box.width)).toBe(160);
+    expect(Math.round(box.height)).toBe(160);
+    await expectClear(page, path);
+  });
+}
+
+test("준비 중 캐릭터: 그림을 못 읽으면 지금 도깨비(mon.png)로", async ({
+  page,
+}) => {
+  await page.route(/brand(%2F|\/)menu(%2F|\/)/, (route) => route.abort());
+  await page.goto("/market?st=101&crop=apple");
+  await expect(character(page)).toHaveAttribute("src", /mon\.png/);
+  await loaded(page);
+  const box = (await character(page).boundingBox())!;
+  expect(Math.round(box.width)).toBe(104);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const step of ["normal", "xxlarge"] as const) {
+    test(`준비 중 캐릭터 ${theme} · ${step}: 여섯 화면이 겹침 · 넘침 없음 (캡처)`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.addInitScript((s) => {
+        localStorage.setItem(
+          "cropmon-font-scale",
+          JSON.stringify({ v: 1, step: s, follow: false }),
+        );
+      }, step);
+      for (const [path, image] of CHARACTERS) {
+        await page.goto(`${path}?st=101&crop=apple`);
+        await loaded(page);
+        await expectClear(page, `${theme} ${step} ${path}`);
+        await page.screenshot({
+          path: info.outputPath(`soon-${image}-${theme}-${step}.png`),
+        });
+      }
+    });
+  }
+}
