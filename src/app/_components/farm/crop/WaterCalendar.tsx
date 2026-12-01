@@ -46,6 +46,7 @@ export function WaterCalendar({
   preview = false,
   flashStage = null,
   compact = false,
+  fit = false,
   chip = preview,
 }: {
   view: CropFarmView;
@@ -58,6 +59,8 @@ export function WaterCalendar({
   /** 방금 일수를 바꾼 단계 (띠가 연두로 한 번 반짝). */
   flashStage?: number | null;
   compact?: boolean;
+  /** PC 2단 카드: 낮은 화면에서는 그래프 높이를 줄여 카드가 화면 안에 다 들어온다 (#252, 칸 안 스크롤 없음). */
+  fit?: boolean;
   /** 「저장 전 미리보기」 칩을 보일지 (시작일 시트의 작은 그래프는 자리를 아끼려고 뺀다). */
   chip?: boolean;
 }) {
@@ -100,21 +103,19 @@ export function WaterCalendar({
         data-testid="kc-calendar"
         data-preview={preview ? "true" : "false"}
         data-axis={axis.fixed ? "fixed" : "season"}
-        className={`flex flex-col ${compact ? "gap-1" : "gap-2.5"}`}
+        className={`flex flex-col ${compact ? "gap-1" : fit ? "gap-1.5" : "gap-2.5"}`}
       >
-        {chip && (
-          <span
-            data-testid="kc-preview-chip"
-            className="bg-lime/30 text-brand-ink text-12 fz-cap flex items-center gap-1.5 self-end rounded-full px-2.5 py-0.5 font-bold"
-          >
-            <span
-              aria-hidden="true"
-              className="bg-brand-ink motion-safe:animate-kc-blink size-1.75 rounded-full"
-            />
-            저장 전 미리보기
-          </span>
-        )}
-        <div className={`relative mt-6 ml-7 ${compact ? "h-19" : "h-37.5"}`}>
+        {chip && <PreviewChip />}
+        <div
+          data-testid="kc-plot"
+          className={`relative mt-6 ml-7 ${
+            compact
+              ? "h-19"
+              : fit
+                ? "h-[clamp(96px,calc(100dvh-704px),150px)]"
+                : "h-37.5"
+          }`}
+        >
           {KC_TICKS.map((v) => (
             <span
               key={v}
@@ -269,6 +270,22 @@ export function WaterCalendar({
   );
 }
 
+/** 「저장 전 미리보기」 — 그래프 위(휴대폰) 또는 PC 카드 제목 줄. */
+export function PreviewChip() {
+  return (
+    <span
+      data-testid="kc-preview-chip"
+      className="bg-lime/30 text-brand-ink text-12 fz-cap flex items-center gap-1.5 self-end rounded-full px-2.5 py-0.5 font-bold"
+    >
+      <span
+        aria-hidden="true"
+        className="bg-brand-ink motion-safe:animate-kc-blink size-1.75 rounded-full"
+      />
+      저장 전 미리보기
+    </span>
+  );
+}
+
 /** 곡선을 글자 하나로 (같은 선인지 가르기 · 반짝 key). */
 const curveKey = (c: KcCurve) =>
   `${c.ini}|${c.mid}|${c.end}|${c.dates.start}|${c.dates.dev}|${c.dates.mid}|${c.dates.late}|${c.dates.end}`;
@@ -287,6 +304,7 @@ export function WaterCalendarNotes({
   preview = false,
   chips = [],
   kcNote = null,
+  dense = false,
 }: {
   view: CropFarmView;
   savedSet: KcSet;
@@ -294,6 +312,8 @@ export function WaterCalendarNotes({
   chips?: readonly string[];
   /** 저장하지 않은 재배 방식을 고르면 「미리보기는 표준값으로 먼저 그려요 …」. */
   kcNote?: string | null;
+  /** PC 2단 카드: 범례를 가로로 놓고 사이를 좁힌다 (#252). */
+  dense?: boolean;
 }) {
   const vertex = view.curve;
   const others = view.kcSets.filter((k) => k.kcSetId !== savedSet.kcSetId);
@@ -306,8 +326,13 @@ export function WaterCalendarNotes({
     : null;
   const provisional = vertex !== null && (!vertex.midFinal || !vertex.endFinal);
   return (
-    <div data-testid="kc-notes" className="flex flex-col gap-2.5">
-      <div className="text-13 text-ink-2/88 flex flex-col gap-1">
+    <div
+      data-testid="kc-notes"
+      className={`flex flex-col ${dense ? "gap-2" : "gap-2.5"}`}
+    >
+      <div
+        className={`text-13 text-ink-2/88 flex gap-1 ${dense ? "flex-row flex-wrap gap-x-4" : "flex-col"}`}
+      >
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className="bg-brand-ink h-0.75 w-4.5" />
           {preview ? "지금 고른 값 (미리보기)" : `${savedSet.name} (저장된 값)`}
@@ -352,7 +377,9 @@ export function WaterCalendarNotes({
           {PROVISIONAL_NOTE}
         </p>
       )}
-      <div className="rounded-box bg-tile flex flex-col gap-0.5 px-3.5 py-3">
+      <div
+        className={`rounded-box bg-tile flex flex-col gap-0.5 px-3.5 ${dense ? "py-2" : "py-3"}`}
+      >
         {bubble === null ? (
           <span className="text-14 text-ink-2/85">
             {view.calcPhase === "pending"

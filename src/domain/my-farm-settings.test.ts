@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { FarmInput } from "./farm-settings";
 import {
   barText,
+  cardDirty,
   cropItems,
   farmItems,
   parseTab,
@@ -203,5 +204,30 @@ describe("isTwoColumn — PC 2단 (#236)", () => {
   it("1024 미만이거나 큰 글씨면 1단 + 탭", () => {
     expect(isTwoColumn({ width: 1023, big: false })).toBe(false);
     expect(isTwoColumn({ width: 1440, big: true })).toBe(false);
+  });
+});
+
+describe("cardDirty — 카드 제목 옆 「아직 저장 전」 (#252)", () => {
+  it("흙의 종류 · 뿌리 깊이는 흙과 뿌리, 나머지 밭 쪽은 농장 정보", () => {
+    expect(cardDirty([], [])).toEqual({
+      farm: false,
+      soil: false,
+      season: false,
+    });
+    expect(cardDirty(["흙의 종류"], [])).toEqual({
+      farm: false,
+      soil: true,
+      season: false,
+    });
+    expect(cardDirty(["관수 면적", "뿌리 깊이"], [])).toEqual({
+      farm: true,
+      soil: true,
+      season: false,
+    });
+    expect(cardDirty(["작목 · 작형"], ["단계 일수"])).toEqual({
+      farm: true,
+      soil: false,
+      season: true,
+    });
   });
 });

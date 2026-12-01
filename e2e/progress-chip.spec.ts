@@ -192,7 +192,7 @@ test("내 농장 설정(휴대폰): 저장 바 자리에 작게, 읽어 주는 �
   await shot(page, info, "settings-phone");
 });
 
-test("내 농장 설정(PC 1280): 결과 열에 가운데 크기, 저장 바에는 없다", async ({
+test("내 농장 설정(PC 1280): 저장 바 자리에 작게 하나 (#252)", async ({
   page,
   request,
 }, info) => {
@@ -200,11 +200,9 @@ test("내 농장 설정(PC 1280): 결과 열에 가운데 크기, 저장 바에�
   await seed(request, PENDING);
   await open(page, "/farm/settings", 200);
   await expect(chips(page)).toHaveCount(1);
-  await expect(chips(page)).toHaveAttribute("data-size", "m");
+  await expect(chips(page)).toHaveAttribute("data-size", "s");
   await expect(
-    page
-      .getByRole("complementary", { name: "설정 결과" })
-      .getByTestId("progress-chip"),
+    page.getByTestId("save-bar").getByTestId("progress-chip"),
   ).toBeVisible();
   await expect(statuses(page)).toHaveCount(1);
   await shot(page, info, "settings-pc");

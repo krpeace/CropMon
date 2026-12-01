@@ -266,7 +266,7 @@ test("재배 방식 + 일수 + 매년 시작일: farms 한 번, 그래프는 저
   await expect(page.getByTestId("kc-box")).toContainText("바꿈");
 
   await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
-  const section = page.getByRole("region", { name: "물 소비 달력" });
+  const section = page.getByRole("region", { name: "올해 작기" });
   await expect(section).toContainText("61일");
   await expect(section).toContainText(
     `작기 끝 ${ko(add(START, 225))} · 모두 226일`,
@@ -344,9 +344,9 @@ test("일수 끝에 닿으면 버튼이 흐려지고, '기본값으로'가 되�
     page.getByRole("button", { name: "발아·개화기 하루 늘리기" }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "기본값으로" }).click();
-  await expect(
-    page.getByRole("region", { name: "물 소비 달력" }),
-  ).toContainText("모두 225일");
+  await expect(page.getByRole("region", { name: "올해 작기" })).toContainText(
+    "모두 225일",
+  );
 });
 
 test("고랭지배추: 단계 일수는 못 고치고, 재배 방식이 하나라 '바꾸기'와 비교 선이 없다", async ({
@@ -430,19 +430,14 @@ test("비회원: 잠긴 미리보기 — 로그인으로 보내지 않고 칸은
   expect((await fake(request)).writes).toEqual([]);
 });
 
-test("밭 · 흙의 작기 시작일 줄이 「올해 작기」 탭을 연다", async ({
+test("농장 탭에는 작기 시작일 줄이 없고, 「올해 작기」 탭에서 본다 (#252)", async ({
   page,
   request,
 }) => {
   await seed(request);
   await open(page, "/farm/settings");
-  await page
-    .getByRole("button", { name: /작기 시작일 4월 1일 · 올해 작기에서 바꿔요/ })
-    .click();
-  await expect(page.getByRole("tab", { name: /^올해 작기/ })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByText(/올해 작기에서 바꿔요/)).toHaveCount(0);
+  await page.getByRole("tab", { name: /^올해 작기/ }).click();
   await expect(page.getByTestId("start-headline")).toBeVisible();
 });
 

@@ -51,10 +51,6 @@ async function open(page: Page) {
     `/auth/login?provider=kakao&next=${encodeURIComponent("/farm/settings")}`,
   );
   await page.waitForLoadState("networkidle");
-  await page
-    .getByRole("region", { name: "흙과 뿌리" })
-    .getByRole("button", { name: /^흙과 뿌리/ })
-    .click();
 }
 
 const soilRoot = (page: Page) =>
