@@ -168,10 +168,11 @@ test("메뉴는 내용이 길면 머리말 아래에 붙어 따라오고, 짧든
   // 화면 구성은 메뉴보다 훨씬 길어 — 내려도 머리말 바로 아래에 붙어 있다
   await signIn(page, "/layout");
   const wrapper = rail(page).locator("xpath=..");
-  const top = await wrapper.evaluate((el) =>
-    parseFloat(getComputedStyle(el).top),
-  );
-  expect(top).toBeGreaterThan(150);
+  // 붙는 높이(머리말 아래 + 16)는 머리말을 잰 뒤에 정해진다 — 정해질 때까지 기다린다
+  const readTop = () =>
+    wrapper.evaluate((el) => parseFloat(getComputedStyle(el).top));
+  await expect.poll(readTop).toBeGreaterThan(150);
+  const top = await readTop();
   await page.evaluate(() => window.scrollTo(0, 300));
   await page.waitForTimeout(250);
   const stuck = (await wrapper.boundingBox())!;
