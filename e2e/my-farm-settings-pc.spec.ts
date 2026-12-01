@@ -87,6 +87,8 @@ async function open(page: Page, next = SETTINGS) {
 const rail = (page: Page) => page.getByRole("navigation", { name: "내 설정" });
 const card = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
+const stages = (page: Page) => page.getByRole("group", { name: "단계 고르기" });
+const stageCard = (page: Page) => page.getByTestId("kc-stage");
 const CARDS = ["농장 정보", "흙과 뿌리", "올해 작기", "물 소비 달력"] as const;
 const boxes = async (page: Page) => {
   const out = [];
@@ -171,10 +173,10 @@ test("1280 첫 화면: 레일 · 카드 넷, 탭 · 결과 열 없음, 카드는
   }
   await expect(page.getByTestId("kc-calendar")).toHaveCount(1);
   await expect(page.getByTestId("kc-notes")).toHaveCount(1);
-  await expect(
-    card(page, "물 소비 달력").getByTestId("peak-window"),
-  ).toHaveText(
-    `물을 가장 많이 쓰는 때 ${ko(CALC.mid_start)} ~ ${ko(add(CALC.late_start, -1))}`,
+  // 「물을 가장 많이 쓰는 때」와 그 날짜는 처음 고른 중기 설명에 (#254)
+  await expect(stageCard(page)).toContainText("물을 가장 많이 쓰는 때");
+  await expect(stageCard(page)).toContainText(
+    `${ko(CALC.mid_start)} ~ ${ko(add(CALC.late_start, -1))}`,
   );
   // 흙의 종류는 흙과 뿌리 한 곳에서만, 접는 단추 없음. 작기 시작일 줄 없음 (#252)
   await expect(pick(page, "흙의 종류")).toHaveCount(1);
@@ -243,6 +245,12 @@ for (const [width, height] of [
     await page.getByTestId("kc-box").click();
     await choices(page, "재배 방식").getByRole("option").nth(1).click();
     await expect(page.getByTestId("kc-chips")).toBeVisible();
+    // 설명이 가장 긴 중기를 고른 채로 (#254)
+    await stages(page).getByRole("button", { name: /^중기/ }).click();
+    // 저장 전 다른 재배 방식이면 보정 줄은 「저장된 값」의 것이라고 말한다 (선은 새 방식의 표값)
+    await expect(stageCard(page)).toContainText(
+      "저장된 값: 표준 1.20 → 지역 보정 1.17",
+    );
 
     // 아랫줄이 머리말에 닿고도 100px 더 내린다
     const top = await page.evaluate(
@@ -261,6 +269,11 @@ for (const [width, height] of [
     expect(soil.y + soil.height).toBeLessThan(calendar.y);
     const barTop = (await bar(page).boundingBox())!.y;
     expect(calendar.y + calendar.height).toBeLessThanOrEqual(barTop);
+    // 맨 아래 출처 · 갱신 줄이 저장 바 위에 보인다 (#254 승인 확인)
+    const source = (await card(page, "물 소비 달력")
+      .getByText(/^FAO-56 · /)
+      .boundingBox())!;
+    expect(source.y + source.height).toBeLessThanOrEqual(barTop);
     expect(await innerScrolls(page)).toEqual([]);
     await shot(page, info, `sticky-${width}`);
   });
@@ -545,4 +558,119 @@ test("다크 1280 (캡처)", async ({ page, request }, info) => {
   await expect(card(page, "물 소비 달력")).toBeVisible();
   await shot(page, info, "dark-1280");
   await shot(page, info, "dark-1280-full", true);
+});
+
+/** 그래프의 강조 구간 상자와 고른 선이 같은 가로 자리인지. */
+const zoneAndLine = (page: Page) =>
+  page.evaluate(() => {
+    const zone = document.querySelector('[data-testid="kc-zone"]')!;
+    const line = document.querySelector(
+      '[data-testid="kc-segment"][data-selected="true"]',
+    )!;
+    const xs = [...line.getAttribute("d")!.matchAll(/[ML]([\d.]+) /g)].map(
+      (m) => Number(m[1]),
+    );
+    const x = Number(zone.getAttribute("x"));
+    return {
+      from: zone.getAttribute("data-from"),
+      to: zone.getAttribute("data-to"),
+      left: Math.abs(x - xs[0]),
+      right: Math.abs(x + Number(zone.getAttribute("width")) - xs[1]),
+      points: line.getAttribute("data-points"),
+    };
+  });
+
+test("단계를 누르면 그 구간 강조 · 설명이 바뀐다: 단추 · ‹ › · 왼쪽 단계 일수 줄, 숫자는 DB 꼭짓점 글자, 일수는 왼쪽과 같다 (캡처)", async ({
+  page,
+  request,
+}, info) => {
+  // DB 꼭짓점 날짜가 계약대로(시작 + 30 · 60 · 90 · 45일)인 자료
+  const aligned = {
+    ...CALC,
+    dev_start: add(START, 30),
+    mid_start: add(START, 90),
+    late_start: add(START, 180),
+  };
+  await request.post(`${FAKE}/farm`, {
+    data: {
+      farm: FARM,
+      season: SEASON,
+      calc: aligned,
+      water: { taw_mm: 130, raw_mm: 65 },
+    },
+  });
+  await open(page);
+  const button = (fao: string) =>
+    stages(page).getByRole("button", { name: new RegExp(`^${fao} ·`) });
+  const prev = stageCard(page).getByRole("button", { name: "앞 단계" });
+  const next = stageCard(page).getByRole("button", { name: "다음 단계" });
+  const bounds = [0, 30, 90, 180].map((d) => add(START, d));
+  const NAMES = ["발아·개화기", "신초·유과기", "과실 비대기", "성숙·수확기"];
+  const check = async (i: number, kc: string, note: string) => {
+    const fao = ["초기", "발육기", "중기", "후기"][i];
+    await expect(button(fao)).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      stages(page).locator('button[aria-pressed="true"]'),
+    ).toHaveCount(1);
+    await expect(stageCard(page)).toContainText(`${fao} · ${NAMES[i]}`);
+    await expect(stageCard(page)).toContainText(`물 계수 ${kc}`);
+    await expect(stageCard(page)).toContainText(note);
+    await expect(page.getByTestId("kc-cap")).toHaveText(kc);
+    // 강조 구간 = 그 단계의 날짜 경계, 고른 선과 같은 자리
+    const z = await zoneAndLine(page);
+    expect(z.from).toBe(bounds[i]);
+    expect(z.to).toBe(i < 3 ? bounds[i + 1] : END);
+    expect(z.left).toBeLessThan(0.01);
+    expect(z.right).toBeLessThan(0.01);
+    // 설명의 일수 = 왼쪽 「단계 일수」 줄의 숫자
+    const row = card(page, "올해 작기").getByRole("listitem").nth(i);
+    const days = (await row.locator("b.tabular-nums").innerText()).trim();
+    await expect(stageCard(page)).toContainText(`· ${days}`);
+    await expect(
+      row.getByRole("button", { name: /단계 보기$/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+  };
+
+  await check(2, "1.17", "잎이 다 자라서 같은 날씨에도 물을 가장 많이 써요");
+  await expect(stageCard(page)).toContainText("물을 가장 많이 쓰는 때");
+  await expect(stageCard(page)).toContainText(
+    "표준 1.20 → 지역 보정 1.17 · 표준보다 물 소모를 적게 보정",
+  );
+  // 읽어 주기는 이름 · 기간만 짧게
+  const live = stageCard(page).locator('[aria-live="polite"]');
+  await expect(live).toHaveText([
+    /중기 · 과실 비대기/,
+    `${ko(add(START, 90))} ~ ${ko(add(START, 179))} · 90일`,
+  ]);
+
+  await button("발육기").click();
+  await check(1, "0.43 → 1.17", "잎과 가지가 자라면서");
+  await expect(stageCard(page)).not.toContainText("물을 가장 많이 쓰는 때");
+  await expect(stageCard(page)).not.toContainText("지역 보정");
+
+  await prev.click();
+  await check(0, "0.43", "싹이 트고 잎이 아직 적어서");
+  await expect(prev).toBeDisabled();
+  await next.click();
+  await next.click();
+  await next.click();
+  await check(3, "1.17 → 0.94", "거둘 때가 가까워지면서");
+  await expect(next).toBeDisabled();
+  await shot(page, info, "stage-late");
+
+  await page.getByRole("button", { name: "발아·개화기 단계 보기" }).click();
+  await check(0, "0.43", "싹이 트고");
+
+  // 일수를 바꾸면 그 단계가 골라지고, 저장 전 미리보기에서도 일수가 왼쪽과 같다
+  await page.getByRole("button", { name: "성숙·수확기 하루 늘리기" }).click();
+  await expect(button("후기")).toHaveAttribute("aria-pressed", "true");
+  await expect(stageCard(page)).toContainText("· 46일");
+  await expect(
+    card(page, "올해 작기").getByRole("listitem").nth(3),
+  ).toContainText("46일");
+  await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
+  await expect(stageCard(page)).toContainText("· 61일");
+  await expect(stageCard(page)).toContainText(
+    `${ko(add(START, 30))} ~ ${ko(add(START, 90))}`,
+  );
 });

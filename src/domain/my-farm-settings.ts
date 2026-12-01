@@ -2,9 +2,7 @@
  * 「내 농장 설정」 한 화면의 순수 규칙 (이슈 #235, 결정 0083). 화면 · DB · 네트워크를 모른다.
  * 밭 · 흙(`/auth/farm`)과 올해 작기(`/auth/farm/crop`) 두 저장 길을 **저장 한 번**에 차례로 부른다.
  */
-import { monthDay } from "./datetime";
 import { DEFAULT_FARM_NAME, type FarmInput } from "./farm-settings";
-import { addDays } from "./water-outlook";
 
 export type SettingsTab = "field" | "season";
 
@@ -130,7 +128,3 @@ export const SEASON_EDITS_CLEARED =
 /** 작목 · 작형을 바꾼 채 「올해 작기」 탭을 열면 보이는 한 줄. */
 export const SEASON_LOCKED_NOTE =
   "작목을 바꿨어요. 저장하면 새 작형의 올해 작기를 맞출 수 있어요";
-
-/** 「물을 가장 많이 쓰는 때 ○월 ○일 ~ ○월 ○일」 = 중기 시작 ~ 후기 시작 전날. 꼭짓점 · 단계 경계 날짜 그대로(새 값 없음). */
-export const peakWindow = (dates: { mid: string; late: string }) =>
-  `물을 가장 많이 쓰는 때 ${monthDay(dates.mid)} ~ ${monthDay(addDays(dates.late, -1))}`;
