@@ -339,7 +339,9 @@ export function peakCorrection(
   if (bubble === null) return noVertexText(view);
   const text =
     bubble.kind === "same" ? bubble.text : `${bubble.line} · ${bubble.text}`;
-  return otherKc ? `저장된 값: ${text}` : text;
+  if (!otherKc) return text;
+  // 미리보기에는 「표준값으로 먼저 그려요」 문장이 따로 있어, 두 값만 짧게 (1280×800 에서 카드가 다 보이게)
+  return `저장된 값: ${bubble.kind === "same" ? bubble.text : bubble.line}`;
 }
 
 const peakBubbleOf = (view: CropFarmView, savedSet: KcSet) =>
