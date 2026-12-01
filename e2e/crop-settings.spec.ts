@@ -152,7 +152,7 @@ test("사과 · 작기 중 · 꼭짓점 있음: 선 · 말풍선 숫자가 DB �
     },
     { points: `${CURVE.late_start}:1.1717 ${END}:0.9393`, dashed: "true" },
   ]);
-  await expect(page.getByTestId("kc-peak")).toHaveText("1.17");
+  await expect(page.getByTestId("kc-cap")).toHaveText("1.17");
   await expect(page.getByTestId("kc-today")).toBeVisible();
   await expect(page.getByTestId("kc-other")).toHaveCount(3);
   await expect(notes(page)).toContainText("최대 물 요구기 · 과실 비대기");
@@ -187,7 +187,7 @@ test("꼭짓점이 없거나 계산 반영 중이면 표값 + '지역 보정값�
     );
     await expect(notes(page)).not.toContainText("지역 보정 1.");
     await expect(notes(page)).toContainText("FAO-56 표준값");
-    await expect(page.getByTestId("kc-peak")).toHaveText("1.20");
+    await expect(page.getByTestId("kc-cap")).toHaveText("1.20");
     expect((await segments(page))[0].points).toBe(
       `${START}:0.5 ${add(START, 30)}:0.5`,
     );

@@ -19,6 +19,8 @@ const SETTINGS = `/farm/settings?from=${encodeURIComponent(FROM)}`;
 
 const add = (iso: string, n: number) =>
   new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
+const slash = (iso: string) =>
+  `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}`;
 const ko = (iso: string) =>
   `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8))}일`;
 
@@ -147,8 +149,12 @@ test("한 화면: 제목 · 탭 둘(기본 농장) · 저장 바, 바꾼 것이 
   await shot(page, info, "field");
   await tab(page, "올해 작기").click();
   await expect(page.getByTestId("kc-calendar")).toBeVisible();
-  await expect(page.getByTestId("peak-window")).toHaveText(
-    `물을 가장 많이 쓰는 때 ${ko(CALC.mid_start)} ~ ${ko(add(CALC.late_start, -1))}`,
+  // 「물을 가장 많이 쓰는 때」와 그 날짜는 처음 고른 중기 설명 한 줄에 (#254)
+  await expect(page.getByTestId("kc-stage-line")).toContainText(
+    "물을 가장 많이 쓰는 때",
+  );
+  await expect(page.getByTestId("kc-stage-line")).toContainText(
+    `${slash(CALC.mid_start)} ~ ${slash(add(CALC.late_start, -1))}`,
   );
   // 작물 설정 맨 위 「작목 · 작형은 농장 설정에서 바꿔요 ›」 줄은 없다
   await expect(page.getByText(/작목·작형은 농장 설정에서 바꿔요/)).toHaveCount(
@@ -488,3 +494,78 @@ test("펼침 선택: 키보드만으로 열고 옮겨 고른다, Esc 는 접고 
   await expect(pick(page, "관수 방법")).toContainText("도랑관수");
   await expect(bar(page)).toContainText("바뀐 곳 1 · 관수 방법");
 });
+
+/** DB 꼭짓점 날짜가 계약대로(시작 + 단계 일수 30 · 60 · 90 · 45)인 가짜 자료. */
+const ALIGNED = {
+  ...CALC,
+  dev_start: add(START, 30),
+  mid_start: add(START, 90),
+  late_start: add(START, 180),
+};
+
+test("휴대폰 작은 달력: 단계 단추 넷은 같은 너비 · 높이 44, 설명은 한 줄 — 누르면 위 그래프가 바뀐다 (캡처)", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, { calc: ALIGNED });
+  await open(page, `${SETTINGS}&tab=season`);
+  const graph = page.getByRole("region", { name: "물 소비 달력" });
+  const buttons = graph
+    .getByRole("group", { name: "단계 고르기" })
+    .getByRole("button");
+  await expect(buttons).toHaveText(["초기", "발육기", "중기", "후기"]);
+  const sizes = await buttons.evaluateAll((els) =>
+    els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]),
+  );
+  for (const [w, h] of sizes) {
+    expect(Math.abs(w - sizes[0][0])).toBeLessThanOrEqual(1);
+    expect(h).toBeGreaterThanOrEqual(44);
+  }
+  // 처음은 오늘이 속한 단계 (작기 100일째 = 중기)
+  await expect(buttons.nth(2)).toHaveAttribute("aria-pressed", "true");
+  const line = page.getByTestId("kc-stage-line");
+  await expect(line).toContainText("중기 · 과실 비대기");
+  await expect(line).toContainText("물 계수 1.17");
+  // 긴 풀이 · 앞뒤 단추는 PC 카드에만
+  await expect(graph).not.toContainText("물을 가장 많이 써요");
+  await expect(graph.getByRole("button", { name: "다음 단계" })).toHaveCount(0);
+
+  await buttons.nth(0).click();
+  await expect(buttons.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(line).toContainText("초기 · 발아·개화기");
+  await expect(line).toContainText(
+    `${slash(START)} ~ ${slash(add(START, 29))} · 물 계수 0.43`,
+  );
+  await expect(page.getByTestId("kc-cap")).toHaveText("0.43");
+  await shot(page, info, "stage-ini");
+
+  // 아래 「단계 일수」 줄을 눌러도 같은 단계
+  await page.getByRole("button", { name: "성숙·수확기 단계 보기" }).click();
+  await expect(buttons.nth(3)).toHaveAttribute("aria-pressed", "true");
+  await expect(line).toContainText("물 계수 1.17 → 0.94");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme} · 글씨 150%: 단계 단추 · 한 줄 설명이 넘치지 않는다 (캡처)`, async ({
+    page,
+    request,
+  }, info) => {
+    await seed(request, { calc: ALIGNED });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "cropmon-font-scale",
+        JSON.stringify({ v: 1, step: "xxlarge", follow: false }),
+      );
+    });
+    await open(page, `${SETTINGS}&tab=season`);
+    await page
+      .getByRole("group", { name: "단계 고르기" })
+      .getByRole("button", { name: /^발육기/ })
+      .click();
+    await expect(page.getByTestId("kc-stage-line")).toContainText(
+      "물 계수 0.43 → 1.17",
+    );
+    await shot(page, info, `stage-${theme}-150`);
+  });
+}

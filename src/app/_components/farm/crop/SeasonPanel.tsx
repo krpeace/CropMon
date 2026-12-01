@@ -29,8 +29,9 @@ import {
 import { monthDay } from "@/domain/datetime";
 import type { KcCurve } from "@/domain/kc-curve";
 import { changeChips, previewCurve } from "@/domain/kc-preview";
-import { cropItems, peakWindow } from "@/domain/my-farm-settings";
+import { cropItems } from "@/domain/my-farm-settings";
 import { topicParticle } from "@/domain/selection";
+import { initialStage } from "@/domain/stage-guide";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
@@ -39,9 +40,11 @@ import type { PanelHandle } from "../settings/FieldPanel";
 import { GuestCard } from "../GuestCard";
 import { Chooser } from "../inline-open";
 import { useTwoColumn } from "../two-column";
+import { StageCard, StageLine } from "./StageGuide";
 import { StartField } from "./StartField";
 import { StartPicker } from "./StartSheet";
 import {
+  peakCorrection,
   PreviewChip,
   WaterCalendar,
   WaterCalendarNotes,
@@ -172,6 +175,11 @@ function CropForm({
   };
   const curve: KcCurve = view.curve ?? table();
 
+  // 고른 단계 (#254): 처음은 오늘이 속한 단계, 작기 밖이면 중기. 그래프 단추 · ‹ › · 아래 「단계 일수」 줄이 같이 고른다
+  const [stage, setStage] = useState(() =>
+    initialStage(view.today, curve.dates),
+  );
+
   // 저장 전 미리보기 (#237): 같은 꼭짓점을 새 날짜 경계에. 재배 방식을 바꿨으면 그 방식의 표값. 물 계수 값은 만들지 않는다
   const kcChanged = picked.kcSetId !== savedSet.kcSetId;
   const datesChanged = start !== null || !sameDays(days, savedDays);
@@ -203,6 +211,13 @@ function CropForm({
     ghost,
     preview: isPreview,
     flashStage,
+    stage,
+    onStage: setStage,
+  };
+  const stageProps = {
+    curve: shownCurve,
+    labels: season.stageLabels,
+    stage,
   };
   const notesProps = { view, savedSet, preview: isPreview, chips, kcNote };
 
@@ -277,12 +292,6 @@ function CropForm({
       </span>
     </div>
   );
-  const peak = (
-    <p data-testid="peak-window" className="text-14 text-ink-2/85 m-0">
-      {peakWindow(shownCurve.dates)}
-    </p>
-  );
-
   return (
     // PC 2단에서는 이 칸이 격자의 아랫줄이다: 올해 작기 | 물 소비 달력, 위 끝을 맞추고 달력만 따라온다 (#252)
     <div className="two-col:grid two-col:grid-cols-[500px_minmax(0,1fr)] two-col:items-start two-col:gap-x-7 flex flex-col gap-3">
@@ -305,7 +314,7 @@ function CropForm({
         >
           {graphHead}
           <WaterCalendar {...graphProps} compact />
-          {peak}
+          <StageLine {...stageProps} />
         </section>
       )}
 
@@ -375,7 +384,16 @@ function CropForm({
                   key={fao}
                   className="border-ink-2/15 flex min-h-18 items-center gap-2 border-t-(length:--hairline) py-2"
                 >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  {/* 줄의 이름 자리를 누르면 물 소비 달력의 그 단계를 고른다 (#254) */}
+                  <button
+                    type="button"
+                    aria-label={`${season.stageLabels[i] ?? fao} 단계 보기`}
+                    aria-pressed={stage === i}
+                    onClick={() => setStage(i)}
+                    className={`-ml-2.5 flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 rounded-[12px] px-2.5 py-1 text-left disabled:cursor-default ${
+                      stage === i ? "bg-lime/15" : ""
+                    }`}
+                  >
                     <span className="flex flex-wrap items-center gap-1.5">
                       <b className="text-17">{season.stageLabels[i] ?? fao}</b>
                       <span className={`${CHIP} bg-fill/14 text-gray-ink`}>
@@ -390,7 +408,7 @@ function CropForm({
                     <span className="text-14 text-ink-2/80">
                       {monthDay(dates.stageStarts[i])}부터
                     </span>
-                  </span>
+                  </button>
                   {season.stageEditable ? (
                     <span className="flex flex-none items-center gap-1.5">
                       <Step
@@ -400,6 +418,7 @@ function CropForm({
                         onClick={() => {
                           setDays((d) => stepDays(d, i, -1));
                           setFlashStage(i);
+                          setStage(i);
                         }}
                       />
                       <b className="text-18 min-w-13 text-center tabular-nums">
@@ -412,6 +431,7 @@ function CropForm({
                         onClick={() => {
                           setDays((d) => stepDays(d, i, 1));
                           setFlashStage(i);
+                          setStage(i);
                         }}
                       />
                     </span>
@@ -539,7 +559,11 @@ function CropForm({
         >
           {graphHead}
           <WaterCalendar {...graphProps} fit chip={false} />
-          {peak}
+          <StageCard
+            {...stageProps}
+            onSelect={setStage}
+            correction={peakCorrection(view, savedSet, isPreview && kcChanged)}
+          />
           <WaterCalendarNotes {...notesProps} dense />
         </section>
       )}
