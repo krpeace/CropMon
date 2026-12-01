@@ -7,6 +7,7 @@ import { reauthTarget } from "@/domain/withdraw-intent";
 import { readIdentity } from "@/infra/supabase/member-profile";
 
 import { WithdrawScreen } from "../../_components/account/WithdrawScreen";
+import { SettingsFrame } from "../../_components/shell/SettingsFrame";
 
 export const metadata: Metadata = {
   title: "회원탈퇴",
@@ -19,9 +20,11 @@ export const metadata: Metadata = {
  */
 export default function Page({ searchParams }: PageProps<"/account/withdraw">) {
   return (
-    <Suspense fallback={null}>
-      <Withdraw searchParams={searchParams} />
-    </Suspense>
+    <SettingsFrame current="account" inner>
+      <Suspense fallback={null}>
+        <Withdraw searchParams={searchParams} />
+      </Suspense>
+    </SettingsFrame>
   );
 }
 

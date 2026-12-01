@@ -521,6 +521,10 @@ function LoginBody({
 export const GROUP =
   "rounded-card bg-tile m-0 flex list-none flex-col px-4 py-0.5";
 
+/** 지금 화면의 줄(연두 테두리) — PC 왼쪽 메뉴의 현재 표시. 링크가 아닌 글자 줄과 안쪽 쪽의 링크 줄이 같이 쓴다. */
+export const ACTIVE_ROW =
+  "bg-lime/12 ring-lime text-brand-ink! -mx-2 rounded-[14px] px-2 font-bold ring-[1.5px] ring-inset";
+
 /** 이미 있는 화면으로 가는 줄. 눌러 이동하면 시트를 닫는다. */
 export function NavRow({
   href,
@@ -528,6 +532,7 @@ export function NavRow({
   label,
   sub,
   trailing,
+  active = false,
   onClose,
 }: {
   href: string;
@@ -537,11 +542,18 @@ export function NavRow({
   sub?: string;
   /** › 앞에 붙는 것 (알림 줄의 안 읽음 숫자). */
   trailing?: ReactNode;
+  /** 지금 화면의 묶음 줄 (안쪽 쪽의 왼쪽 메뉴). */
+  active?: boolean;
   onClose: () => void;
 }) {
   return (
     <li className="contents">
-      <Link href={href} onClick={onClose} className={ROW}>
+      <Link
+        href={href}
+        onClick={onClose}
+        aria-current={active ? "true" : undefined}
+        className={active ? `${ROW} ${ACTIVE_ROW}` : ROW}
+      >
         <Icon name={icon} size={24} className="text-brand-ink flex-none" />
         {sub ? (
           <span className="flex min-w-0 flex-1 flex-col">

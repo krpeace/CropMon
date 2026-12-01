@@ -6,6 +6,7 @@ import { buildAccountInfo, type AccountInfo } from "@/domain/account-info";
 import { readIdentity, readMemberRow } from "@/infra/supabase/member-profile";
 
 import { AccountScreen } from "../_components/account/AccountScreen";
+import { SettingsFrame } from "../_components/shell/SettingsFrame";
 
 export const metadata: Metadata = {
   title: "회원 정보",
@@ -22,9 +23,11 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
  */
 export default function Page() {
   return (
-    <Suspense fallback={null}>
-      <Account />
-    </Suspense>
+    <SettingsFrame current="account">
+      <Suspense fallback={null}>
+        <Account />
+      </Suspense>
+    </SettingsFrame>
   );
 }
 

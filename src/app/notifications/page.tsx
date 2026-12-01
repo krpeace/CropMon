@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { NotificationCenter } from "../_components/notifications/NotificationCenter";
+import { SettingsFrame } from "../_components/shell/SettingsFrame";
 
 export const metadata: Metadata = {
   title: "알림",
@@ -12,5 +13,9 @@ export const metadata: Metadata = {
  * (회원 `GET /auth/notifications`, 비회원은 기기). 회원제를 끄면 프록시가 없는 주소로 다시 써서 404 다.
  */
 export default function Page() {
-  return <NotificationCenter />;
+  return (
+    <SettingsFrame current="notices">
+      <NotificationCenter />
+    </SettingsFrame>
+  );
 }

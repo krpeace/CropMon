@@ -27,7 +27,8 @@ import type { FarmSettingsView } from "@/services/farm-view";
 import { useSettingsCalcRefresh } from "../shell/pending-poll";
 import { refreshNotices, useNotices } from "../notifications/notices-store";
 import { ProgressChip, useShownPhase } from "../ui/ProgressChip";
-import { SettingsRail } from "./SettingsRail";
+import { SettingsRail } from "../shell/SettingsRail";
+import { useSettingsTop } from "../shell/use-settings-top";
 import { showToast } from "../ui/Toast";
 import { SeasonPanel } from "./crop/SeasonPanel";
 import { InlineOpenProvider } from "./inline-open";
@@ -100,18 +101,8 @@ export function MyFarmSettingsScreen({
   }, [resultKey]);
   const barExpired = resultKey !== null && expiredKey === resultKey;
 
-  // PC 2단: 레일 · 물 소비 달력이 붙는 자리 = 화면 위 머리말(높이가 지역 줄 따라 바뀜) 바로 아래
-  const [top, setTop] = useState(200);
-  useEffect(() => {
-    const header = document.querySelector("header");
-    if (!header) return;
-    const measure = () =>
-      setTop(Math.round(header.getBoundingClientRect().height) + 16);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
+  // PC 2단: 레일 · 물 소비 달력이 붙는 자리 = 화면 위 머리말 바로 아래
+  const top = useSettingsTop();
 
   // 잠깐 알림이 저장 바를 가리지 않게 그 높이만큼 올린다 (Toast 의 --toast-lift)
   useEffect(() => {
@@ -202,7 +193,7 @@ export function MyFarmSettingsScreen({
       >
         {/* PC 1280 이상: 왼쪽 레일 (#236) */}
         <div className="two-col:wide:block two-col:wide:sticky top-(--settings-top) hidden self-start pt-1">
-          <SettingsRail />
+          <SettingsRail current="farm" />
         </div>
 
         <div className="two-col:gap-4 flex min-w-0 flex-col gap-3">

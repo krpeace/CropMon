@@ -47,6 +47,24 @@ test.describe("회원제 스위치 끔", () => {
     }
   });
 
+  test("PC 1440 의 화면 구성 · 글씨 크기에는 왼쪽 「내 설정」 메뉴가 없다 — 알림 · 농장 · 회원 정보가 없는 곳이라 (#262)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const path of ["/layout", "/font-size"]) {
+      const res = await page.goto(path);
+      expect(res!.status(), path).toBe(200);
+      await expect(
+        page.getByRole("heading", { level: 1 }).first(),
+        path,
+      ).toBeVisible();
+      await expect(
+        page.getByRole("navigation", { name: "내 설정" }),
+        path,
+      ).toBeHidden();
+    }
+  });
+
   test("로그인 쿠키 모양의 쿠키가 있어도 Supabase 를 부르지 않는다 (프록시가 세션을 건드리지 않음)", async ({
     page,
     request,
