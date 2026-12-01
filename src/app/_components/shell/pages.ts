@@ -61,7 +61,16 @@ export const MENU_ICON: Record<MenuId, keyof typeof ICON_PATH> = {
   diary: "diary",
 };
 
-type PageInfo = { title: string; question: string; chip?: string };
+/** 「준비 중」 화면의 캐릭터 그림 `public/brand/menu/<이름>.webp` (이슈 #250, 대표님 제공). */
+export type SoonImage = "observe" | "price" | "info" | "pest" | "soil" | "log";
+
+type PageInfo = {
+  title: string;
+  question: string;
+  chip?: string;
+  /** 준비 중 메뉴만. 메뉴 ↔ 그림의 짝은 여기 한 곳. */
+  soonImage?: SoonImage;
+};
 
 /** 쪽 제목, 이 메뉴가 답할 질문, 제목 옆 회색 꼬리표. */
 export const PAGE_INFO: Record<Exclude<PageKey, "home">, PageInfo> = {
@@ -75,31 +84,37 @@ export const PAGE_INFO: Record<Exclude<PageKey, "home">, PageInfo> = {
     title: "토양",
     question: "우리 밭은 어떤 흙이고 양분은 어떤가?",
     chip: "준비 중",
+    soonImage: "soil",
   },
   market: {
     title: "시세",
     question: "지금 얼마에 팔리고, 앞으로 값은?",
     chip: "준비 중",
+    soonImage: "price",
   },
   outlook: {
     title: "관측",
     question: "이번 달 재배면적과 작황, 출하는 어떤가?",
     chip: "준비 중",
+    soonImage: "observe",
   },
   farminfo: {
     title: "농사정보",
     question: "이번 주에는 어떤 농사일을 해야 하나?",
     chip: "준비 중",
+    soonImage: "info",
   },
   pest: {
     title: "병해충",
     question: "지금 조심해야 할 병해충은?",
     chip: "준비 중",
+    soonImage: "pest",
   },
   diary: {
     title: "일지",
     question: "오늘 한 농사일을 어떻게 남길까?",
     chip: "준비 중",
+    soonImage: "log",
   },
   "my-farm": {
     title: "내 농장",

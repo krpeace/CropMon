@@ -43,6 +43,7 @@ async function ResolvedShellPage({ page, searchParams }: Props) {
       <PageHead page={page} meta={meta} />
       <ComingSoon
         question={PAGE_INFO[page].question}
+        image={PAGE_INFO[page].soonImage}
         {...getComingSoon(page, selection.crop)}
         waterHref={withSelection("/water", selection)}
       />
