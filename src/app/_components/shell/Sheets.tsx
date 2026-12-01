@@ -348,7 +348,7 @@ function AboutSheet({ onClose }: { onClose: () => void }) {
 
 /**
  * 공급자 버튼의 색 · 심볼 (각 회사 공식 값, 결정 0064 · docs/SOCIAL_LOGIN.md 5절).
- * 심볼은 공식 배포 파일 그대로다(직접 그리거나 바꾸지 않는다). 카카오 심볼은 아직 못 받아 비워 둔다(O3 전 필수).
+ * 심볼은 공식 배포 파일 그대로다(직접 그리거나 바꾸지 않는다). 카카오 심볼은 12/1에 받아 넣었다(이슈 #265, 192×192 원형 심볼 그대로).
  */
 const PROVIDER_STYLE: Record<
   AuthProvider,
@@ -357,7 +357,15 @@ const PROVIDER_STYLE: Record<
   kakao: {
     box: "bg-[#FEE500] text-[rgba(0,0,0,0.85)]",
     spinner: "border-black/20 border-t-black",
-    symbol: null,
+    symbol: (
+      <Image
+        src="/brand/login/kakao-icon.png"
+        alt=""
+        width={44}
+        height={44}
+        className="absolute top-1/2 left-1.5 size-11 -translate-y-1/2"
+      />
+    ),
   },
   "custom:naver": {
     box: "bg-[#03C75A] text-white",

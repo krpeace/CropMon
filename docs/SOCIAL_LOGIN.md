@@ -38,7 +38,8 @@
 2. 제품 설정 → **카카오 로그인**을 켠다. **Redirect URI**에는 우리 사이트가 아니라 **Supabase 주소**를 넣는다: `https://<프로젝트 ref>.supabase.co/auth/v1/callback`(Supabase 대시보드의 Kakao 설정 화면에 나온다).
 3. **동의 항목**: 닉네임 · 프로필 사진만 받아도 된다. **이메일은 비즈 앱 등록이 있어야 받을 수 있다** — 이메일 없이 오는 계정이 생겨도 가입이 막히지 않아야 한다(`members`의 이름 · 공급자 채우기는 모르면 비워 둔다, 결정 0059). Supabase Kakao 설정에 **"이메일 없는 사용자 허용"(Allow users without an email)** 이 켜져 있어야 이메일이 없는 계정이 로그인된다 — 켠다.
 4. 앱 키 → **REST API 키**가 클라이언트 ID, 보안 → **Client Secret**이 비밀값이다. 둘 다 **Supabase 대시보드에만** 넣는다.
-5. 카카오 로그인 **심사**(비즈 앱 · 로고 · 약관 주소)는 서비스를 공개하기 전에 필요하다. 개발 중에는 앱 **팀원**으로 등록한 계정만 로그인된다. **카카오 로그인 버튼은 공식 심볼이 있어야 한다**(9장 — 아직 못 받음).
+5. 카카오 로그인 **심사**(비즈 앱 · 로고 · 약관 주소)는 서비스를 공개하기 전에 필요하다. 개발 중에는 앱 **팀원**으로 등록한 계정만 로그인된다. **카카오 로그인 버튼은 공식 심볼이 있어야 한다**.
+6. **이메일은 "선택 동의"** — Supabase 카카오 공급자는 이메일 범위(`account_email`)를 늘 요청한다(코드 고정). 이메일 동의 항목이 잠겨 있으면 로그인이 `KOE205`로 막히므로, **비즈 앱으로 전환한 뒤 카카오계정(이메일)을 "선택 동의"로 설정**한다(2026-11-29 시연에서 확인). 선택 동의라 사용자가 이메일을 거절해도 로그인되려면 위 3번의 "이메일 없는 사용자 허용"이 켜져 있어야 한다.
 
 **네이버** (Supabase 기본 공급자가 아니라 **사용자 지정(Custom) 공급자 `custom:naver`** — 시험 과제, 12/15까지 안 되면 1월)
 
@@ -164,9 +165,9 @@
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | 구글   | `https://developers.google.com/static/identity/images/signin-assets.zip` (가이드: `https://developers.google.com/identity/branding-guidelines`) | `public/brand/login/google-light.svg` · `google-dark.svg` | `Android + Web/SVG/Light` · `Dark` 폴더의 `Theme=…, Show text=No, Shape=Square, Platform=Android+Web.svg` (40×40) | `6587b1802039` (light) · `f7ecc307b1db` (dark) |
 | 네이버 | `https://developers.naver.com/inc/devcenter/downloads/bi/NAVER_login_KR.zip` (가이드: `https://developers.naver.com/docs/login/bi/bi.md`)       | `public/brand/login/naver-icon.png`                       | `NAVER_login_Light_KR_white_icon_H56.png`                                                                         | `01430fa1063d`                                 |
-| 카카오 | 가이드: `https://developers.kakao.com/docs/latest/ko/kakaologin/design-guide` · 리소스: `https://developers.kakao.com/tool/resource/login`      | **없음 — 못 받음**                                        | 리소스 다운로드가 카카오 개발자 로그인을 요구함                                                                   | —                                              |
+| 카카오 | 가이드: `https://developers.kakao.com/docs/latest/ko/kakaologin/design-guide` · 리소스: `https://developers.kakao.com/tool/resource/login`      | `public/brand/login/kakao-icon.png`                       | `kakao_login_light.png` (192×192 원형 심볼, 사용자가 받아 줌 2026-12-01)                                          | `52530053de4b`                                 |
 
-- **카카오 심볼 남음 — O3 전 필수(심사 조건).** 카카오 가이드는 "심볼 없이 카카오 로그인 버튼을 구성할 수 없다"고 한다. 사용자가 위 리소스 페이지에서 받아(말풍선 심볼 파일) 주면 `src/app/_components/shell/Sheets.tsx`의 `PROVIDER_STYLE.kakao.symbol`에 넣는다(구글 · 네이버와 같은 방식).
+- **카카오 심볼은 2026-12-01에 넣었다**(이슈 #265, 결정 0089). 카카오 가이드는 "심볼 없이 카카오 로그인 버튼을 구성할 수 없다"고 한다. 사용자가 받은 `kakao_login_light.png`(192×192 원형 심볼)를 그대로 `PROVIDER_STYLE.kakao.symbol`에 넣었다(구글 · 네이버와 같은 방식, 44px). 완성형 버튼 이미지(`kakao_login_kr_*`)는 높이 52 · 가변 너비와 안 맞아 쓰지 않고 문구는 "카카오 로그인" 그대로다. 심사에서 지적되면 완성형 이미지로 바꾼다.
 - **가이드와 시안이 다른 곳은 가이드를 따랐다**: 카카오 컨테이너 `#FEE500` · 레이블 `#000` 85% · 모서리 12 · 레이블 "카카오 로그인"(완성형)은 시안과 같다. 구글은 라이트 `#FFFFFF`/`#747775`/`#1F1F1F`, 다크 `#131314`/`#8E918F`/`#E3E3E3`이고 문구 현지화("Google 계정으로 로그인")가 허용된다. 구글 자산은 G가 든 40×40 칸(자체 테두리 포함)이라 시안의 "20px G"와 달리 단추 왼쪽에 이 칸을 그대로 놓았다. 네이버는 공식 "녹색 배경 완성형 버튼"(높이 48/56 고정 이미지)을 권하지만 시안(52)과 맞지 않아 공식 N 동그라미 아이콘을 초록 칸에 넣었다 — 심사에서 지적되면 공식 완성형 버튼 이미지로 바꾼다.
 
 ## 10. 카카오 연결 끊기 · 회원 탈퇴 (이슈 #195, 결정 0067)
