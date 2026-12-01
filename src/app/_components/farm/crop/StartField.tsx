@@ -9,6 +9,7 @@ import { useInlineOpen } from "../inline-open";
 /**
  * 「올해 작기」의 시작일 칸 (이슈 #253, 시안 v0.4.9 `MiniCal`): PC · 휴대폰 모두 접어 두고, 누르면 그 자리에서 달력이 펼쳐진다.
  * 날을 눌러도 열려 있고(그래프가 바로 움직인다), 칸을 다시 누르거나 저장하면 닫힌다. 다른 고르기 칸과 함께 열리지 않는다.
+ * 휴대폰(한 단)에서는 제목 줄이 한 줄에 들어가도록 제목 24 · 화살표 없음(「바꾸기 ↔ 접기」 글과 `aria-expanded` 가 알린다, 이슈 #261).
  */
 export function StartField({
   title,
@@ -53,7 +54,7 @@ export function StartField({
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             data-testid="start-headline"
-            className="text-28 leading-tight font-bold"
+            className="text-24 two-col:text-28 leading-tight font-bold"
           >
             {title}
           </span>
@@ -65,7 +66,7 @@ export function StartField({
         <Icon
           name="chevronDown"
           size={18}
-          className={`flex-none motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
+          className={`one-col:hidden flex-none motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (

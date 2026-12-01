@@ -173,6 +173,8 @@ test("1280 첫 화면: 레일 · 카드 넷, 탭 · 결과 열 없음, 카드는
   }
   await expect(page.getByTestId("kc-calendar")).toHaveCount(1);
   await expect(page.getByTestId("kc-notes")).toHaveCount(1);
+  // PC 는 시작일 칸의 화살표가 그대로 (휴대폰만 뺌, #261)
+  await expect(startToggle(page).locator("svg")).toBeVisible();
   // 「물을 가장 많이 쓰는 때」와 그 날짜는 처음 고른 중기 설명에 (#254)
   await expect(stageCard(page)).toContainText("물을 가장 많이 쓰는 때");
   await expect(stageCard(page)).toContainText(
