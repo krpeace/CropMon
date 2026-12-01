@@ -49,6 +49,19 @@ export function farmItems(saved: FarmInput | null, input: FarmInput): string[] {
   return items;
 }
 
+/** 「흙과 뿌리」 카드에서 고르는 것 (#252). 나머지 밭 쪽 바뀜은 「농장 정보」 카드다. */
+const SOIL_ITEMS: readonly string[] = ["흙의 종류", "뿌리 깊이"];
+
+/** 카드 제목 옆 「아직 저장 전」 — `farmItems` · `cropItems` 가 낸 이름을 카드 셋으로 가른다. */
+export const cardDirty = (
+  field: readonly string[],
+  season: readonly string[],
+) => ({
+  farm: field.some((i) => !SOIL_ITEMS.includes(i)),
+  soil: field.some((i) => SOIL_ITEMS.includes(i)),
+  season: season.length > 0,
+});
+
 /** 올해 작기에서 바뀐 곳의 이름. */
 export function cropItems(changed: {
   start: boolean;

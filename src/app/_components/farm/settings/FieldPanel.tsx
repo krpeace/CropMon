@@ -21,21 +21,16 @@ import {
   nearestFarmStations,
   parseArea,
   pyeongToM2,
-  SOIL_UNKNOWN_LABEL,
   validateFarmInput,
 } from "@/domain/farm-settings";
-import { farmItems, seasonChanged } from "@/domain/my-farm-settings";
-import {
-  FARM_STATIONS,
-  type FarmSettingsView,
-  monthDayText,
-} from "@/services/farm-view";
+import { cardDirty, farmItems, seasonChanged } from "@/domain/my-farm-settings";
+import { FARM_STATIONS, type FarmSettingsView } from "@/services/farm-view";
 
-import { Icon } from "../../ui/Icon";
 import { refreshFarmContext } from "../../shell/farm-context-store";
-import { inResult, useTwoColumn } from "../two-column";
+import { CardHead } from "../CardHead";
 import { GuestCard } from "../GuestCard";
 import { AddressField } from "./AddressField";
+import { PickButton } from "./PickButton";
 import {
   IrrigationSheet,
   RootDepthSheet,
@@ -83,19 +78,12 @@ export type PanelHandle = {
 export function FieldPanel({
   view,
   onReport,
-  onOpenSeason,
   handleRef,
-  resultEl,
 }: {
   view: FarmSettingsView;
   onReport: (report: FieldReport) => void;
-  /** 「올해 작기」 탭으로 (작기 시작일 줄). */
-  onOpenSeason: () => void;
   handleRef: Ref<PanelHandle>;
-  /** PC 2단의 결과 열 자리 (흙과 뿌리를 옮겨 그린다, #236). */
-  resultEl: HTMLElement | null;
 }) {
-  const twoCol = useTwoColumn();
   const { mode, dictionary, saved } = view;
   const locked = mode === "preview" || mode === "consent";
   const [input, setInput] = useState<FarmInput>(view.draft);
@@ -105,7 +93,6 @@ export function FieldPanel({
       : "",
   );
   const [sheet, setSheet] = useState<SheetName | null>(null);
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const patch = (p: Partial<FarmInput>) => {
@@ -148,9 +135,6 @@ export function FieldPanel({
         : (season?.name ??
           dictionary.crops[input.cropId]?.name ??
           input.cropId);
-  const soilName = dictionary.soils.find(
-    (s) => s.code === input.soilCode,
-  )?.name;
   const method = dictionary.methods.find(
     (m) => m.code === input.irrigationMethod,
   );
@@ -252,20 +236,23 @@ export function FieldPanel({
     [input, view.draft],
   );
 
-  const startText = cropSame ? monthDayText(view.startMmdd) : null;
   const required = mode === "register";
+  const unsaved = cardDirty(itemsKey ? itemsKey.split("|") : [], []);
 
   return (
-    <div className="flex w-full flex-col gap-3">
+    // PC 2단에서는 이 칸이 격자의 윗줄이다: 농장 정보 | 흙과 뿌리, 위 · 아래 끝을 맞춘다 (#252)
+    <div className="two-col:grid two-col:grid-cols-[500px_minmax(0,1fr)] two-col:gap-x-7 two-col:gap-y-3 flex w-full flex-col gap-3">
       {locked && (
-        <GuestCard
-          consent={mode === "consent"}
-          note={view.guestNote}
-          next="/farm/settings"
-        />
+        <div className="two-col:col-span-2">
+          <GuestCard
+            consent={mode === "consent"}
+            note={view.guestNote}
+            next="/farm/settings"
+          />
+        </div>
       )}
       {mode === "register" && (
-        <p className="text-16 text-ink-2/88 m-0">
+        <p className="text-16 text-ink-2/88 two-col:col-span-2 m-0">
           내 농장을 등록하면 내 밭에 맞춰 물 판정을 해요.
         </p>
       )}
@@ -273,9 +260,14 @@ export function FieldPanel({
       {/* 잠긴 미리보기: fieldset disabled 로 안의 칸 · 버튼을 모두 누를 수 없게 한다 */}
       <fieldset
         disabled={locked}
-        className={`m-0 flex min-w-0 flex-col gap-3 border-0 p-0 ${locked ? "opacity-55" : ""}`}
+        className={`two-col:col-start-1 m-0 flex min-w-0 flex-col border-0 p-0 ${locked ? "opacity-55" : ""}`}
       >
-        <div className="rounded-card bg-card flex flex-col gap-5 p-5">
+        <section
+          aria-label="농장 정보"
+          className="rounded-card bg-card flex flex-1 flex-col gap-5 p-5"
+        >
+          <CardHead title="농장 정보" unsaved={unsaved.farm} />
+
           <Field label="주소" required={required}>
             {locked ? (
               <Box>주소를 찾으면 가까운 지점이 연결돼요</Box>
@@ -310,21 +302,11 @@ export function FieldPanel({
               value={cropLabel}
               onClick={() => setSheet("season")}
             />
-            {mode === "register" ? (
+            {mode === "register" && (
               <Hint>
                 작기 시작일은 작형 기본값으로 시작해요. 등록한 뒤 「올해
                 작기」에서 바꿀 수 있어요.
               </Hint>
-            ) : (
-              startText && (
-                <button
-                  type="button"
-                  onClick={onOpenSeason}
-                  className="text-14 text-brand-ink fh-44 flex cursor-pointer items-center self-start font-bold"
-                >
-                  작기 시작일 {startText} · 올해 작기에서 바꿔요 ›
-                </button>
-              )
             )}
           </Field>
 
@@ -362,20 +344,6 @@ export function FieldPanel({
             </div>
           </Field>
 
-          <hr className="border-ink-2/15 m-0 border-0 border-t-(length:--hairline)" />
-
-          <Field label="흙의 종류">
-            <PickButton
-              name="흙의 종류"
-              value={
-                input.soilSource === "default"
-                  ? SOIL_UNKNOWN_LABEL
-                  : (soilName ?? input.soilCode)
-              }
-              onClick={() => setSheet("soil")}
-            />
-          </Field>
-
           <Field label="관수 방법">
             <PickButton
               name="관수 방법"
@@ -397,51 +365,47 @@ export function FieldPanel({
               className="rounded-row bg-tile text-16 fh-44 px-3.5"
             />
           </label>
-        </div>
+
+          {!locked && (
+            <>
+              {mode === "register" && !complete && (
+                <p className="text-14 text-ink-2/80 m-0">
+                  주소 · 작목·작형 · 관수 면적과 관측 지점을 채우면 등록할 수
+                  있어요.
+                </p>
+              )}
+              <p role="alert" className="text-15 text-warn m-0 empty:hidden">
+                {error}
+              </p>
+            </>
+          )}
+        </section>
       </fieldset>
 
-      {/* 흙과 뿌리는 잠긴 미리보기에서도 펼쳐 볼 수 있다. 값 고르기만 잠근다.
-          PC 2단에서는 결과 열로 옮겨 그린다 — 옮기기 전(첫 그림)에는 칸 안에 있되 2단 화면에서는 CSS 가 숨긴다 (#236) */}
-      {inResult(
-        twoCol ? resultEl : null,
-        <div className={locked ? "opacity-55" : ""}>
-          <SoilRootCard
-            open={open}
-            onToggle={() => setOpen((o) => !o)}
-            bowl={bowl}
-            input={input}
-            basisInput={basisInput}
-            calculated={
-              bowl.basis === "base"
-                ? (dictionary.baseCalculated[input.stnId] ?? null)
-                : view.farmCalculated
-            }
-            dictionary={dictionary}
-            farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
-            locked={locked}
-            pending={saved !== null && view.calcPending}
-            onPickSoil={() => setSheet("soil")}
-            onPickRoot={() => setSheet("root")}
-            onReset={() =>
-              patch({ soilCode: "loam", soilSource: "default", zrM: null })
-            }
-          />
-        </div>,
-      )}
-
-      {!locked && (
-        <>
-          {mode === "register" && !complete && (
-            <p className="text-14 text-ink-2/80 m-0 px-1">
-              주소 · 작목·작형 · 관수 면적과 관측 지점을 채우면 등록할 수
-              있어요.
-            </p>
-          )}
-          <p role="alert" className="text-15 text-warn m-0 px-1 empty:hidden">
-            {error}
-          </p>
-        </>
-      )}
+      {/* 흙과 뿌리는 늘 펼쳐 두고, 흙의 종류는 여기에서만 고른다 (#252). 잠긴 미리보기는 값은 보이고 고르기만 잠근다 */}
+      <div
+        className={`two-col:col-start-2 flex min-w-0 flex-col ${locked ? "opacity-55" : ""}`}
+      >
+        <SoilRootCard
+          unsaved={unsaved.soil}
+          bowl={bowl}
+          input={input}
+          basisInput={basisInput}
+          calculated={
+            bowl.basis === "base"
+              ? (dictionary.baseCalculated[input.stnId] ?? null)
+              : view.farmCalculated
+          }
+          dictionary={dictionary}
+          farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
+          locked={locked}
+          onPickSoil={() => setSheet("soil")}
+          onPickRoot={() => setSheet("root")}
+          onReset={() =>
+            patch({ soilCode: "loam", soilSource: "default", zrM: null })
+          }
+        />
+      </div>
 
       {sheet === "station" && (
         <StationSheet {...sheetProps} stations={FARM_STATIONS} />
@@ -495,25 +459,3 @@ const Box = ({ children }: { children: ReactNode }) => (
 const Hint = ({ children }: { children: ReactNode }) => (
   <p className="text-14 text-ink-2/80 m-0 leading-snug">{children}</p>
 );
-
-function PickButton({
-  name,
-  value,
-  onClick,
-}: {
-  name: string;
-  value: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={`${name} 고르기: ${value}`}
-      onClick={onClick}
-      className="rounded-row bg-tile text-17 flex min-h-13 w-full cursor-pointer items-center gap-2 px-3.5 py-2 text-left disabled:cursor-default"
-    >
-      <span className="min-w-0 flex-1">{value}</span>
-      <Icon name="chevronDown" size={18} className="flex-none" />
-    </button>
-  );
-}
