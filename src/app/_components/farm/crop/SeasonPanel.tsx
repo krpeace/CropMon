@@ -7,7 +7,6 @@ import {
   useMemo,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 
 import {
   canStep,
@@ -34,12 +33,17 @@ import { cropItems, peakWindow } from "@/domain/my-farm-settings";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
+import { CardHead } from "../CardHead";
 import type { PanelHandle } from "../settings/FieldPanel";
 import { GuestCard } from "../GuestCard";
 import { OptionRow, PickerSheet } from "../settings/PickerSheet";
 import { useTwoColumn } from "../two-column";
 import { StartPicker, StartSheet } from "./StartSheet";
-import { WaterCalendar, WaterCalendarNotes } from "./WaterCalendar";
+import {
+  PreviewChip,
+  WaterCalendar,
+  WaterCalendarNotes,
+} from "./WaterCalendar";
 
 const LINK =
   "text-16 text-brand-ink fh-44 flex cursor-pointer items-center self-start font-bold";
@@ -58,34 +62,29 @@ export function SeasonPanel({
   lockedNote,
   onReport,
   handleRef,
-  resultEl,
 }: {
   view: CropSettingsView;
   lockedNote: string | null;
   onReport: (items: string[]) => void;
   handleRef: Ref<PanelHandle>;
-  /** PC 2단의 결과 열 자리 (물 소비 달력을 옮겨 그린다, #236). */
-  resultEl: HTMLElement | null;
 }) {
-  if (lockedNote) return <p className={NOTE}>{lockedNote}</p>;
+  // PC 2단에서 카드가 하나뿐인 때도 왼쪽 칸 너비를 지킨다
+  const narrow = "two-col:max-w-125";
+  if (lockedNote) return <p className={`${NOTE} ${narrow}`}>{lockedNote}</p>;
   if (view.kind === "farm") {
-    return (
-      <CropForm
-        view={view}
-        onReport={onReport}
-        handleRef={handleRef}
-        resultEl={resultEl}
-      />
-    );
+    return <CropForm view={view} onReport={onReport} handleRef={handleRef} />;
   }
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`flex flex-col gap-3 ${narrow}`}>
       {view.kind === "common" && view.lock && (
-        <GuestCard
-          consent={view.lock === "consent"}
-          note={view.guestNote ?? null}
-          next={SETTINGS}
-        />
+        // PC 2단은 윗줄 위의 권하기 카드 한 장만 (#252)
+        <div className="two-col:hidden">
+          <GuestCard
+            consent={view.lock === "consent"}
+            note={view.guestNote ?? null}
+            next={SETTINGS}
+          />
+        </div>
       )}
       <p className={NOTE}>
         {view.kind === "common"
@@ -100,16 +99,13 @@ function CropForm({
   view,
   onReport,
   handleRef,
-  resultEl,
 }: {
   view: CropFarmView;
   onReport: (items: string[]) => void;
   handleRef: Ref<PanelHandle>;
-  resultEl: HTMLElement | null;
 }) {
   const locked = view.lock !== null;
   const twoCol = useTwoColumn();
-  const target = twoCol ? resultEl : null;
   // PC 카드 안 달력을 저장 · 되돌리기 뒤 저장된 날로 다시 그린다
   const [pickerKey, setPickerKey] = useState(0);
   const { season, kcSets, saved, current } = view;
@@ -274,8 +270,9 @@ function CropForm({
   );
 
   const graphHead = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <h2 className="text-17 m-0 flex-1 font-bold">물 소비 달력</h2>
+      {twoCol && isPreview && <PreviewChip />}
       <span className="text-14 text-ink-2/80">
         {season.name}
         {locked ? ` · ${view.stationLabel} 기본값` : " · 내 농장"}
@@ -289,32 +286,22 @@ function CropForm({
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    // PC 2단에서는 이 칸이 격자의 아랫줄이다: 올해 작기 | 물 소비 달력, 위 끝을 맞추고 달력만 따라온다 (#252)
+    <div className="two-col:grid two-col:grid-cols-[500px_minmax(0,1fr)] two-col:items-start two-col:gap-x-7 flex flex-col gap-3">
       {locked && (
-        <GuestCard
-          consent={view.lock === "consent"}
-          note={view.guestNote}
-          next={SETTINGS}
-        />
+        // PC 2단은 윗줄 위의 권하기 카드 한 장만
+        <div className="two-col:hidden">
+          <GuestCard
+            consent={view.lock === "consent"}
+            note={view.guestNote}
+            next={SETTINGS}
+          />
+        </div>
       )}
-      {target ? (
-        // PC 2단: 결과 열에 물 소비 달력 전체 (그래프 · 가장 많이 쓰는 때 · 범례 · 말풍선 · 출처, #236)
-        createPortal(
-          <section
-            aria-label="올해 물 소비 그래프"
-            className={`rounded-card bg-card flex flex-col gap-2.5 p-5 ${locked ? "opacity-55" : ""}`}
-          >
-            {graphHead}
-            <WaterCalendar {...graphProps} />
-            {peak}
-            <WaterCalendarNotes {...notesProps} />
-          </section>,
-          target,
-        )
-      ) : (
-        // 휴대폰: 탭 아래에 붙어 있는 작은 물 소비 달력 (시안 v0.4.8 13절 「결과 고정」). 2단 화면의 첫 그림에서는 CSS 가 숨긴다
+      {!twoCol && (
+        // 휴대폰: 탭 아래에 붙어 있는 작은 물 소비 달력 (시안 13절 「결과 고정」). 2단 화면의 첫 그림에서는 CSS 가 숨긴다
         <section
-          aria-label="올해 물 소비 그래프"
+          aria-label="물 소비 달력"
           className={`rounded-card bg-card max-desktop:sticky max-desktop:top-13 two-col:hidden z-10 flex flex-col gap-1.5 px-3.5 py-3 shadow-[0_6px_16px_-12px_rgb(0_0_0/0.4)] ${locked ? "opacity-55" : ""}`}
         >
           {graphHead}
@@ -323,253 +310,256 @@ function CropForm({
         </section>
       )}
 
-      <fieldset
-        disabled={locked}
-        className={`m-0 flex min-w-0 flex-col gap-3 border-0 p-0 ${locked ? "opacity-55" : ""}`}
-      >
-        <section
-          aria-label="올해 작기"
-          className="rounded-card bg-card flex flex-col gap-3 p-5"
+      <div className="two-col:col-start-1 two-col:row-start-1 flex min-w-0 flex-col gap-3">
+        <fieldset
+          disabled={locked}
+          className={`m-0 flex min-w-0 flex-col border-0 p-0 ${locked ? "opacity-55" : ""}`}
         >
-          <div className="flex items-center gap-2">
-            <h2 className="text-16 m-0 flex-1 font-bold">올해 작기</h2>
-            {start && (
-              <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
-                아직 저장 전
-              </span>
-            )}
-          </div>
-          {current ? (
-            <>
-              <button
-                type="button"
-                // PC 2단은 시트 없이 아래 달력에서 바로 고른다
-                onClick={() =>
-                  !twoCol && setSheet({ kind: "start", scope: "this" })
-                }
-                className="rounded-box bg-tile two-col:cursor-default flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span
-                    data-testid="start-headline"
-                    className="text-28 leading-tight font-bold"
-                  >
-                    {headline.title}
-                  </span>
-                  <span className="text-14 text-ink-2/80">
-                    {headline.subPrefix}
-                    {startSubline(source, yearly)}
-                  </span>
-                </span>
-                <span className="text-16 text-brand-ink two-col:hidden flex-none font-bold">
-                  바꾸기
-                </span>
-              </button>
-              {line && (
-                <div
-                  data-testid="season-line"
-                  className="rounded-box bg-tile flex flex-col items-start gap-1 px-3.5 py-3"
-                >
-                  <span className="text-14 text-ink-2/80 font-bold">
-                    {preview ? "저장하면 이렇게 돼요" : "지금 작기"}
-                  </span>
-                  <span className={`${CHIP} bg-emerald/15 text-brand-ink`}>
-                    {line.badge}
-                  </span>
-                  <span className="text-16">{line.text}</span>
-                </div>
-              )}
-              {twoCol ? (
-                <StartPicker
-                  key={pickerKey}
-                  yearlyMmdd={saved.yearlyMmdd}
-                  initial={{
-                    month: Number(nextStart.slice(5, 7)),
-                    day: Number(nextStart.slice(8, 10)),
-                    scope: start?.scope ?? "this",
-                  }}
-                  yearOf={base}
-                  mode="live"
-                  onPick={(choice) => {
-                    setStart(choice);
-                    setError(null);
-                  }}
-                />
-              ) : (
+          <section
+            aria-label="올해 작기"
+            className="rounded-card bg-card flex flex-col gap-3 p-5"
+          >
+            <CardHead title="올해 작기" unsaved={itemsKey !== ""} />
+            {current ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => setSheet({ kind: "start", scope: "this" })}
-                  className={LINK}
+                  // PC 2단은 시트 없이 아래 달력에서 바로 고른다
+                  onClick={() =>
+                    !twoCol && setSheet({ kind: "start", scope: "this" })
+                  }
+                  className="rounded-box bg-tile two-col:cursor-default flex min-h-18 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left disabled:cursor-default"
                 >
-                  올해 실제 {season.startEvent}로 바꾸기 ›
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-16 text-ink-2/85 m-0">
-              지금 작기 정보가 아직 없어요. 잠시 뒤 다시 확인해 주세요.
-            </p>
-          )}
-        </section>
-
-        <section
-          aria-label="물 소비 달력"
-          className="rounded-card bg-card flex flex-col gap-3 p-5"
-        >
-          <div>
-            <h2 className="text-17 m-0 font-bold">단계 일수</h2>
-            <p className="text-14 text-ink-2/80 m-0">
-              물 계수가 클수록 같은 날씨에 물을 많이 써요
-            </p>
-          </div>
-
-          <ul className="m-0 list-none p-0">
-            {STAGE_FAO.map((fao, i) => (
-              <li
-                key={fao}
-                className="border-ink-2/15 flex min-h-18 items-center gap-2 border-t-(length:--hairline) py-2"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <b className="text-17">{season.stageLabels[i] ?? fao}</b>
-                    <span className={`${CHIP} bg-fill/14 text-gray-ink`}>
-                      {fao}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span
+                      data-testid="start-headline"
+                      className="text-28 leading-tight font-bold"
+                    >
+                      {headline.title}
                     </span>
-                    {days[i] !== season.days[i] && (
-                      <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
-                        바꿈
-                      </span>
-                    )}
+                    <span className="text-14 text-ink-2/80">
+                      {headline.subPrefix}
+                      {startSubline(source, yearly)}
+                    </span>
                   </span>
-                  <span className="text-14 text-ink-2/80">
-                    {monthDay(dates.stageStarts[i])}부터
+                  <span className="text-16 text-brand-ink two-col:hidden flex-none font-bold">
+                    바꾸기
                   </span>
-                </span>
-                {season.stageEditable ? (
-                  <span className="flex flex-none items-center gap-1.5">
-                    <Step
-                      label={`${season.stageLabels[i] ?? fao} 하루 줄이기`}
-                      sign="−"
-                      disabled={!canStep(days, i, -1)}
-                      onClick={() => {
-                        setDays((d) => stepDays(d, i, -1));
-                        setFlashStage(i);
-                      }}
-                    />
-                    <b className="text-18 min-w-13 text-center tabular-nums">
-                      {days[i]}일
-                    </b>
-                    <Step
-                      label={`${season.stageLabels[i] ?? fao} 하루 늘리기`}
-                      sign="+"
-                      disabled={!canStep(days, i, 1)}
-                      onClick={() => {
-                        setDays((d) => stepDays(d, i, 1));
-                        setFlashStage(i);
-                      }}
-                    />
-                  </span>
-                ) : (
-                  <span className="text-17 text-gray-ink flex-none tabular-nums">
-                    {days[i]}일
-                  </span>
+                </button>
+                {line && (
+                  <div
+                    data-testid="season-line"
+                    className="rounded-box bg-tile flex flex-col items-start gap-1 px-3.5 py-3"
+                  >
+                    <span className="text-14 text-ink-2/80 font-bold">
+                      {preview ? "저장하면 이렇게 돼요" : "지금 작기"}
+                    </span>
+                    <span className={`${CHIP} bg-emerald/15 text-brand-ink`}>
+                      {line.badge}
+                    </span>
+                    <span className="text-16">{line.text}</span>
+                  </div>
                 )}
-              </li>
-            ))}
-          </ul>
-          {!season.stageEditable && (
-            <p className="text-14 text-ink-2/80 m-0">
-              배추 단계 일수는 실측으로 다듬는 중이에요
-            </p>
-          )}
-          <div className="border-ink-2/15 flex min-h-13 flex-wrap items-center gap-2 border-t-(length:--hairline) pt-2">
-            <b className="text-16 flex-1">
-              작기 끝 {monthDay(dates.end)} · 모두 {totalDays(days)}일
-            </b>
-            {season.stageEditable && (
-              <button
-                type="button"
-                disabled={sameDays(days, season.days)}
-                onClick={() => setDays(season.days)}
-                className="text-16 text-brand-ink fh-44 cursor-pointer font-bold disabled:cursor-default disabled:opacity-45"
-              >
-                기본값으로
-              </button>
+                {twoCol ? (
+                  <StartPicker
+                    key={pickerKey}
+                    yearlyMmdd={saved.yearlyMmdd}
+                    initial={{
+                      month: Number(nextStart.slice(5, 7)),
+                      day: Number(nextStart.slice(8, 10)),
+                      scope: start?.scope ?? "this",
+                    }}
+                    yearOf={base}
+                    mode="live"
+                    onPick={(choice) => {
+                      setStart(choice);
+                      setError(null);
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSheet({ kind: "start", scope: "this" })}
+                    className={LINK}
+                  >
+                    올해 실제 {season.startEvent}로 바꾸기 ›
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-16 text-ink-2/85 m-0">
+                지금 작기 정보가 아직 없어요. 잠시 뒤 다시 확인해 주세요.
+              </p>
             )}
-          </div>
 
-          <div className="border-ink-2/15 flex flex-col gap-1.5 border-t-(length:--hairline) pt-2">
-            <div className="flex min-h-11 items-center gap-2">
-              <h2 className="text-17 m-0 flex-1 font-bold">재배 방식</h2>
-              {kcSets.length > 1 && (
+            <div className="pt-1">
+              <h3 className="text-17 m-0 font-bold">단계 일수</h3>
+              <p className="text-14 text-ink-2/80 m-0">
+                물 계수가 클수록 같은 날씨에 물을 많이 써요
+              </p>
+            </div>
+
+            <ul className="m-0 list-none p-0">
+              {STAGE_FAO.map((fao, i) => (
+                <li
+                  key={fao}
+                  className="border-ink-2/15 flex min-h-18 items-center gap-2 border-t-(length:--hairline) py-2"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <b className="text-17">{season.stageLabels[i] ?? fao}</b>
+                      <span className={`${CHIP} bg-fill/14 text-gray-ink`}>
+                        {fao}
+                      </span>
+                      {days[i] !== season.days[i] && (
+                        <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
+                          바꿈
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-14 text-ink-2/80">
+                      {monthDay(dates.stageStarts[i])}부터
+                    </span>
+                  </span>
+                  {season.stageEditable ? (
+                    <span className="flex flex-none items-center gap-1.5">
+                      <Step
+                        label={`${season.stageLabels[i] ?? fao} 하루 줄이기`}
+                        sign="−"
+                        disabled={!canStep(days, i, -1)}
+                        onClick={() => {
+                          setDays((d) => stepDays(d, i, -1));
+                          setFlashStage(i);
+                        }}
+                      />
+                      <b className="text-18 min-w-13 text-center tabular-nums">
+                        {days[i]}일
+                      </b>
+                      <Step
+                        label={`${season.stageLabels[i] ?? fao} 하루 늘리기`}
+                        sign="+"
+                        disabled={!canStep(days, i, 1)}
+                        onClick={() => {
+                          setDays((d) => stepDays(d, i, 1));
+                          setFlashStage(i);
+                        }}
+                      />
+                    </span>
+                  ) : (
+                    <span className="text-17 text-gray-ink flex-none tabular-nums">
+                      {days[i]}일
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!season.stageEditable && (
+              <p className="text-14 text-ink-2/80 m-0">
+                배추 단계 일수는 실측으로 다듬는 중이에요
+              </p>
+            )}
+            <div className="border-ink-2/15 flex min-h-13 flex-wrap items-center gap-2 border-t-(length:--hairline) pt-2">
+              <b className="text-16 flex-1">
+                작기 끝 {monthDay(dates.end)} · 모두 {totalDays(days)}일
+              </b>
+              {season.stageEditable && (
                 <button
                   type="button"
-                  onClick={() => setSheet({ kind: "kc" })}
-                  className="text-16 text-brand-ink fh-44 cursor-pointer font-bold"
+                  disabled={sameDays(days, season.days)}
+                  onClick={() => setDays(season.days)}
+                  className="text-16 text-brand-ink fh-44 cursor-pointer font-bold disabled:cursor-default disabled:opacity-45"
                 >
-                  바꾸기
+                  기본값으로
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              data-testid="kc-box"
-              disabled={kcSets.length <= 1}
-              onClick={() => setSheet({ kind: "kc" })}
-              className="bg-tile flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-[14px] px-3.5 py-3 text-left disabled:cursor-default"
-            >
-              <span className="flex flex-wrap items-center gap-1.5">
-                <b className="text-16">
-                  {picked.name}
-                  {picked.isDefault && kcSets.length > 1 ? " (기본)" : ""}
-                </b>
-                {!picked.isDefault && (
-                  <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
-                    바꿈
-                  </span>
+
+            <div className="border-ink-2/15 flex flex-col gap-1.5 border-t-(length:--hairline) pt-2">
+              <div className="flex min-h-11 items-center gap-2">
+                <h3 className="text-17 m-0 flex-1 font-bold">재배 방식</h3>
+                {kcSets.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setSheet({ kind: "kc" })}
+                    className="text-16 text-brand-ink fh-44 cursor-pointer font-bold"
+                  >
+                    바꾸기
+                  </button>
                 )}
-              </span>
-              <span className="text-14 text-ink-2/80 leading-snug">
-                {kcSetNote(picked.kcSetId, picked.note)}
-                {kcSets.length > 1 && " · 대부분 기본값 그대로 써요"}
-              </span>
-            </button>
+              </div>
+              <button
+                type="button"
+                data-testid="kc-box"
+                disabled={kcSets.length <= 1}
+                onClick={() => setSheet({ kind: "kc" })}
+                className="bg-tile flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-[14px] px-3.5 py-3 text-left disabled:cursor-default"
+              >
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <b className="text-16">
+                    {picked.name}
+                    {picked.isDefault && kcSets.length > 1 ? " (기본)" : ""}
+                  </b>
+                  {!picked.isDefault && (
+                    <span className={`${CHIP} bg-lime/30 text-brand-ink`}>
+                      바꿈
+                    </span>
+                  )}
+                </span>
+                <span className="text-14 text-ink-2/80 leading-snug">
+                  {kcSetNote(picked.kcSetId, picked.note)}
+                  {kcSets.length > 1 && " · 대부분 기본값 그대로 써요"}
+                </span>
+              </button>
+            </div>
+            {!twoCol && (
+              <div className="border-ink-2/15 two-col:hidden border-t-(length:--hairline) pt-3">
+                <WaterCalendarNotes {...notesProps} />
+              </div>
+            )}
+          </section>
+        </fieldset>
+
+        {!locked && (
+          <>
+            {dropped > 0 && (
+              <div className="rounded-box bg-warn/10 flex flex-col gap-0.5 px-3.5 py-3">
+                <b className="text-17">
+                  작기 밖이 되는 관수 기록 {dropped}건은 계산에서 빠져요
+                </b>
+                <span className="text-14 text-ink-2/85">
+                  기록은 지우지 않아요. 시작일을 되돌리면 다시 계산에 들어가요.
+                </span>
+              </div>
+            )}
+            <p role="alert" className="text-15 text-warn m-0 px-1 empty:hidden">
+              {error}
+            </p>
+          </>
+        )}
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-14 text-ink-2/80 px-1 font-bold">
+            더 맞출 수 있는 값
+          </span>
+          <div className="rounded-box bg-card flex min-h-13 items-center gap-2 px-4">
+            <span className="text-17 text-gray-ink flex-1">기준 온도</span>
+            <span className={`${CHIP} bg-fill/14 text-gray-ink`}>준비 중</span>
           </div>
-          {!target && (
-            <div className="border-ink-2/15 two-col:hidden border-t-(length:--hairline) pt-3">
-              <WaterCalendarNotes {...notesProps} />
-            </div>
-          )}
-        </section>
-      </fieldset>
-
-      {!locked && (
-        <>
-          {dropped > 0 && (
-            <div className="rounded-box bg-warn/10 flex flex-col gap-0.5 px-3.5 py-3">
-              <b className="text-17">
-                작기 밖이 되는 관수 기록 {dropped}건은 계산에서 빠져요
-              </b>
-              <span className="text-14 text-ink-2/85">
-                기록은 지우지 않아요. 시작일을 되돌리면 다시 계산에 들어가요.
-              </span>
-            </div>
-          )}
-          <p role="alert" className="text-15 text-warn m-0 px-1 empty:hidden">
-            {error}
-          </p>
-        </>
-      )}
-
-      <div className="flex flex-col gap-1.5">
-        <span className="text-14 text-ink-2/80 px-1 font-bold">
-          더 맞출 수 있는 값
-        </span>
-        <div className="rounded-box bg-card flex min-h-13 items-center gap-2 px-4">
-          <span className="text-17 text-gray-ink flex-1">기준 온도</span>
-          <span className={`${CHIP} bg-fill/14 text-gray-ink`}>준비 중</span>
         </div>
       </div>
+
+      {twoCol && (
+        // PC: 물 소비 달력 전체 (그래프 · 가장 많이 쓰는 때 · 범례 · 말풍선 · 출처). 이 카드만 스크롤을 따라온다
+        <section
+          aria-label="물 소비 달력"
+          className={`rounded-card bg-card two-col:col-start-2 two-col:row-start-1 sticky top-(--settings-top) flex min-w-0 flex-col gap-2 px-5 py-3.5 ${locked ? "opacity-55" : ""}`}
+        >
+          {graphHead}
+          <WaterCalendar {...graphProps} fit chip={false} />
+          {peak}
+          <WaterCalendarNotes {...notesProps} dense />
+        </section>
+      )}
 
       {sheet?.kind === "start" && (
         <StartSheet

@@ -2,7 +2,7 @@ import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 
 import { e2eToday, expect, test } from "./fixtures";
 
-// 「내 농장 설정」 PC 2단 (이슈 #236, 결정 0083) — 스위치 "켬" 서버(3101). 1280 은 레일 + 입력 + 결과, 1024 는 레일 없는 2단,
+// 「농장/작기 설정」 PC 2열 × 2줄 격자 (이슈 #236 → #252, 결정 0083) — 스위치 "켬" 서버(3101). 1280 은 레일 + 격자, 1024 는 레일 없는 격자,
 // 글씨 130% 이상은 휴대폰과 같은 1단 + 탭. 가짜 상태가 전역이라 serial.
 
 test.describe.configure({ mode: "serial" });
@@ -85,8 +85,30 @@ async function open(page: Page, next = SETTINGS) {
 }
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "내 설정" });
-const result = (page: Page) =>
-  page.getByRole("complementary", { name: "설정 결과" });
+const card = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+const CARDS = ["농장 정보", "흙과 뿌리", "올해 작기", "물 소비 달력"] as const;
+const boxes = async (page: Page) => {
+  const out = [];
+  for (const name of CARDS) out.push((await card(page, name).boundingBox())!);
+  const [farm, soil, season, calendar] = out;
+  return { farm, soil, season, calendar };
+};
+/** 카드 넷과 그 안에 따로 스크롤되는 상자가 있으면 그 이름. */
+const innerScrolls = (page: Page) =>
+  page.evaluate((names) => {
+    const found: string[] = [];
+    for (const name of names) {
+      const root = document.querySelector(`section[aria-label="${name}"]`)!;
+      if (root.scrollHeight > root.clientHeight)
+        found.push(`${name} ${root.scrollHeight}>${root.clientHeight}`);
+      for (const el of [root, ...root.querySelectorAll("*")]) {
+        if (/auto|scroll/.test(getComputedStyle(el).overflowY))
+          found.push(`${name} <${el.tagName.toLowerCase()}>`);
+      }
+    }
+    return found;
+  }, CARDS);
 const bar = (page: Page) => page.getByTestId("save-bar");
 const pick = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^${name} 고르기`) });
@@ -106,7 +128,7 @@ async function shot(page: Page, info: TestInfo, name: string, full = false) {
   });
 }
 
-test("1280 첫 화면: 레일 · 두 묶음 · 결과 열이 한 화면, 탭 없음, 결과 카드는 한 번씩, hydration 경고 없음 (캡처)", async ({
+test("1280 첫 화면: 레일 · 카드 넷, 탭 · 결과 열 없음, 카드는 한 번씩, hydration 경고 없음 (캡처)", async ({
   page,
   request,
 }, info) => {
@@ -137,46 +159,193 @@ test("1280 첫 화면: 레일 · 두 묶음 · 결과 열이 한 화면, 탭 없
     await expect(rail(page).getByRole("link", { name })).toBeVisible();
   }
   await expect(page.getByRole("tablist")).toBeHidden();
-  await expect(pick(page, "흙의 종류").first()).toBeVisible();
-  await expect(page.getByTestId("start-headline")).toBeVisible();
-
-  // 결과 열: 물 소비 달력 · 흙과 뿌리 — 각각 한 번만 그리고 접근성 이름도 하나씩
-  await expect(result(page).getByTestId("kc-calendar")).toBeVisible();
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+  for (const name of CARDS) {
+    await expect(card(page, name)).toHaveCount(1);
+    await expect(card(page, name)).toBeVisible();
+  }
   await expect(page.getByTestId("kc-calendar")).toHaveCount(1);
   await expect(page.getByTestId("kc-notes")).toHaveCount(1);
   await expect(
-    page.getByRole("region", { name: "올해 물 소비 그래프" }),
-  ).toHaveCount(1);
-  await expect(
-    result(page).getByRole("region", { name: "흙과 뿌리" }),
-  ).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "흙과 뿌리" })).toHaveCount(1);
-  await expect(result(page).getByTestId("peak-window")).toHaveText(
+    card(page, "물 소비 달력").getByTestId("peak-window"),
+  ).toHaveText(
     `물을 가장 많이 쓰는 때 ${ko(CALC.mid_start)} ~ ${ko(add(CALC.late_start, -1))}`,
   );
-  // 입력 열과 결과 열이 나란히 (결과 열이 오른쪽)
-  const input = await page.getByTestId("start-headline").boundingBox();
-  const graph = await result(page).boundingBox();
-  expect(graph!.x).toBeGreaterThan(input!.x + input!.width);
+  // 흙의 종류는 흙과 뿌리 한 곳에서만, 접는 단추 없음. 작기 시작일 줄 없음 (#252)
+  await expect(pick(page, "흙의 종류")).toHaveCount(1);
+  await expect(
+    card(page, "흙과 뿌리").getByRole("button", { name: /^흙의 종류 고르기/ }),
+  ).toBeVisible();
+  await expect(
+    card(page, "흙과 뿌리").getByRole("button", { name: /^흙과 뿌리/ }),
+  ).toHaveCount(0);
+  await expect(page.getByTestId("bowl-taw")).toHaveText("130톤");
+  await expect(card(page, "흙과 뿌리")).toContainText("25%");
+  await expect(card(page, "흙과 뿌리")).toContainText("0.50");
+  await expect(page.getByText(/올해 작기에서 바꿔요/)).toHaveCount(0);
+  await expect(page.getByText("아직 저장 전")).toHaveCount(0);
   expect(warnings).toEqual([]);
   await shot(page, info, "1280");
+  await shot(page, info, "1280-full", true);
 });
 
-test("결과 열은 스크롤을 따라온다", async ({ page, request }) => {
+for (const [width, height] of [
+  [1280, 800],
+  [1440, 900],
+] as const) {
+  test(`${width}: 2열 × 2줄 — 윗줄은 위 · 아래 끝, 아랫줄은 위 끝이 맞고 칸 안 스크롤이 없다`, async ({
+    page,
+    request,
+  }) => {
+    await seed(request);
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await expect(page.getByTestId("kc-notes")).toBeVisible();
+    const { farm, soil, season, calendar } = await boxes(page);
+    expect(Math.abs(farm.y - soil.y)).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(farm.y + farm.height - (soil.y + soil.height)),
+    ).toBeLessThanOrEqual(2);
+    expect(Math.abs(season.y - calendar.y)).toBeLessThanOrEqual(2);
+    expect(season.y).toBeGreaterThan(farm.y + farm.height);
+    expect(Math.abs(farm.x - season.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(soil.x - calendar.x)).toBeLessThanOrEqual(1);
+    expect(soil.x).toBeGreaterThan(farm.x + farm.width);
+    expect(Math.round(farm.width)).toBe(500);
+    expect(Math.round(season.width)).toBe(500);
+    expect(await innerScrolls(page)).toEqual([]);
+  });
+
+  test(`${width}×${height}: 물 소비 달력만 따라오고, 저장 전 미리보기로 가장 길어져도 저장 바 위에 다 보인다 (캡처)`, async ({
+    page,
+    request,
+  }, info) => {
+    await seed(request);
+    await page.setViewportSize({ width, height });
+    await open(page);
+    // 가장 긴 모양: 시작일 · 단계 일수 · 재배 방식을 모두 바꾼다
+    const next = add(START, 5);
+    if (next.slice(5, 7) !== START.slice(5, 7)) {
+      await card(page, "올해 작기")
+        .getByRole("button", { name: "다음 달" })
+        .click();
+    }
+    await card(page, "올해 작기")
+      .getByRole("button", { name: ko(next), exact: true })
+      .click();
+    await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
+    await card(page, "올해 작기")
+      .getByRole("button", { name: "바꾸기", exact: true })
+      .click();
+    await sheet(page, "재배 방식").getByRole("listitem").nth(1).click();
+    await sheet(page, "재배 방식")
+      .waitFor({ state: "hidden", timeout: 2000 })
+      .catch(() => {});
+    await expect(page.getByTestId("kc-chips")).toBeVisible();
+
+    // 아랫줄이 머리말에 닿고도 100px 더 내린다
+    const top = await page.evaluate(
+      () =>
+        document.querySelector("header")!.getBoundingClientRect().height + 16,
+    );
+    const rowY = await card(page, "올해 작기").evaluate(
+      (el) => el.getBoundingClientRect().top + window.scrollY,
+    );
+    await page.evaluate((y) => window.scrollTo(0, y), rowY - top + 100);
+    await page.waitForTimeout(250);
+    const { soil, season, calendar } = await boxes(page);
+    expect(Math.abs(calendar.y - top)).toBeLessThanOrEqual(2);
+    // 올해 작기 · 흙과 뿌리는 따라오지 않는다
+    expect(season.y).toBeLessThan(calendar.y - 50);
+    expect(soil.y + soil.height).toBeLessThan(calendar.y);
+    const barTop = (await bar(page).boundingBox())!.y;
+    expect(calendar.y + calendar.height).toBeLessThanOrEqual(barTop);
+    expect(await innerScrolls(page)).toEqual([]);
+    await shot(page, info, `sticky-${width}`);
+  });
+}
+
+test("카드 제목 옆 「아직 저장 전」은 바꾼 카드에만, 저장 바 · 진행 부품은 하나", async ({
+  page,
+  request,
+}) => {
   await seed(request);
   await open(page);
-  // 붙는 자리(머리말 바로 아래)에 닿을 만큼 내린 뒤, 더 내려도 그 자리에 있다
-  await page.evaluate(() => window.scrollTo(0, 300));
-  await page.waitForTimeout(200);
-  const before = (await result(page).boundingBox())!.y;
-  await page.evaluate(() => window.scrollTo(0, 900));
-  await page.waitForTimeout(200);
-  const after = (await result(page).boundingBox())!.y;
-  expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
-  await expect(result(page).getByTestId("kc-calendar")).toBeInViewport();
-  // 머리말에 가려지지 않는다
-  const header = (await page.locator("header").boundingBox())!;
-  expect(after).toBeGreaterThanOrEqual(header.y + header.height);
+  const unsaved = (name: string) =>
+    card(page, name).getByText("아직 저장 전", { exact: true });
+
+  await page.getByRole("textbox", { name: "관수 면적" }).fill("4000");
+  await expect(unsaved("농장 정보")).toBeVisible();
+  await expect(unsaved("흙과 뿌리")).toHaveCount(0);
+  await expect(unsaved("올해 작기")).toHaveCount(0);
+
+  await pick(page, "흙의 종류").click();
+  await sheet(page, "흙의 종류")
+    .getByRole("button", { name: /^사양토/ })
+    .click();
+  await expect(unsaved("흙과 뿌리")).toBeVisible();
+
+  await page.getByRole("button", { name: "신초·유과기 하루 늘리기" }).click();
+  await expect(unsaved("올해 작기")).toBeVisible();
+  await expect(unsaved("물 소비 달력")).toHaveCount(0);
+  await expect(bar(page)).toContainText("바뀐 곳 3");
+  await expect(page.getByTestId("save-bar")).toHaveCount(1);
+
+  await bar(page).getByRole("button", { name: "되돌리기" }).click();
+  await expect(page.getByText("아직 저장 전")).toHaveCount(0);
+});
+
+test("계산 반영 중: 진행 부품은 저장 바 자리에 하나", async ({
+  page,
+  request,
+}) => {
+  await request.post(`${FAKE}/farm`, {
+    data: {
+      farm: FARM,
+      season: SEASON,
+      calc: { requested_at: "2026-08-12T00:00:00Z", done_at: null },
+      water: null,
+    },
+  });
+  await open(page);
+  await expect(page.getByTestId("progress-chip")).toHaveCount(1);
+  await expect(bar(page).getByTestId("progress-chip")).toBeVisible();
+});
+
+test("잠긴 미리보기: 로그인 권하기 카드는 격자 위에 한 장", async ({
+  page,
+}) => {
+  await page.goto(`${SETTINGS}?st=101&crop=apple`);
+  await expect(card(page, "물 소비 달력")).toBeVisible();
+  const guest = page.getByRole("region", { name: "로그인 안내" });
+  await expect(guest.filter({ visible: true })).toHaveCount(1);
+  const { farm, soil } = await boxes(page);
+  expect(Math.abs(farm.y - soil.y)).toBeLessThanOrEqual(2);
+  await expect(pick(page, "흙의 종류")).toHaveCount(1);
+  await expect(pick(page, "흙의 종류")).toBeDisabled();
+});
+
+test("등록 화면: 흙의 종류는 흙과 뿌리 한 곳(기본 양토), 윗줄 두 카드만", async ({
+  page,
+}, info) => {
+  await open(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "농장 등록" }),
+  ).toBeVisible();
+  await expect(pick(page, "흙의 종류")).toHaveCount(1);
+  await expect(
+    card(page, "흙과 뿌리").getByRole("button", {
+      name: "흙의 종류 고르기: 양토",
+    }),
+  ).toBeVisible();
+  await expect(card(page, "올해 작기")).toHaveCount(0);
+  const farm = (await card(page, "농장 정보").boundingBox())!;
+  const soil = (await card(page, "흙과 뿌리").boundingBox())!;
+  expect(Math.abs(farm.y - soil.y)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(farm.y + farm.height - (soil.y + soil.height)),
+  ).toBeLessThanOrEqual(2);
+  await shot(page, info, "register", true);
 });
 
 test("시작일은 카드 안 달력에서 바로 고르고, 저장 바 「바뀐 곳」, [되돌리기] 는 저장된 값으로", async ({
@@ -188,7 +357,7 @@ test("시작일은 카드 안 달력에서 바로 고르고, 저장 바 「바�
   await expect(
     bar(page).getByRole("button", { name: "되돌리기" }),
   ).toBeDisabled();
-  const season = page.getByRole("region", { name: "올해 작기" });
+  const season = card(page, "올해 작기");
   const next = add(START, 5);
   if (next.slice(5, 7) !== START.slice(5, 7)) {
     await season.getByRole("button", { name: "다음 달" }).click();
@@ -217,7 +386,7 @@ test("두 묶음을 고치고 저장 한 번: 밭 · 흙 → 올해 작기, 화�
 }) => {
   await seed(request);
   await open(page);
-  await pick(page, "흙의 종류").first().click();
+  await pick(page, "흙의 종류").click();
   await page
     .getByRole("dialog", { name: "흙의 종류", exact: true })
     .getByRole("button", { name: /^사양토/ })
@@ -245,31 +414,45 @@ test("1024: 레일 없이 입력 + 결과 2단 (캡처)", async ({
   await page.setViewportSize({ width: 1024, height: 800 });
   await open(page);
   await expect(rail(page)).toBeHidden();
-  await expect(result(page).getByTestId("kc-calendar")).toBeVisible();
+  await expect(card(page, "물 소비 달력")).toBeVisible();
   await expect(page.getByRole("tablist")).toBeHidden();
+  const { farm, soil, season, calendar } = await boxes(page);
+  expect(Math.abs(farm.y - soil.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(season.y - calendar.y)).toBeLessThanOrEqual(2);
+  expect(await innerScrolls(page)).toEqual([]);
   await shot(page, info, "1024");
 });
 
-for (const theme of ["light", "dark"] as const) {
-  test(`${theme} · 글씨 150%: 2단을 접고 1단 + 탭, 넘침 없음 (캡처)`, async ({
+for (const [theme, step, percent] of [
+  ["light", "xlarge", 130],
+  ["light", "xxlarge", 150],
+  ["dark", "xxlarge", 150],
+] as const) {
+  test(`${theme} · 글씨 ${percent}: 2단을 접고 1단 + 탭, 넘침 없음 (캡처)`, async ({
     page,
     request,
   }, info) => {
     await seed(request);
     await page.emulateMedia({ colorScheme: theme });
-    await page.addInitScript(() => {
+    await page.addInitScript((s) => {
       localStorage.setItem(
         "cropmon-font-scale",
-        JSON.stringify({ v: 1, step: "xxlarge", follow: false }),
+        JSON.stringify({ v: 1, step: s, follow: false }),
       );
-    });
+    }, step);
     await open(page);
     await expect(page.getByRole("tablist")).toBeVisible();
-    await expect(result(page)).toBeHidden();
+    await expect(card(page, "흙과 뿌리")).toBeVisible();
+    // 1단: 농장 정보 아래에 흙과 뿌리
+    const farm = (await card(page, "농장 정보").boundingBox())!;
+    const soil = (await card(page, "흙과 뿌리").boundingBox())!;
+    expect(soil.y).toBeGreaterThanOrEqual(farm.y + farm.height);
+    await expect(pick(page, "흙의 종류")).toHaveCount(1);
+    await shot(page, info, `${theme}-${percent}-field`, true);
     await expect(page.getByTestId("kc-calendar")).toHaveCount(1);
     await page.getByRole("tab", { name: /^올해 작기/ }).click();
     await expect(page.getByTestId("kc-calendar")).toBeVisible();
-    await shot(page, info, `${theme}-150`);
+    await shot(page, info, `${theme}-${percent}`);
   });
 }
 
@@ -277,6 +460,7 @@ test("다크 1280 (캡처)", async ({ page, request }, info) => {
   await seed(request);
   await page.emulateMedia({ colorScheme: "dark" });
   await open(page);
-  await expect(result(page).getByTestId("kc-calendar")).toBeVisible();
+  await expect(card(page, "물 소비 달력")).toBeVisible();
   await shot(page, info, "dark-1280");
+  await shot(page, info, "dark-1280-full", true);
 });

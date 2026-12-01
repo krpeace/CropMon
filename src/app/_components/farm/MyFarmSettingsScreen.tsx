@@ -48,7 +48,8 @@ const NO_FIELD: FieldReport = { items: [], seasonChanged: false, ready: false };
  * 탭 둘(밭 · 흙 / 올해 작기, 바꾼 탭 옆 주황 점) · 아래 고정 저장 바 하나(「바뀐 곳 n · 항목」 + [저장]).
  * 저장 한 번에 `/auth/farm` → `/auth/farm/crop` 을 차례로 부르고(바뀐 쪽만), **저장 뒤 이 화면에 머문다**.
  * 두 칸은 늘 그려 두고 고른 탭만 보인다 — 탭을 오가도 고친 값이 남는다.
- * PC 2단(#236): 1280 이상 왼쪽 레일 + 입력 + 결과 열(따라옴), 1024 ~ 1279 레일 없는 2단, 글씨 130% 이상은 1단 + 탭. 저장 바에 [되돌리기].
+ * PC(#236 → #252): 2열 × 2줄 격자 — 농장 정보 | 흙과 뿌리, 올해 작기 | 물 소비 달력(이 카드만 따라옴, 칸 안 스크롤 없음).
+ * 1280 이상은 왼쪽 레일, 1024 ~ 1279 는 레일 없이, 글씨 130% 이상은 1단 + 탭. 저장 바에 [되돌리기].
  */
 export function MyFarmSettingsScreen({
   farm,
@@ -69,9 +70,6 @@ export function MyFarmSettingsScreen({
   const [season, setSeason] = useState<string[]>([]);
   const [seasonKey, setSeasonKey] = useState(0);
   const [saving, setSaving] = useState(false);
-  // PC 2단 결과 열의 두 자리 (물 소비 달력 · 흙과 뿌리를 각 칸이 옮겨 그린다)
-  const [graphEl, setGraphEl] = useState<HTMLElement | null>(null);
-  const [bowlEl, setBowlEl] = useState<HTMLElement | null>(null);
   const fieldRef = useRef<PanelHandle>(null);
   const seasonRef = useRef<PanelHandle>(null);
   const seasonItems = useRef<string[]>([]);
@@ -83,20 +81,10 @@ export function MyFarmSettingsScreen({
       ? crop.curve !== null
       : farm.farmValue !== null;
   const { stalled } = useSettingsCalcRefresh(farm.calcPhase, hasValue);
-  // 진행 부품 (#239): 휴대폰은 저장 바 자리(작게), PC 2단은 결과 열(가운데). 화면에 하나만 보이게 CSS 로 가른다
+  // 진행 부품 (#239): 이 화면에서는 저장 바 자리(작게) 하나 (#252)
   const shown = useShownPhase(registering ? null : farm.calcPhase);
   const { canPromise } = useNotices();
-  const chip = (size: "s" | "m") =>
-    shown && (
-      <ProgressChip
-        size={size}
-        phase={shown}
-        times={farm.calcTimes}
-        stalled={stalled}
-        closeHint={canPromise}
-      />
-    );
-  // 저장 바의 끝 · 실패 칩은 잠시 뒤 평소 글로 (PC 결과 열 · 물 화면은 자리를 막지 않아 그대로, #240)
+  // 저장 바의 끝 · 실패 칩은 잠시 뒤 평소 글로 (물 화면은 자리를 막지 않아 그대로, #240)
   const resultKey =
     shown === "ok" || shown === "failed"
       ? `${shown}|${farm.calcTimes?.requestedAt ?? ""}`
@@ -109,7 +97,7 @@ export function MyFarmSettingsScreen({
   }, [resultKey]);
   const barExpired = resultKey !== null && expiredKey === resultKey;
 
-  // PC 2단: 레일 · 결과 열이 붙는 자리 = 화면 위 머리말(높이가 지역 줄 따라 바뀜) 바로 아래
+  // PC 2단: 레일 · 물 소비 달력이 붙는 자리 = 화면 위 머리말(높이가 지역 줄 따라 바뀜) 바로 아래
   const [top, setTop] = useState(200);
   useEffect(() => {
     const header = document.querySelector("header");
@@ -174,8 +162,15 @@ export function MyFarmSettingsScreen({
     refreshNotices(); // 벨의 모래시계 · 알림 센터의 진행 카드 (#240)
   };
 
-  const barChip =
-    !saving && items.length === 0 && !barExpired ? chip("s") : null;
+  const barChip = !saving && items.length === 0 && !barExpired && shown && (
+    <ProgressChip
+      size="s"
+      phase={shown}
+      times={farm.calcTimes}
+      stalled={stalled}
+      closeHint={canPromise}
+    />
+  );
   const text = saving
     ? "저장하고 있어요"
     : registering
@@ -193,25 +188,17 @@ export function MyFarmSettingsScreen({
     fieldRef.current?.revert();
     seasonRef.current?.revert();
   };
-  // PC 레일 · 탭: 2단에서는 두 묶음이 함께 보이므로 그 묶음으로 스크롤한다 (1단은 탭을 바꾼다)
-  const go = (t: SettingsTab) => {
-    setTab(t);
-    document
-      .getElementById(`panel-${t}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
     <div
       style={{ "--settings-top": `${top}px` } as CSSProperties}
-      className="desktop:max-w-150 two-col:max-w-none two-col:grid two-col:grid-cols-[500px_minmax(0,1fr)] two-col:wide:grid-cols-[224px_500px_minmax(0,1fr)] two-col:items-start two-col:gap-7 mx-auto flex w-full flex-col gap-3 pb-28"
+      className="desktop:max-w-150 two-col:max-w-none two-col:grid two-col:grid-cols-[minmax(0,1fr)] two-col:wide:grid-cols-[224px_minmax(0,1fr)] two-col:items-start two-col:gap-7 mx-auto flex w-full flex-col gap-3 pb-28"
     >
       {/* PC 1280 이상: 왼쪽 레일 (#236) */}
       <div className="two-col:wide:block two-col:wide:sticky top-(--settings-top) hidden self-start pt-1">
         <SettingsRail />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="two-col:gap-4 flex min-w-0 flex-col gap-3">
         <h1 className="text-24 m-0 pt-1 font-bold">
           {registering ? "농장 등록" : FARM_SETTINGS_NAME}
         </h1>
@@ -253,27 +240,21 @@ export function MyFarmSettingsScreen({
           </div>
         )}
 
-        {/* 1단은 고른 탭만, 2단은 두 묶음을 이어서 보인다 */}
+        {/* 1단은 고른 탭만, 2단은 두 묶음이 격자의 윗줄 · 아랫줄이다 */}
         <div
           id="panel-field"
           role={showTabs ? "tabpanel" : undefined}
           aria-labelledby={showTabs ? "tab-field" : undefined}
-          className={`scroll-mt-(--settings-top) ${tab !== "field" ? "one-col:hidden" : ""}`}
+          className={tab !== "field" ? "one-col:hidden" : ""}
         >
-          <FieldPanel
-            view={farm}
-            onReport={onField}
-            onOpenSeason={() => go("season")}
-            handleRef={fieldRef}
-            resultEl={bowlEl}
-          />
+          <FieldPanel view={farm} onReport={onField} handleRef={fieldRef} />
         </div>
         {showTabs && (
           <div
             id="panel-season"
             role="tabpanel"
             aria-labelledby="tab-season"
-            className={`scroll-mt-(--settings-top) ${tab !== "season" ? "one-col:hidden" : ""}`}
+            className={tab !== "season" ? "one-col:hidden" : ""}
           >
             <SeasonPanel
               key={seasonKey}
@@ -281,21 +262,10 @@ export function MyFarmSettingsScreen({
               lockedNote={switched ? SEASON_LOCKED_NOTE : null}
               onReport={onSeason}
               handleRef={seasonRef}
-              resultEl={graphEl}
             />
           </div>
         )}
       </div>
-
-      {/* PC 2단: 결과 열 — 스크롤을 따라온다. 카드는 각 칸이 옮겨 그린다 (#236) */}
-      <aside
-        aria-label="설정 결과"
-        className="two-col:flex sticky top-(--settings-top) hidden max-h-[calc(100dvh-var(--settings-top)-92px)] min-w-0 flex-col gap-3.5 self-start overflow-y-auto pt-11"
-      >
-        <div ref={setGraphEl} className="empty:hidden" />
-        <div ref={setBowlEl} className="empty:hidden" />
-        {chip("m")}
-      </aside>
 
       {!locked && (
         <div
@@ -305,15 +275,9 @@ export function MyFarmSettingsScreen({
         >
           <div className="desktop:max-w-150 two-col:max-w-(--page-max) two-col:min-h-19 two-col:items-center two-col:px-(--page-gutter) two-col:wide:pl-[calc(var(--page-gutter)+252px)] two-col:pt-0 mx-auto flex min-h-21 items-start gap-2.5 px-4 pt-3">
             {barChip ? (
-              <>
-                {/* 휴대폰: 저장 바 자리에 진행 부품 · PC 2단: 결과 열에 있으므로 바에는 글자만 */}
-                <span className="one-col:flex hidden min-w-0 flex-1 pt-0.5">
-                  {barChip}
-                </span>
-                <span className="text-16 two-col:block hidden min-w-0 flex-1 font-bold">
-                  {text}
-                </span>
-              </>
+              <span className="two-col:pt-0 flex min-w-0 flex-1 pt-0.5">
+                {barChip}
+              </span>
             ) : (
               <span
                 role="status"

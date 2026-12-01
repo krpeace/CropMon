@@ -69,10 +69,7 @@ const sheet = (page: Page, name: string) =>
 const soilRoot = (page: Page) =>
   page.getByRole("region", { name: "흙과 뿌리" });
 const bowl = (page: Page) => page.getByTestId("bowl");
-const openBowl = (page: Page) =>
-  soilRoot(page)
-    .getByRole("button", { name: /^흙과 뿌리/ })
-    .click();
+const bowlTaw = (page: Page) => page.getByTestId("bowl-taw");
 
 async function findAddress(page: Page, query: string) {
   await page.getByRole("textbox", { name: "주소" }).fill(query);
@@ -124,10 +121,11 @@ test("비회원: 로그인으로 보내지 않고 잠긴 미리보기 — 칸은
   await expect(page.getByRole("textbox", { name: "관수 면적" })).toBeDisabled();
   await expect(saveButton(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^지점/ })).toHaveCount(0);
-  await expect(page.getByTestId("bowl-summary")).toHaveText("130톤");
+  // 흙과 뿌리는 늘 펼쳐 있고, 흙의 종류는 거기 한 곳 (#252)
+  await expect(bowlTaw(page)).toHaveText("130톤");
+  await expect(pick(page, "흙의 종류")).toHaveCount(1);
   await shot(page, info, "guest");
 
-  await openBowl(page);
   await expect(bowl(page)).toContainText(
     /사과 기본값 기준 · \d{1,2}월 \d{1,2}일 계산이에요/,
   );
@@ -181,9 +179,13 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
     /가까운 관측 지점 · 춘천 101 \(\d+\.\d\skm\)/,
   );
   await expect(saveButton(page, "농장 등록")).toBeEnabled();
-  await expect(page.getByTestId("bowl-summary")).toHaveText("130톤");
+  await expect(bowlTaw(page)).toHaveText("130톤");
+  // 등록 화면도 흙의 종류는 흙과 뿌리 한 곳, 기본 양토 (#252)
+  await expect(pick(page, "흙의 종류")).toHaveCount(1);
+  await expect(
+    soilRoot(page).getByRole("button", { name: "흙의 종류 고르기: 양토" }),
+  ).toBeVisible();
 
-  await openBowl(page);
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
   await expect(bowl(page)).toContainText("관수 시작점 65톤");
   // 기본 조건 값의 계산 날짜 = 물 화면의 '갱신'과 같은 그 지점의 최근 회차 (프로젝트 규칙 6)
@@ -195,7 +197,7 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
   await expect(soilRoot(page)).toContainText("0.50");
 
   // 다른 흙을 고르면 흐리게 — 새 숫자를 만들지 않는다
-  await pick(page, "흙의 종류").first().click();
+  await pick(page, "흙의 종류").click();
   const soil = sheet(page, "흙의 종류");
   await expect(soil.getByRole("listitem")).toHaveCount(13);
   await expect(soil).toContainText("모르면 양토로 두세요.");
@@ -319,14 +321,10 @@ test("등록 뒤: 내 농장 값 · 내 밭 전체 톤, 바꾼 것이 없으면 
   await openSettings(page);
   await expect(heading(page, "농장/작기 설정")).toBeVisible();
   await expect(page.getByText("필수")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", {
-      name: "작기 시작일 4월 1일 · 올해 작기에서 바꿔요 ›",
-    }),
-  ).toBeVisible();
+  await expect(page.getByText(/올해 작기에서 바꿔요/)).toHaveCount(0);
+  await expect(pick(page, "흙의 종류")).toHaveCount(1);
   await expect(saveButton(page)).toBeDisabled();
 
-  await openBowl(page);
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
   await expect(bowl(page)).toContainText("104톤");
   await expect(bowl(page)).toContainText("내 밭 전체 (3,300㎡) 343.2톤");
@@ -376,7 +374,6 @@ test("작형과 뿌리 깊이를 함께 바꾸면 두 번에 나눠 저장해 �
   await sheet(page, "작목 · 작형")
     .getByRole("button", { name: "고랭지배추" })
     .click();
-  await openBowl(page);
   await soilRoot(page)
     .getByRole("button", { name: /^뿌리 깊이 고르기/ })
     .click();
@@ -398,7 +395,6 @@ test("작형과 뿌리 깊이를 함께 바꾸면 두 번에 나눠 저장해 �
     ["zr_m"],
   ]);
   await openSettings(page);
-  await openBowl(page);
   await expect(soilRoot(page)).toContainText("0.3 m");
 });
 
@@ -412,8 +408,7 @@ test("계산 반영 중 · 농장 값이 아직 없으면 기본 조건 값으�
     calc: { requested_at: "2026-08-12T00:00:00Z", done_at: null },
   });
   await openSettings(page);
-  await expect(page.getByTestId("bowl-summary")).toHaveText("—");
-  await openBowl(page);
+  await expect(bowlTaw(page)).toHaveCount(0);
   await expect(soilRoot(page)).toContainText("계산 반영 중");
   // 진행(흐른 시간)은 저장 바의 진행 부품 하나가 그린다 (#239)
   await expect(
@@ -435,11 +430,11 @@ const CALC_DONE = {
   done_at: "2026-08-12T00:03:00Z",
   result: "ok",
 };
-/** 흙과 뿌리 접힌 줄 · 알약은 「계산 반영 중」만 — 걸리는 시간 · 진행은 저장 바의 진행 부품 (#239). */
-const PENDING_LINE = "계산 반영 중";
-const subtitle = (page: Page) => page.getByTestId("bowl-subtitle");
+/** 흙과 뿌리 알약은 「계산 반영 중」만 — 걸리는 시간 · 진행은 저장 바의 진행 부품 (#239). */
+const pendingPill = (page: Page) =>
+  soilRoot(page).getByText("계산 반영 중", { exact: true });
 
-test("반영 중 → 끝남: 접힌 줄 · 알약에 걸리는 시간(한 곳씩), 새로 고침 없이 바뀌고 알림 한 번, 고르던 값은 남는다", async ({
+test("반영 중 → 끝남: 알약 하나, 새로 고침 없이 바뀌고 알림 한 번, 고르던 값은 남는다", async ({
   page,
   request,
 }, info) => {
@@ -449,14 +444,8 @@ test("반영 중 → 끝남: 접힌 줄 · 알약에 걸리는 시간(한 곳씩
   const asked = watchCalc(page);
   await openSettings(page);
 
-  await expect(subtitle(page)).toHaveText(PENDING_LINE);
-  await shot(page, info, "calc-pending-folded");
-  await openBowl(page);
-  await expect(subtitle(page)).toHaveText("토양수분 최대 저장량 (1,000㎡당)");
-  await expect(
-    soilRoot(page).getByText("계산 반영 중", { exact: true }),
-  ).toHaveCount(1);
-  await shot(page, info, "calc-pending-open");
+  await expect(pendingPill(page)).toHaveCount(1);
+  await shot(page, info, "calc-pending");
 
   // 저장 전에 고르던 값
   const name = page.getByRole("textbox", { name: "농장 이름 (안 써도 돼요)" });
@@ -494,13 +483,13 @@ test("반영 중 → 실패: 알림 한 번", async ({ page, request }) => {
   await page.clock.install({ time: Date.now() });
   await recordToasts(page);
   await openSettings(page);
-  await expect(subtitle(page)).toHaveText(PENDING_LINE);
+  await expect(pendingPill(page)).toHaveCount(1);
   await seed(request, { calc: { ...CALC_DONE, result: "failed" } });
   await page.clock.runFor(31_000);
   await expect
     .poll(() => calcToasts(page))
     .toEqual(["계산하지 못했어요. 설정은 저장돼 있어요"]);
-  await expect(subtitle(page)).toHaveText("토양수분 최대 저장량 (1,000㎡당)");
+  await expect(pendingPill(page)).toHaveCount(0);
 });
 
 test("반영 중이 아닌 회원 · 비회원은 계산 상태를 묻지 않고, 알림도 없다", async ({
@@ -517,7 +506,7 @@ test("반영 중이 아닌 회원 · 비회원은 계산 상태를 묻지 않고
   await recordToasts(page);
   const asked = watchCalc(page);
   await openSettings(page);
-  await expect(page.getByTestId("bowl-summary")).toHaveText("104톤");
+  await expect(bowlTaw(page)).toHaveText("104톤");
   await page.clock.runFor(120_000);
   expect(asked).toEqual([]);
   expect(await calcToasts(page)).toEqual([]);
@@ -538,7 +527,7 @@ test("반영 중이 아닌 회원 · 비회원은 계산 상태를 묻지 않고
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}-150: 반영 중 접힌 줄 · 두 줄 알약이 넘치지 않는다 (캡처)`, async ({
+  test(`${theme}-150: 반영 중 알약이 넘치지 않는다 (캡처)`, async ({
     page,
     request,
   }, info) => {
@@ -555,10 +544,8 @@ for (const theme of ["light", "dark"] as const) {
       );
     });
     await openSettings(page);
-    await shot(page, info, `calc-folded-${theme}-150`);
-    await openBowl(page);
     // 알약은 물그릇 상자 안에 들어간다
-    const pill = soilRoot(page).getByText("계산 반영 중", { exact: true });
+    const pill = pendingPill(page);
     const box = (await bowl(page).boundingBox())!;
     const inner = (await pill.boundingBox())!;
     expect(inner.x).toBeGreaterThanOrEqual(box.x - 0.5);
@@ -643,7 +630,7 @@ test("사용자 메뉴 '내 농장 설정'은 지금 화면을 from 으로 싣�
 for (const theme of ["light", "dark"] as const) {
   for (const step of ["normal", "xxlarge"] as const) {
     const name = `${theme}-${step === "normal" ? 100 : 150}`;
-    test(`${name}: 등록 뒤 화면 · 펼친 흙과 뿌리 · 시트가 가로로 넘치지 않는다 (캡처)`, async ({
+    test(`${name}: 등록 뒤 화면 · 흙과 뿌리 · 시트가 가로로 넘치지 않는다 (캡처)`, async ({
       page,
       request,
     }, info) => {
@@ -659,7 +646,6 @@ for (const theme of ["light", "dark"] as const) {
         );
       }, step);
       await openSettings(page);
-      await openBowl(page);
       await shot(page, info, `matrix-${name}`);
       await pick(page, "관수 방법").click();
       await expect(sheet(page, "관수 방법")).toBeVisible();
