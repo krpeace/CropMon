@@ -18,6 +18,7 @@ import {
   distanceText,
   type FarmInput,
   FURROW_HINT,
+  IRRIGATION_FOOTNOTE,
   nearestFarmStations,
   parseArea,
   pyeongToM2,
@@ -29,18 +30,16 @@ import { FARM_STATIONS, type FarmSettingsView } from "@/services/farm-view";
 import { refreshFarmContext } from "../../shell/farm-context-store";
 import { CardHead } from "../CardHead";
 import { GuestCard } from "../GuestCard";
+import { Chooser } from "../inline-open";
 import { AddressField } from "./AddressField";
-import { PickButton } from "./PickButton";
 import {
-  IrrigationSheet,
-  RootDepthSheet,
-  SeasonSheet,
-  SoilSheet,
-  StationSheet,
-} from "./sheets";
+  cropChoices,
+  efficiencyText,
+  irrigationChoices,
+  patchOf,
+} from "./choices";
+import { StationSheet } from "./sheets";
 import { SoilRootCard } from "./SoilRootCard";
-
-type SheetName = "station" | "season" | "soil" | "irrigation" | "root";
 
 const SAVE_ERROR: Record<number, string> = {
   401: "로그인이 풀렸어요. 다시 로그인해 주세요.",
@@ -92,7 +91,7 @@ export function FieldPanel({
       ? areaText(view.draft.areaM2, view.draft.areaUnit)
       : "",
   );
-  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const [stationOpen, setStationOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const patch = (p: Partial<FarmInput>) => {
@@ -102,9 +101,8 @@ export function FieldPanel({
   const pick = (p: Partial<FarmInput>) => {
     // 작물 공통은 뿌리 깊이를 고르지 않는다 — 빈칸으로 저장 (DB 검사 · 물그릇 표는 0.5 m 줄만, #238)
     patch(p.cropId === "common" ? { ...p, zrM: null } : p);
-    setSheet(null);
+    setStationOpen(false);
   };
-  const sheetProps = { input, onPick: pick, onClose: () => setSheet(null) };
 
   const typeArea = (text: string, unit: AreaUnit = input.areaUnit) => {
     setAreaDraft(text);
@@ -138,7 +136,6 @@ export function FieldPanel({
   const method = dictionary.methods.find(
     (m) => m.code === input.irrigationMethod,
   );
-  const cropZr = dictionary.crops[input.cropId]?.zrM;
 
   // 물그릇 값 표 (#238): 작물 · 흙 · 뿌리 깊이(빈칸이면 작물 기본, 작물 공통은 0.5 m)의 줄 — 값은 DB 그대로
   const lookupOf = (i: FarmInput | null) => {
@@ -185,6 +182,9 @@ export function FieldPanel({
             ? saved
             : input;
 
+  const crops = cropChoices(input, dictionary);
+  const methods = irrigationChoices(input, dictionary);
+
   const complete = validateFarmInput(named(input)).ok;
   const changed =
     saved === null ||
@@ -229,7 +229,7 @@ export function FieldPanel({
             ? areaText(view.draft.areaM2, view.draft.areaUnit)
             : "",
         );
-        setSheet(null);
+        setStationOpen(false);
         setError(null);
       },
     }),
@@ -287,7 +287,7 @@ export function FieldPanel({
               {!locked && (
                 <button
                   type="button"
-                  onClick={() => setSheet("station")}
+                  onClick={() => setStationOpen(true)}
                   className="text-brand-ink fh-44 cursor-pointer font-bold"
                 >
                   {station ? "지점 바꾸기" : "지점 고르기"}
@@ -297,10 +297,11 @@ export function FieldPanel({
           </Field>
 
           <Field label="작목 · 작형" required={required}>
-            <PickButton
+            <Chooser
               name="작목 · 작형"
               value={cropLabel}
-              onClick={() => setSheet("season")}
+              options={crops}
+              onPick={(key) => pick(patchOf(crops, key))}
             />
             {mode === "register" && (
               <Hint>
@@ -345,10 +346,13 @@ export function FieldPanel({
           </Field>
 
           <Field label="관수 방법">
-            <PickButton
+            <Chooser
               name="관수 방법"
               value={method?.name ?? input.irrigationMethod}
-              onClick={() => setSheet("irrigation")}
+              right={method && efficiencyText(method.efficiency)}
+              foot={IRRIGATION_FOOTNOTE}
+              options={methods}
+              onPick={(key) => pick(patchOf(methods, key))}
             />
             {input.irrigationMethod === "furrow" && <Hint>{FURROW_HINT}</Hint>}
           </Field>
@@ -399,28 +403,20 @@ export function FieldPanel({
           dictionary={dictionary}
           farmAreaM2={saved && input.areaM2 > 0 ? input.areaM2 : null}
           locked={locked}
-          onPickSoil={() => setSheet("soil")}
-          onPickRoot={() => setSheet("root")}
+          onPick={pick}
           onReset={() =>
             patch({ soilCode: "loam", soilSource: "default", zrM: null })
           }
         />
       </div>
 
-      {sheet === "station" && (
-        <StationSheet {...sheetProps} stations={FARM_STATIONS} />
-      )}
-      {sheet === "season" && (
-        <SeasonSheet {...sheetProps} dictionary={dictionary} />
-      )}
-      {sheet === "soil" && (
-        <SoilSheet {...sheetProps} dictionary={dictionary} />
-      )}
-      {sheet === "irrigation" && (
-        <IrrigationSheet {...sheetProps} dictionary={dictionary} />
-      )}
-      {sheet === "root" && cropZr !== undefined && (
-        <RootDepthSheet {...sheetProps} cropZr={cropZr} />
+      {stationOpen && (
+        <StationSheet
+          input={input}
+          stations={FARM_STATIONS}
+          onPick={pick}
+          onClose={() => setStationOpen(false)}
+        />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import {
   daysInMonth,
@@ -15,7 +15,7 @@ import { PickerSheet } from "../settings/PickerSheet";
 const pad = (n: number) => String(n).padStart(2, "0");
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 const NAV =
-  "bg-tile text-brand-ink text-20 flex size-11 flex-none cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-default disabled:opacity-35";
+  "bg-fill/12 text-brand-ink text-20 flex size-11 flex-none cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-default disabled:opacity-35";
 
 type PickerProps = {
   yearlyMmdd: string | null;
@@ -30,7 +30,7 @@ type PickerProps = {
 /**
  * 시작일 달력 본문 (이슈 #235 · #236): 한 달 날짜(앞 달 / 다음 달, 요일 자리) · 올해만/매년.
  * - `confirm`(시트): 날을 눌러도 닫히지 않고 [○월 ○일로 고르기] 로 정한다.
- * - `live`(PC 카드 안, #236): 날을 누르거나 올해만/매년을 바꾸면 바로 `onPick` — 저장 전 값이 된다.
+ * - `live`(「올해 작기」의 시작일 칸 안, #236 → #253): 날을 누르거나 올해만/매년을 바꾸면 바로 `onPick` — 저장 전 값이 된다.
  * 2월은 28일까지다(연도를 받지 않는 "MM-DD"). 범위(기본 ±60일)는 저장할 때 DB 가 검사한다.
  */
 export function StartPicker({
@@ -180,20 +180,17 @@ export function StartPicker({
 
 /**
  * 올해 작기 시작일 시트 — **한 시트** (이슈 #235, 시안 v0.4.8 13절. 예전 #219 의 ① 달 → ② 날 두 단계를 합침):
- * 제목 · (있으면) 작은 그래프 · 시작일 달력(`StartPicker` confirm). 물 화면 확인 줄도 이 시트를 쓴다(오늘까지만).
+ * 제목 · 시작일 달력(`StartPicker` confirm). **물 화면의 시작일 확인 줄만** 쓴다(오늘까지만) — 농장/작기 설정은 그 자리에서 펼친다(#253).
  */
 export function StartSheet({
   cropName,
   startEvent,
-  graph,
   onPick,
   onClose,
   ...picker
 }: PickerProps & {
   cropName: string;
   startEvent: string;
-  /** 시트 위의 작은 물 소비 달력. */
-  graph?: ReactNode;
   onPick: (choice: StartChoice) => void;
   onClose: () => void;
 }) {
@@ -207,7 +204,6 @@ export function StartSheet({
         {topicParticle(cropName)} {startEvent}부터 작기를 세요
         {yearly && ` · 매년 기본 ${yearly}`}
       </p>
-      {graph && <div className="rounded-box bg-tile mb-2 p-2">{graph}</div>}
       <StartPicker {...picker} mode="confirm" onPick={onPick} />
     </PickerSheet>
   );

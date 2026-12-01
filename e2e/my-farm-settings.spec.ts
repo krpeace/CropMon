@@ -1,4 +1,9 @@
-import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
+import type {
+  APIRequestContext,
+  Locator,
+  Page,
+  TestInfo,
+} from "@playwright/test";
 
 import { e2eToday, expect, test } from "./fixtures";
 
@@ -88,6 +93,13 @@ const tab = (page: Page, name: "농장" | "올해 작기") =>
 const bar = (page: Page) => page.getByTestId("save-bar");
 const saveButton = (page: Page, name = "저장") =>
   bar(page).getByRole("button", { name, exact: true });
+/** 「펼침 선택」의 목록 (#253). */
+const choices = (page: Page, name: string) =>
+  page.getByRole("listbox", { name, exact: true });
+/** 시작일 칸을 눌러 그 자리에서 펼치는 달력 (#253). */
+const startPanel = (page: Page) => page.getByTestId("start-panel");
+const startToggle = (page: Page) =>
+  page.getByRole("button", { name: /^올해 (시작|심은 날) / });
 const sheet = (page: Page, name: string) =>
   page.getByRole("dialog", { name, exact: true });
 const pick = (page: Page, name: string) =>
@@ -151,9 +163,9 @@ test("두 탭을 오가며 고치고 저장 한 번: 밭 · 흙 → 올해 작�
 }, info) => {
   await seed(request);
   await open(page);
-  await pick(page, "흙의 종류").first().click();
-  await sheet(page, "흙의 종류")
-    .getByRole("button", { name: /^사양토/ })
+  await pick(page, "흙의 종류").click();
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
     .click();
   await expect(tab(page, "농장").getByTestId("tab-dot")).toBeVisible();
   await expect(bar(page)).toContainText("바뀐 곳 1 · 흙의 종류");
@@ -189,8 +201,8 @@ test("작목을 바꾸면 올해 작기에서 고친 값을 지웠다고 한 번
 
   await tab(page, "농장").click();
   await pick(page, "작목 · 작형").click();
-  await sheet(page, "작목 · 작형")
-    .getByRole("button", { name: "고랭지배추" })
+  await choices(page, "작목 · 작형")
+    .getByRole("option", { name: "고랭지배추" })
     .click();
   await expect(page.getByTestId("toast")).toHaveText(
     "올해 작기에서 고친 값은 작목을 바꿔서 지웠어요",
@@ -227,18 +239,17 @@ test("올해 작기 저장만 실패하면 밭 · 흙은 저장했다고 알리�
   });
   await open(page);
   await pick(page, "관수 방법").click();
-  await sheet(page, "관수 방법")
-    .getByRole("button", { name: /^스프링클러/ })
+  await choices(page, "관수 방법")
+    .getByRole("option", { name: /^스프링클러/ })
     .click();
   await tab(page, "올해 작기").click();
-  await page.getByRole("button", { name: /^올해 시작 / }).click();
-  const s = sheet(page, "올해 작기 시작일");
+  await startToggle(page).click();
+  const s = startPanel(page);
   const next = add(START, 5);
   if (next.slice(5, 7) !== START.slice(5, 7)) {
     await s.getByRole("button", { name: "다음 달" }).click();
   }
   await s.getByRole("button", { name: ko(next), exact: true }).click();
-  await s.getByRole("button", { name: `${ko(next)}로 고르기` }).click();
   await expect(bar(page)).toContainText("바뀐 곳 2 · 관수 방법, 시작일");
 
   await saveButton(page).click();
@@ -251,6 +262,8 @@ test("올해 작기 저장만 실패하면 밭 · 흙은 저장했다고 알리�
     ),
   ).toBeVisible();
   await expect(bar(page)).toContainText("바뀐 곳 1 · 시작일");
+  // 저장에 실패하면 달력은 열어 둔다
+  await expect(startPanel(page)).toBeVisible();
   expect((await fake(request)).writes.map((w) => w.method)).toEqual([
     "PATCH",
     "RPC",
@@ -302,7 +315,7 @@ test("비회원: 두 탭 모두 잠긴 미리보기 · 로그인 권하기, 저�
 }, info) => {
   await page.goto("/farm/settings?st=101&crop=apple");
   await expect(page.getByRole("region", { name: "로그인 안내" })).toBeVisible();
-  await expect(pick(page, "흙의 종류").first()).toBeDisabled();
+  await expect(pick(page, "흙의 종류")).toBeDisabled();
   await expect(bar(page)).toHaveCount(0);
   await tab(page, "올해 작기").click();
   await expect(page.getByTestId("kc-box")).toBeDisabled();
@@ -336,7 +349,7 @@ test("작물 공통 농장: 올해 작기 탭은 작기 없이 계산한다는 �
 for (const theme of ["light", "dark"] as const) {
   for (const step of ["normal", "xxlarge"] as const) {
     const name = `${theme}-${step === "normal" ? 100 : 150}`;
-    test(`${name}: 두 탭 · 저장 바 · 시작일 시트가 넘치지 않는다 (캡처)`, async ({
+    test(`${name}: 두 탭 · 저장 바 · 펼친 시작일 달력이 넘치지 않는다 (캡처)`, async ({
       page,
       request,
     }, info) => {
@@ -353,17 +366,125 @@ for (const theme of ["light", "dark"] as const) {
         .getByRole("button", { name: "신초·유과기 하루 늘리기" })
         .click();
       await shot(page, info, `matrix-${name}`);
-      await page.getByRole("button", { name: /^올해 시작 / }).click();
-      const s = sheet(page, "올해 작기 시작일");
-      const fits = await s.evaluate((el) =>
-        [el, ...el.querySelectorAll("div")]
-          .filter((d) => getComputedStyle(d).overflowY === "auto")
-          .every((d) => d.scrollHeight <= d.clientHeight + 1),
-      );
-      expect(fits, "시작일 시트가 스크롤 없이 한 화면").toBe(true);
-      await page.screenshot({
-        path: info.outputPath(`my-farm-start-sheet-${name}.png`),
-      });
+      await startToggle(page).click();
+      await expect(startPanel(page)).toBeVisible();
+      await shot(page, info, `start-open-${name}`);
     });
   }
 }
+
+/** 칸 아래 끝 · 펼친 목록 마지막 줄이 저장 바에 가리지 않는지. */
+const barTop = async (page: Page) => (await bar(page).boundingBox())!.y;
+const bottomOf = async (el: Locator) => {
+  const b = (await el.boundingBox())!;
+  return b.y + b.height;
+};
+
+test("펼침 선택(휴대폰): 다섯 칸을 그 자리에서 골라요 — 하나만 열리고, 창 · 아래 시트가 없고, 줄은 44 이상 (캡처)", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request);
+  await open(page);
+  const openList = page.getByRole("listbox");
+  for (const [name, option] of [
+    ["관수 방법", /^스프링클러/],
+    ["흙의 종류", /^사양토/],
+    ["뿌리 깊이", /^0\.8 m/],
+  ] as const) {
+    await pick(page, name).click();
+    await expect(pick(page, name)).toHaveAttribute("aria-expanded", "true");
+    await expect(openList).toHaveCount(1);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const heights = await choices(page, name)
+      .getByRole("option")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    await choices(page, name).getByRole("option", { name: option }).click();
+    await expect(openList).toHaveCount(0);
+    await expect(pick(page, name)).toBeFocused();
+    await expect(pick(page, name)).toBeInViewport();
+  }
+  // 다른 칸을 열면 앞의 것이 접힌다
+  await pick(page, "작목 · 작형").click();
+  await pick(page, "관수 방법").click();
+  await expect(openList).toHaveCount(1);
+  await expect(choices(page, "작목 · 작형")).toHaveCount(0);
+  // 펼치면 마지막 줄까지 저장 바 위에 보이게 스크롤한다
+  await expect
+    .poll(
+      async () =>
+        (await bottomOf(choices(page, "관수 방법"))) <= (await barTop(page)),
+    )
+    .toBe(true);
+  await page.screenshot({ path: info.outputPath("my-farm-inline-open.png") });
+  await pick(page, "관수 방법").click();
+  await expect(openList).toHaveCount(0);
+
+  // 긴 목록: 키보드로 끝 줄까지 가도 저장 바에 가리지 않는다
+  await pick(page, "흙의 종류").click();
+  await page.keyboard.press("End");
+  const last = choices(page, "흙의 종류").getByRole("option").last();
+  await expect(last).toBeFocused();
+  await expect
+    .poll(async () => (await bottomOf(last)) <= (await barTop(page)))
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(openList).toHaveCount(0);
+
+  await tab(page, "올해 작기").click();
+  await page.getByTestId("kc-box").click();
+  await expect(openList).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await choices(page, "재배 방식").getByRole("option").nth(1).click();
+  await expect(page.getByTestId("kc-preview-chip")).toBeVisible();
+  // 시작일 달력도 같은 「하나만 열림」
+  await startToggle(page).click();
+  await page.getByTestId("kc-box").click();
+  await expect(startPanel(page)).toHaveCount(0);
+  await startToggle(page).click();
+  await expect(openList).toHaveCount(0);
+  await expect(startPanel(page)).toBeVisible();
+  // 펼친 달력을 보면서도 위의 작은 그래프가 가리지 않는다
+  const graph = page.getByRole("region", { name: "물 소비 달력" });
+  const day = startPanel(page).getByRole("button", { name: /일$/ }).first();
+  await expect(graph).toBeInViewport({ ratio: 0.9 });
+  expect((await day.boundingBox())!.y).toBeGreaterThanOrEqual(
+    await bottomOf(graph),
+  );
+  await page.screenshot({
+    path: info.outputPath("my-farm-inline-start.png"),
+  });
+});
+
+test("펼침 선택: 키보드만으로 열고 옮겨 고른다, Esc 는 접고 칸으로", async ({
+  page,
+  request,
+}) => {
+  await seed(request);
+  await open(page);
+  const toggle = pick(page, "관수 방법");
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  const options = choices(page, "관수 방법").getByRole("option");
+  // 고른 줄(점적관수)에 포커스
+  await expect(options.nth(0)).toBeFocused();
+  await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(options.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(options.nth(0)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(choices(page, "관수 방법")).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await expect(bar(page)).toContainText("바꾼 것이 없어요");
+
+  await page.keyboard.press("Space");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(choices(page, "관수 방법")).toHaveCount(0);
+  await expect(pick(page, "관수 방법")).toBeFocused();
+  await expect(pick(page, "관수 방법")).toContainText("도랑관수");
+  await expect(bar(page)).toContainText("바뀐 곳 1 · 관수 방법");
+});

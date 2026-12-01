@@ -316,8 +316,9 @@ test("미등록 회원: 기본값은 그대로, 시트 맨 위 '내 농장 등�
     .first()
     .click();
   await page.getByRole("button", { name: /^작목 · 작형 고르기/ }).click();
-  await dialog(page, "작목 · 작형")
-    .getByRole("button", { name: "사과" })
+  await page
+    .getByRole("listbox", { name: "작목 · 작형", exact: true })
+    .getByRole("option", { name: "사과" })
     .click();
   await page.getByRole("textbox", { name: "관수 면적" }).fill("3300");
   await page.getByRole("button", { name: "농장 등록", exact: true }).click();
