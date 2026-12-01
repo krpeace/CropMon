@@ -330,6 +330,70 @@ export function nearestFarmStations<
 export const distanceText = (km: number): string =>
   valueUnit(km < 10 ? km.toFixed(1) : String(Math.round(km)), "km");
 
+/**
+ * 가장 가까운 관측 지점이 이보다 멀면 경고한다(안내용 시작값, 이슈 #269). 농업 계산이 아니다(결정 0044).
+ * 지점은 거리 제한 없이 운영 지점 중 가장 가까운 곳을 항상 고른다 — 멀 때 사용자가 알도록 보여 줄 뿐이다.
+ */
+export const FAR_STATION_KM = 30;
+
+/** 먼 지점 경고 문구. 기준 이하이거나 거리를 모르면 null. */
+export function stationFarWarning(km: number | undefined): string | null {
+  if (km === undefined || km <= FAR_STATION_KM) return null;
+  return `가장 가까운 관측 지점이 ${distanceText(km)} 떨어져 있어요. 내 밭 날씨와 다를 수 있어요.`;
+}
+
+export type MissingItem = {
+  key: "address" | "station" | "crop" | "area";
+  label: string;
+  /** 어떻게 채우는지 한 줄. */
+  hint: string;
+};
+
+/**
+ * 「농장 등록」이 꺼져 있는 까닭 — 아직 비어 있는 필수 칸을 화면 순서대로 (이슈 #269).
+ * `validateFarmInput` 과 어긋나지 않게 같은 기준(주소 · 지점 · 작목(+작형) · 면적)을 본다.
+ */
+export function missingFarmItems(
+  input: Pick<
+    FarmInput,
+    "address" | "stnId" | "cropId" | "seasonTypeId" | "areaM2"
+  >,
+): MissingItem[] {
+  const missing: MissingItem[] = [];
+  if (input.address.trim() === "") {
+    missing.push({
+      key: "address",
+      label: "주소",
+      hint: "찾은 주소를 눌러 골라 주세요",
+    });
+  }
+  if (input.stnId === "") {
+    missing.push({
+      key: "station",
+      label: "관측 지점",
+      hint: "주소를 고르면 가까운 곳이 자동으로 정해져요",
+    });
+  }
+  if (
+    input.cropId === "" ||
+    (input.cropId !== "common" && input.seasonTypeId === null)
+  ) {
+    missing.push({
+      key: "crop",
+      label: "작목·작형",
+      hint: "목록에서 골라 주세요",
+    });
+  }
+  if (!(input.areaM2 > 0)) {
+    missing.push({
+      key: "area",
+      label: "관수 면적",
+      hint: "숫자를 적어 주세요",
+    });
+  }
+  return missing;
+}
+
 // ── 흙과 뿌리 물그릇 ──────────────────────────────────────────
 
 export type TawRaw = { taw: number; raw: number };
