@@ -356,6 +356,11 @@
     }
   }
 }
+/*
+ * 회원제 켬 (이슈 #262): 머리 스크립트가 첫 그리기 전에 <html data-members> 를 쿠키로 달면 그 안쪽에서만. 서버 HTML 은 늘 끔이라
+ * 켬에서만 보이는 것(PC 왼쪽 「내 설정」 메뉴)은 CSS 로 가른다 — 첫 그림 뒤에 튀지 않는다.
+ */
+@custom-variant members (&:where(:root[data-members] *));
 @custom-variant one-col {
   @media (width < 64rem) {
     @slot;
