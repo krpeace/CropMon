@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { membersEnabledNow } from "@/app/_lib/members";
 import { createSupabaseServerClient } from "@/app/_lib/supabase/server-client";
 import { needsConsent } from "@/domain/legal";
+import { FARM_SETTINGS_NAME } from "@/domain/my-menu";
 import { parseTab } from "@/domain/my-farm-settings";
 import { parseSelection } from "@/domain/selection";
 import { koreanDate } from "@/domain/water-outlook";
@@ -17,7 +18,7 @@ import { STATION_ENTRIES } from "@/services/shell";
 import { MyFarmSettingsScreen } from "../../_components/farm/MyFarmSettingsScreen";
 
 export const metadata: Metadata = {
-  title: "내 농장 설정",
+  title: FARM_SETTINGS_NAME,
   robots: { index: false, follow: false },
 };
 

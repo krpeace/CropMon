@@ -30,8 +30,8 @@ import { Icon } from "../ui/Icon";
 import { useLinkSelection } from "./farm-context-store";
 import { BottomSheet } from "./BottomSheet";
 import { useMembersState } from "./members-state";
-import { NoticeRow } from "../notifications/NoticeRow";
-import { ROW, ThemeRow } from "./MoreList";
+import { ROW } from "./MoreList";
+import { MyMenuRows } from "./MyMenuRows";
 import { useSheet } from "./sheet-context";
 
 export function AboutButton() {
@@ -102,11 +102,13 @@ export function Sheets() {
   const stale =
     (sheet === "login" && members.mode === "in") ||
     (sheet === "account" && members.mode !== "in");
+  // PC 의 알림 · 내 계정은 머리 줄 아이콘 아래 팝오버다 (NoticeBell · LoginSlot 이 그린다, #251)
   useEffect(() => {
     if (stale) closeSheet();
   }, [stale, closeSheet]);
 
-  if (sheet === null || stale) return null;
+  if (sheet === null || stale || sheet === "notices") return null;
+  if (sheet === "account" && desktop) return null;
 
   // 안내 창(소개 · 스위치 끔의 로그인 안내)은 예전 그대로
   if (sheet === "about" || (sheet === "login" && members.mode === "off")) {
@@ -154,7 +156,7 @@ export function MobileSheet({
 }
 
 /**
- * 데스크톱: 가운데 창 (폭 520 · 끌기 손잡이 없음). 제목 줄은 안에서 스크롤해도 위에 붙어 있고(sticky) × 가 잘리지 않는다.
+ * 데스크톱: 가운데 창 (폭 520 · 끌기 손잡이 없음). 화면을 막아야 하는 것(로그인 · 소개)에만 쓴다 (#251). 제목 줄은 안에서 스크롤해도 위에 붙어 있고(sticky) × 가 잘리지 않는다.
  * 바깥이나 Esc 를 누르면 닫히고, 닫히면 연 버튼으로 포커스를 돌려준다.
  */
 export function CenterWindow({
@@ -531,7 +533,7 @@ export function NavRow({
   href: string;
   icon: "bell" | "crop" | "farm" | "layout" | "text" | "user";
   label: string;
-  /** 이름 아래 작은 설명 (예: 내 농장 설정 「밭 · 흙 · 올해 작기」). */
+  /** 이름 아래 작은 설명 (알림 줄의 「진행 중인 계산 1개」). */
   sub?: string;
   /** › 앞에 붙는 것 (알림 줄의 안 읽음 숫자). */
   trailing?: ReactNode;
@@ -561,47 +563,21 @@ export function NavRow({
 }
 
 /**
- * 내 계정 시트 7줄 (시안 v0.4.8 14절, 이슈 #235): 알림 · 내 농장 설정 · 화면 구성 · 글씨 크기 · 다크 모드 / 회원 정보 / 로그아웃.
- * 「농장 설정」 「작물 설정」 두 줄은 「내 농장 설정」 한 줄로 합쳤고, 「알림 설정」은 알림 센터의 ⚙에 있다.
- * 「알림」 줄은 알림 센터(#240)로 — 안 읽음 숫자와 「진행 중인 계산 1개」. 회원 정보(이슈 #195)는 화면이 있는 줄이고, 회원탈퇴는 그 화면 맨 아래에 있다(시트에는 두지 않음).
+ * 내 계정 (휴대폰 아래 시트 · PC 팝오버). 줄의 순서 · 이름은 `domain/my-menu.ts` (#251) — PC 설정 왼쪽 메뉴와 같다. 맨 아래 로그아웃.
+ * 「알림」 줄은 알림 센터(#240)로 — 안 읽음 숫자와 「진행 중인 계산 1개」. 「알림 설정」은 센터의 ⚙. 회원탈퇴는 회원 정보 화면 맨 아래에 있다.
  * 회원은 헤더의 다크 모드 버튼이 사라지고 여기서 바꾼다(시안 "회원은 사용자 메뉴 안").
  * 로그아웃은 `POST /auth/signout` 폼이다(링크 미리 불러오기로 로그아웃되지 않게, 결정 0061). 끝나면 지금 보던 화면으로 돌아온다.
  */
-function AccountBody({ next, onClose }: { next: string; onClose: () => void }) {
-  const selection = useSheetSelection();
+export function AccountBody({
+  next,
+  onClose,
+}: {
+  next: string;
+  onClose: () => void;
+}) {
   return (
     <div className="flex flex-col gap-3">
-      <ul className={GROUP}>
-        <NoticeRow onClose={onClose} />
-        <NavRow
-          href={`/farm/settings?from=${encodeURIComponent(next)}`}
-          icon="farm"
-          label="내 농장 설정"
-          sub="밭 · 흙 · 올해 작기"
-          onClose={onClose}
-        />
-        <NavRow
-          href={withSelection("/layout", selection)}
-          icon="layout"
-          label="화면 구성"
-          onClose={onClose}
-        />
-        <NavRow
-          href={withSelection("/font-size", selection)}
-          icon="text"
-          label="글씨 크기"
-          onClose={onClose}
-        />
-        <ThemeRow />
-      </ul>
-      <ul className={GROUP}>
-        <NavRow
-          href="/account"
-          icon="user"
-          label="회원 정보"
-          onClose={onClose}
-        />
-      </ul>
+      <MyMenuRows groupClass={GROUP} from={next} onClose={onClose} />
       <form
         method="post"
         action={`/auth/signout?next=${encodeURIComponent(next)}`}

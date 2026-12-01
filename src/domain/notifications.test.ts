@@ -73,7 +73,7 @@ describe("알림 목록 만들기", () => {
       key: "row:b",
       title: "계산하지 못했어요",
       body: "설정은 저장돼 있어요. 하루 두 번(오전 2시 · 오후 5시) 자동으로 다시 해 봐요",
-      action: "내 농장 설정 보기",
+      action: "농장/작기 설정 보기",
       href: "/farm/settings",
       read: true,
     });

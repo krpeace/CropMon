@@ -177,7 +177,7 @@ describe("saveOutcome — 저장 뒤 알림 (올해 작기 값 남김은 그 칸
 
   it("밭 · 흙은 됐고 올해 작기가 실패하면 그 말을 하고 올해 작기 값은 남긴다", () => {
     expect(saveOutcome({ farm: "ok", crop: "failed" }, false)).toEqual({
-      toast: "밭 · 흙은 저장했어요. 올해 작기는 저장하지 못했어요",
+      toast: "농장 정보는 저장했어요. 올해 작기는 저장하지 못했어요",
     });
   });
 

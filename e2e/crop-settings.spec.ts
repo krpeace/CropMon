@@ -130,7 +130,7 @@ test("사과 · 작기 중 · 꼭짓점 있음: 선 · 말풍선 숫자가 DB �
   await seed(request);
   await open(page);
   await expect(
-    page.getByRole("heading", { level: 1, name: "내 농장 설정" }),
+    page.getByRole("heading", { level: 1, name: "농장/작기 설정" }),
   ).toBeVisible();
   expect(await segments(page)).toEqual([
     {
