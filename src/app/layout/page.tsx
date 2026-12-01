@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { LayoutScreen } from "../_components/shell/LayoutScreen";
+import { SettingsFrame } from "../_components/shell/SettingsFrame";
 
 export const metadata: Metadata = { title: "화면 구성" };
 
@@ -9,5 +10,9 @@ export const metadata: Metadata = { title: "화면 구성" };
  * 데스크톱에서는 주소로만 열린다(들어가는 길은 로그인 이슈의 "내 계정").
  */
 export default function Page() {
-  return <LayoutScreen />;
+  return (
+    <SettingsFrame current="layout">
+      <LayoutScreen />
+    </SettingsFrame>
+  );
 }
