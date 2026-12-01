@@ -78,7 +78,7 @@ test("버튼 셋: 높이 52 · 같은 너비 · 네이버는 준비 중 · 탭 �
   const targets = [
     sheet.getByRole("link", { name: "카카오 로그인" }),
     sheet.getByRole("button", { name: /네이버 로그인/ }),
-    sheet.getByRole("link", { name: "Google 계정으로 로그인" }),
+    sheet.getByRole("link", { name: "구글 로그인" }),
   ];
   const boxes = await Promise.all(
     targets.map(async (t) => (await t.boundingBox())!),

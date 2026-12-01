@@ -368,41 +368,42 @@ const PROVIDER_STYLE: Record<
     ),
   },
   "custom:naver": {
-    box: "bg-[#03C75A] text-white",
+    // 버튼 색 = 공식 아이콘의 동그라미 색(라이트 #03A94D · 다크 #05AC4F)이라 동그라미가 버튼에 녹아 N 만 보인다
+    box: "bg-[#03A94D] text-white dark:bg-[#05AC4F]",
     spinner: "border-white/40 border-t-white",
-    symbol: (
-      <Image
-        src="/brand/login/naver-icon.png"
-        alt=""
-        width={34}
-        height={34}
-        className="absolute top-1/2 left-2.5 size-8.5 -translate-y-1/2"
-      />
-    ),
-  },
-  google: {
-    box: "border border-[#747775] bg-white text-[#1F1F1F] dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3]",
-    spinner:
-      "border-[#1F1F1F]/25 border-t-[#1F1F1F] dark:border-[#E3E3E3]/30 dark:border-t-[#E3E3E3]",
+    // 네이버 공식 N 아이콘(green_icon) — 라이트 · 다크 화면에 맞춰 둘 중 하나만 보인다
     symbol: (
       <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- 구글 공식 SVG 를 그대로 쓴다 */}
-        <img
-          src="/brand/login/google-light.svg"
+        <Image
+          src="/brand/login/naver-icon-light.png"
           alt=""
-          width={40}
-          height={40}
-          className="absolute top-1/2 left-1.5 size-10 -translate-y-1/2 dark:hidden"
+          width={44}
+          height={44}
+          className="absolute top-1/2 left-1.5 size-11 -translate-y-1/2 dark:hidden"
         />
-        {/* eslint-disable-next-line @next/next/no-img-element -- 구글 공식 SVG 를 그대로 쓴다 */}
-        <img
-          src="/brand/login/google-dark.svg"
+        <Image
+          src="/brand/login/naver-icon-dark.png"
           alt=""
-          width={40}
-          height={40}
-          className="absolute top-1/2 left-1.5 hidden size-10 -translate-y-1/2 dark:block"
+          width={44}
+          height={44}
+          className="absolute top-1/2 left-1.5 hidden size-11 -translate-y-1/2 dark:block"
         />
       </>
+    ),
+  },
+  // 구글 Neutral 테마: 채움 #F2F2F2 · 테두리 없음 · 글자 #1F1F1F. G 칸(#F2F2F2)이 버튼 색과 같아 G 만 보인다.
+  // 칸은 40px(G 20px + 안쪽 여백 10px) → 왼쪽 2px 에 두면 G 앞 여백이 공식 12px.
+  google: {
+    box: "bg-[#F2F2F2] text-[#1F1F1F]",
+    spinner: "border-[#1F1F1F]/25 border-t-[#1F1F1F]",
+    symbol: (
+      <Image
+        src="/brand/login/google-neutral.png"
+        alt=""
+        width={40}
+        height={40}
+        className="absolute top-1/2 left-0.5 size-10 -translate-y-1/2"
+      />
     ),
   },
 };

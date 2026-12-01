@@ -122,12 +122,12 @@ test.describe("로그인 시트", () => {
       .evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
     expect(order[0]).toContain("카카오");
     expect(order[1]).toContain("네이버");
-    expect(order[2]).toContain("Google");
+    expect(order[2]).toContain("구글");
     const boxes = await Promise.all(
       [
         dialog.getByRole("link", { name: "카카오 로그인" }),
         dialog.getByRole("button", { name: /네이버 로그인/ }),
-        dialog.getByRole("link", { name: "Google 계정으로 로그인" }),
+        dialog.getByRole("link", { name: "구글 로그인" }),
       ].map(async (l) => (await l.boundingBox())!),
     );
     for (const b of boxes) {
@@ -198,7 +198,7 @@ test.describe("로그인 시트", () => {
     await loginButton(page).click();
     const dialog = loginDialog(page);
     const kakao = dialog.getByRole("link", { name: "카카오 로그인" });
-    const google = dialog.getByRole("link", { name: "Google 계정으로 로그인" });
+    const google = dialog.getByRole("link", { name: "구글 로그인" });
     // 공급자로 이동하는 중간 모습을 볼 수 있게 이동만 막는다(화면의 누름 처리는 먼저 돈다)
     await page.evaluate(() =>
       document.addEventListener("click", (e) => {
@@ -273,9 +273,7 @@ test.describe("로그인 → 돌아옴 알림", () => {
     await setScenario(request, "exchange-fail");
     await open(page, "/water?st=105");
     await loginButton(page).click();
-    await loginDialog(page)
-      .getByRole("link", { name: "Google 계정으로 로그인" })
-      .click();
+    await loginDialog(page).getByRole("link", { name: "구글 로그인" }).click();
     await expect(toast(page)).toHaveText(
       "로그인을 마치지 못했어요. 잠시 뒤 다시 해 주세요",
     );
