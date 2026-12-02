@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { NBSP } from "./display";
+import { NBSP, waterTons } from "./display";
 import {
   areaLabel,
+  BOWL_BASIS_KEY,
   bowlKey,
   areaText,
   bowlState,
+  bowlUnit,
   buildInsert,
   buildUpdates,
   compareToSavedText,
@@ -17,6 +19,7 @@ import {
   missingFarmItems,
   nearestFarmStations,
   parseArea,
+  parseBowlBasis,
   pyeongToM2,
   SOIL_ROWS,
   stationFarWarning,
@@ -671,5 +674,54 @@ describe("면적 입력 쉼표 (이슈 #271-6) — 숫자 위치로 커서를 �
     expect(f("12345", 2, "12,345")).toEqual({ text: "1,345", caret: 1 });
     // 숫자를 지운 보통의 지우개는 그대로
     expect(f("12,35", 5, "12,345")).toEqual({ text: "1,235", caret: 5 });
+  });
+});
+
+describe("큰 숫자의 기준 — 관수 면적 기준 / 1,000㎡ 기준 (이슈 #271-5)", () => {
+  it("기기에 기억한 값: 모르거나 깨졌으면 기본 = 관수 면적 기준", () => {
+    expect(BOWL_BASIS_KEY).toBe("cropmon-bowl-basis");
+    expect(parseBowlBasis(null)).toBe("farm");
+    expect(parseBowlBasis("farm")).toBe("farm");
+    expect(parseBowlBasis("unit")).toBe("unit");
+    expect(parseBowlBasis("area")).toBe("farm");
+    expect(parseBowlBasis("")).toBe("farm");
+  });
+
+  it("관수 면적 기준: 이름은 「내 밭 10,000평」, 톤 = 보이는 mm × 면적 ÷ 1,000 (표시용 단위 바꾸기)", () => {
+    const u = bowlUnit({
+      areaM2: 33057.85,
+      areaUnit: "pyeong",
+      choice: "farm",
+    });
+    expect(u.farm).toBe(true);
+    expect(u.label).toBe("내 밭 10,000평");
+    expect(u.tons(104)).toBe("3,438톤");
+    expect(u.tons(52)).toBe("1,719톤");
+    const s = bowlUnit({ areaM2: 3300, areaUnit: "m2", choice: "farm" });
+    expect(s.label).toBe("내 밭 3,300㎡");
+    expect(s.tons(104)).toBe("343.2톤");
+  });
+
+  it("1,000㎡ 기준(고른 경우) · 면적을 모르는 경우(비회원 · 등록 전)는 지금처럼 1,000㎡당 톤", () => {
+    for (const u of [
+      bowlUnit({ areaM2: 3300, areaUnit: "m2", choice: "unit" }),
+      bowlUnit({ areaM2: null, areaUnit: "m2", choice: "farm" }),
+      bowlUnit({ areaM2: 0, areaUnit: "m2", choice: "farm" }),
+    ]) {
+      expect(u.farm).toBe(false);
+      expect(u.label).toBe("1,000㎡당");
+      expect(u.tons(104)).toBe(waterTons(104));
+      expect(u.tons(104)).toBe("104톤");
+    }
+  });
+
+  it("저장된 값과 견주는 글도 같은 면적으로: 두 숫자 · 차이가 모두 면적 기준 톤", () => {
+    const u = bowlUnit({ areaM2: 3300, areaUnit: "m2", choice: "farm" });
+    expect(compareToSavedText("양토", 65, 35, "지금 저장된", u.tons)).toBe(
+      "지금 저장된 양토(214.5톤)보다 99톤 적어요",
+    );
+    expect(compareToSavedText("양토", 65, 65, "지금 저장된", u.tons)).toBe(
+      "지금 저장된 양토(214.5톤) 그대로예요",
+    );
   });
 });

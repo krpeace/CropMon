@@ -188,7 +188,8 @@ test("1280 첫 화면: 레일 · 카드 넷, 탭 · 결과 열 없음, 카드는
   await expect(
     card(page, "흙과 뿌리").getByRole("button", { name: /^흙과 뿌리/ }),
   ).toHaveCount(0);
-  await expect(page.getByTestId("bowl-taw")).toHaveText("130톤");
+  // 회원은 관수 면적(3,300㎡) 기준이 기본 — 130 mm × 3.3 = 429톤 (#271)
+  await expect(page.getByTestId("bowl-taw")).toHaveText("429톤");
   await expect(card(page, "흙과 뿌리")).toContainText("25%");
   await expect(card(page, "흙과 뿌리")).toContainText("0.50");
   await expect(page.getByText(/올해 작기에서 바꿔요/)).toHaveCount(0);
@@ -697,8 +698,9 @@ test("작물 공통 농장 · 10,000평: 저장된 흙에서도 그릇 숫자, �
   });
   await open(page);
   const bowl = card(page, "흙과 뿌리");
-  await expect(page.getByTestId("bowl-taw")).toHaveText("65톤");
-  await expect(bowl).toContainText("내 밭 전체 (10,000평)");
+  // 65 mm × 33,057.85㎡ ÷ 1,000 = 2,148.8톤 — 이름에 내 밭 10,000평 (#271)
+  await expect(page.getByTestId("bowl-taw")).toHaveText("2,148.8톤");
+  await expect(bowl).toContainText("토양수분 최대 저장량 (내 밭 10,000평)");
   await expect(bowl).not.toContainText("물 양은");
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, info, "bowl-common-table");
@@ -707,7 +709,7 @@ test("작물 공통 농장 · 10,000평: 저장된 흙에서도 그릇 숫자, �
     .getByRole("option", { name: /^사양토/ })
     .click();
   await expect(page.getByTestId("bowl-saved")).toHaveText(
-    "지금 저장된 양토(65톤)보다 30톤 적어요",
+    "지금 저장된 양토(2,148.8톤)보다 991.7톤 적어요",
   );
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, info, "bowl-common-compare");
