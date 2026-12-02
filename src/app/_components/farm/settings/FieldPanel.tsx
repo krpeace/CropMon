@@ -19,9 +19,11 @@ import {
   type FarmInput,
   FURROW_HINT,
   IRRIGATION_FOOTNOTE,
+  missingFarmItems,
   nearestFarmStations,
   parseArea,
   pyeongToM2,
+  stationFarWarning,
   validateFarmInput,
 } from "@/domain/farm-settings";
 import { cardDirty, farmItems, seasonChanged } from "@/domain/my-farm-settings";
@@ -122,6 +124,7 @@ export function FieldPanel({
     station && input.lat !== null && input.lon !== null
       ? nearestFarmStations(input.lat, input.lon, [station])[0]?.km
       : undefined;
+  const farWarning = stationFarWarning(km);
   const season = dictionary.seasons.find(
     (s) => s.seasonTypeId === input.seasonTypeId,
   );
@@ -186,6 +189,7 @@ export function FieldPanel({
   const methods = irrigationChoices(input, dictionary);
 
   const complete = validateFarmInput(named(input)).ok;
+  const missing = missingFarmItems(input);
   const changed =
     saved === null ||
     buildUpdates(saved, named(input), { startMmdd: null }).length > 0;
@@ -279,7 +283,10 @@ export function FieldPanel({
               />
             )}
             <div className="text-14 text-ink-2/85 flex flex-wrap items-center gap-x-2">
-              <span data-testid="farm-station">
+              <span
+                data-testid="farm-station"
+                className={station ? "" : "text-warn font-bold"}
+              >
                 {station
                   ? `${km === undefined ? "관측 지점" : "가까운 관측 지점"} · ${station.name} ${station.id}${km === undefined ? "" : ` (${distanceText(km)})`}`
                   : "관측 지점을 골라 주세요"}
@@ -294,6 +301,14 @@ export function FieldPanel({
                 </button>
               )}
             </div>
+            {farWarning && (
+              <p
+                data-testid="farm-station-far"
+                className="text-14 text-warn m-0 leading-snug font-bold"
+              >
+                {farWarning}
+              </p>
+            )}
           </Field>
 
           <Field label="작목 · 작형" required={required}>
@@ -373,10 +388,22 @@ export function FieldPanel({
           {!locked && (
             <>
               {mode === "register" && !complete && (
-                <p className="text-14 text-ink-2/80 m-0">
-                  주소 · 작목·작형 · 관수 면적과 관측 지점을 채우면 등록할 수
-                  있어요.
-                </p>
+                <div
+                  data-testid="farm-missing"
+                  role="status"
+                  className="text-14 m-0 flex flex-col gap-0.5"
+                >
+                  <span className="text-ink-2/90 font-bold">
+                    아직 빠진 것이 있어서 「농장 등록」을 누를 수 없어요
+                  </span>
+                  <ul className="text-warn m-0 list-none p-0">
+                    {missing.map((m) => (
+                      <li key={m.key}>
+                        · {m.label} — {m.hint}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <p role="alert" className="text-15 text-warn m-0 empty:hidden">
                 {error}

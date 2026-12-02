@@ -9,11 +9,14 @@ import {
   buildUpdates,
   distanceText,
   type FarmInput,
+  FAR_STATION_KM,
   IRRIGATION_COPY,
+  missingFarmItems,
   nearestFarmStations,
   parseArea,
   pyeongToM2,
   SOIL_ROWS,
+  stationFarWarning,
   validateFarmInput,
   ZR_CHOICES,
   ZR_NOTES,
@@ -439,5 +442,82 @@ describe("물그릇 미리보기 (이슈 #238) — farm_bowl_lookup 값 그대�
       basis: "preview",
       preview: { saved: { taw: 130, raw: 65 } },
     });
+  });
+});
+
+describe("등록 버튼이 꺼진 까닭 — 빠진 것 (#269)", () => {
+  const BLANK: FarmInput = {
+    ...APPLE,
+    address: "",
+    bjdCode: null,
+    lat: null,
+    lon: null,
+    stnId: "",
+    cropId: "",
+    seasonTypeId: null,
+    areaM2: 0,
+  };
+
+  it("다 채웠으면 빠진 것이 없고, 검사도 통과한다", () => {
+    expect(missingFarmItems(APPLE)).toEqual([]);
+    expect(validateFarmInput(APPLE).ok).toBe(true);
+  });
+
+  it("처음 화면은 네 가지가 모두 빠졌다 (주소 · 관측 지점 · 작목·작형 · 관수 면적 순서)", () => {
+    expect(missingFarmItems(BLANK).map((m) => m.label)).toEqual([
+      "주소",
+      "관측 지점",
+      "작목·작형",
+      "관수 면적",
+    ]);
+  });
+
+  it("주소가 비면 안내가 '찾은 주소를 눌러 고르세요'다", () => {
+    const m = missingFarmItems({ ...APPLE, address: "", stnId: "" });
+    expect(m[0]).toEqual({
+      key: "address",
+      label: "주소",
+      hint: "찾은 주소를 눌러 골라 주세요",
+    });
+  });
+
+  it("빠진 칸이 있으면 검사도 통과하지 못한다(둘이 어긋나지 않는다)", () => {
+    const blanks: Partial<FarmInput>[] = [
+      { address: "" },
+      { stnId: "" },
+      { cropId: "" },
+      { areaM2: 0 },
+    ];
+    for (const b of blanks) {
+      const input = { ...APPLE, ...b };
+      expect(missingFarmItems(input).length, JSON.stringify(b)).toBeGreaterThan(
+        0,
+      );
+      expect(validateFarmInput(input).ok, JSON.stringify(b)).toBe(false);
+    }
+  });
+
+  it("작물 공통은 작형이 없어도 된다 · 다른 작물은 작형이 비면 작목·작형이 빠진 것", () => {
+    expect(
+      missingFarmItems({ ...APPLE, cropId: "common", seasonTypeId: null }),
+    ).toEqual([]);
+    expect(
+      missingFarmItems({ ...APPLE, seasonTypeId: null }).map((m) => m.key),
+    ).toEqual(["crop"]);
+  });
+});
+
+describe("가까운 관측 지점이 멀 때 경고 (#269, 안내용 · 결정 0044)", () => {
+  it("기준은 30 km, 30 km 까지는 경고하지 않는다", () => {
+    expect(FAR_STATION_KM).toBe(30);
+    expect(stationFarWarning(4.2)).toBeNull();
+    expect(stationFarWarning(30)).toBeNull();
+    expect(stationFarWarning(undefined)).toBeNull();
+  });
+
+  it("30 km 를 넘으면 거리와 함께 알린다", () => {
+    const text = stationFarWarning(41.6);
+    expect(text).toContain(`42${NBSP}km`);
+    expect(text).toContain("다를 수 있어요");
   });
 });

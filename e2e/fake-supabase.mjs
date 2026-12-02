@@ -1145,24 +1145,51 @@ async function handleAuthRoutes(req, res, url) {
       json(500, { message: "가짜 카카오 오류" });
       return true;
     }
-    json(200, {
-      documents: query.includes("없는")
-        ? []
-        : [
+    const chuncheon = {
+      address_name: "강원특별자치도 춘천시 신북읍 천전리 1",
+      x: "127.7362",
+      y: "37.9001",
+      address: {
+        address_name: "강원특별자치도 춘천시 신북읍 천전리 1",
+        b_code: "5111025022",
+      },
+      road_address: {
+        address_name: "강원특별자치도 춘천시 신북읍 천전길 1",
+      },
+    };
+    // "여럿" 이 든 글은 후보 둘(눌러 고르기), "먼곳" 이 든 글은 가까운 운영 지점이 100 km 넘게 먼 좌표(서해 한가운데)
+    const documents = query.includes("없는")
+      ? []
+      : query.includes("여럿")
+        ? [
+            chuncheon,
             {
-              address_name: "강원특별자치도 춘천시 신북읍 천전리 1",
-              x: "127.7362",
-              y: "37.9001",
+              ...chuncheon,
+              address_name: "강원특별자치도 춘천시 신북읍 천전리 2",
               address: {
-                address_name: "강원특별자치도 춘천시 신북읍 천전리 1",
+                address_name: "강원특별자치도 춘천시 신북읍 천전리 2",
                 b_code: "5111025022",
               },
               road_address: {
-                address_name: "강원특별자치도 춘천시 신북읍 천전길 1",
+                address_name: "강원특별자치도 춘천시 신북읍 천전길 2",
               },
             },
-          ],
-    });
+          ]
+        : query.includes("먼곳")
+          ? [
+              {
+                address_name: "서해 가상 섬 1",
+                x: "125.5",
+                y: "35.8",
+                address: {
+                  address_name: "서해 가상 섬 1",
+                  b_code: "5111025022",
+                },
+                road_address: null,
+              },
+            ]
+          : [chuncheon];
+    json(200, { documents });
     return true;
   }
   // "올해만" 시작일 함수 흉내: 부른 날짜를 적고, 시험이 정한 오류(code · message)로 거절할 수 있다

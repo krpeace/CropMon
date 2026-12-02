@@ -82,12 +82,11 @@ async function findAddress(page: Page, query: string) {
 }
 
 async function fillRequired(page: Page) {
+  // 후보가 하나뿐이면 바로 골라진다 (#269)
   await findAddress(page, "춘천시 신북읍 천전리");
-  await page
-    .getByRole("list", { name: "찾은 주소" })
-    .getByRole("button")
-    .first()
-    .click();
+  await expect(
+    page.getByRole("button", { name: "바꾸기", exact: true }),
+  ).toBeVisible();
   await pick(page, "작목 · 작형").click();
   await choices(page, "작목 · 작형")
     .getByRole("option", { name: "사과" })
@@ -675,4 +674,69 @@ test("데스크톱 폭: 가운데 창 없이 그 자리에서 펼쳐 고른다",
     .click();
   await expect(pick(page, "관수 방법")).toContainText("스프링클러");
   await expect(choices(page, "관수 방법")).toHaveCount(0);
+});
+
+test("주소 후보가 여럿이면 '눌러 골라 주세요' 안내 + 줄마다 「고르기」, 고르기 전에는 등록 버튼이 꺼진 까닭(빠진 것)을 알려 준다 (#269)", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await findAddress(page, "춘천시 신북읍 여럿");
+  await expect(page.getByText("내 주소를 눌러 골라 주세요")).toBeVisible();
+  const rows = page
+    .getByRole("list", { name: "찾은 주소" })
+    .getByRole("button");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("고르기");
+
+  // 아직 아무것도 안 골랐다 — 꺼진 까닭을 구체적으로
+  await expect(saveButton(page, "농장 등록")).toBeDisabled();
+  const missing = page.getByTestId("farm-missing");
+  await expect(missing).toContainText("주소 — 찾은 주소를 눌러 골라 주세요");
+  await expect(missing).toContainText("관측 지점");
+  await expect(missing).toContainText("작목·작형");
+  await expect(missing).toContainText("관수 면적");
+  await expect(page.getByTestId("farm-station")).toHaveText(
+    "관측 지점을 골라 주세요",
+  );
+
+  // 눌러 고르면 주소 · 지점이 채워지고 빠진 것에서 빠진다
+  await rows.first().click();
+  await expect(page.getByTestId("farm-station")).toContainText(
+    /가까운 관측 지점 · 춘천 101/,
+  );
+  await expect(missing).not.toContainText("주소 —");
+  await expect(missing).not.toContainText("관측 지점 —");
+  await expect(missing).toContainText("작목·작형");
+});
+
+test("후보가 하나뿐이면 눌러 고르지 않아도 바로 골라진다 (#269)", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await findAddress(page, "춘천시 신북읍 천전리");
+  await expect(page.getByRole("list", { name: "찾은 주소" })).toHaveCount(0);
+  await expect(page.getByTestId("farm-station")).toContainText(
+    /가까운 관측 지점 · 춘천 101/,
+  );
+  await expect(
+    page.getByRole("button", { name: "바꾸기", exact: true }),
+  ).toBeVisible();
+});
+
+test("가까운 관측 지점이 30 km 넘게 멀면 거리와 함께 경고한다 · 가까우면 경고가 없다 (#269)", async ({
+  page,
+}) => {
+  await openSettings(page);
+  await findAddress(page, "먼곳");
+  await expect(page.getByTestId("farm-station-far")).toContainText(
+    /가장 가까운 관측 지점이 \d+\skm 떨어져 있어요/,
+  );
+  await expect(page.getByTestId("farm-station-far")).toContainText(
+    "다를 수 있어요",
+  );
+
+  // 가까운 주소로 바꾸면 경고가 사라진다
+  await page.getByRole("button", { name: "바꾸기", exact: true }).click();
+  await findAddress(page, "춘천시 신북읍 천전리");
+  await expect(page.getByTestId("farm-station-far")).toHaveCount(0);
 });
