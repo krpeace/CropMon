@@ -1,6 +1,7 @@
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { seedMemberFarm } from "./member-farm";
 
 // 화면 설정 계정 저장 (이슈 #193, 결정 0066) — 스위치 "켬" 서버(3101), 데스크톱 1440. 가짜 Supabase 가 계정(members 세 열)을 흉내 낸다.
 // 가짜의 상태는 전역이라 이 파일은 차례로(serial) 돈다.
@@ -567,7 +568,8 @@ test.describe("동의 전 · 비회원", () => {
     page,
     request,
   }) => {
-    await scenario(request, { consentMode: "needed" });
+    await scenario(request, { consentMode: "needed", sameUser: true });
+    await seedMemberFarm(request); // 농장이 없으면 동의 뒤 농장 등록 화면으로 간다(#282)
     await setDevice(page, { menus: SWAPPED });
     await page.goto(`/auth/login?provider=kakao&next=${enc(NEXT)}`);
     await page.getByRole("button", { name: "모두 동의하고 시작하기" }).click();

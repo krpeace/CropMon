@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { seedMemberFarm } from "./member-farm";
 
 // 휴대폰 동의 화면 (이슈 #191, 결정 0065) — 스위치 "켬" 서버(3101). 꽉 찬 화면 · 낮은 화면 390×667 · 글씨 150%.
 // 실제 손가락 · 홈 막대는 이 시험으로 못 본다(실기 확인은 O3 — 스위치가 꺼져 있어 운영에서는 볼 것이 없다).
@@ -20,6 +21,7 @@ const agreeAll = (page: Page) =>
 
 async function openConsent(page: Page, request: APIRequestContext) {
   await scenario(request, { consentMode: "needed", sameUser: true });
+  await seedMemberFarm(request); // 농장이 없으면 동의 뒤 농장 등록 화면으로 간다(#282)
   await page.goto(
     `/auth/login?provider=kakao&next=${encodeURIComponent(NEXT)}`,
   );

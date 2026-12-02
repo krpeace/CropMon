@@ -130,6 +130,30 @@ export function postLoginDestination(read: ConsentRead, next: string): string {
   return withLoginNotice(readConsentNext(next), "ok");
 }
 
+/** 동의 직후 본 "내 농장" 상태: 아직 없음 · 있음 · 읽지 못함. */
+export type FarmPresence = "none" | "has" | "unknown";
+
+/**
+ * 동의를 기록한 **직후** 보낼 곳 (이슈 #282, 결정 0093). 가입(첫 동의)을 마친 회원이 **농장이 아직 없으면** 「농장/작기 설정」의
+ * 농장 등록 화면(`/farm/settings?from=<원래 next>`)으로 안내하고, 농장이 있거나 읽지 못했으면 지금처럼 `next` 로 보낸다(로그인을 막지 않는다).
+ * `next` 가 이미 `/farm/` 아래(농장 · 작물 설정)이면 그대로 둔다. 어느 쪽이든 `login=ok` 를 붙인다. 위험한 `next` · 동의 화면 자신은 `/` 로 본다.
+ */
+export function postConsentDestination(
+  next: string,
+  farm: FarmPresence,
+): string {
+  const safe = readConsentNext(next);
+  const pathname = safe.split(/[?#]/)[0];
+  const alreadyFarm = pathname === "/farm" || pathname.startsWith("/farm/");
+  if (farm === "none" && !alreadyFarm) {
+    return withLoginNotice(
+      `/farm/settings?from=${encodeURIComponent(safe)}`,
+      "ok",
+    );
+  }
+  return withLoginNotice(safe, "ok");
+}
+
 export type GateDecision =
   "not-found" | "login" | "ok" | "consent" | "leave" | "show";
 
