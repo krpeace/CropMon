@@ -7,14 +7,14 @@ import { OperatorLine } from "./OperatorLine";
 import { AboutButton } from "./Sheets";
 
 /**
- * 데스크톱 바닥글 링크 줄 (이슈 #161 · #173 · #274). 도움말 · 약관 · 개인정보처리방침은 /help · /terms · /privacy 링크(색은 회색 그대로),
+ * 데스크톱 바닥글 링크 줄 (이슈 #161 · #173 · #274). 도움말 · 이용약관 · 개인정보처리방침은 /help · /terms · /privacy 링크(색은 회색 그대로),
  * 공지 · 문의는 아직 화면이 없어 글자만.
  */
 const NOTICES: readonly { label: string; href?: string }[] = [
   { label: "공지" },
   { label: "문의" },
   { label: "도움말", href: "/help" },
-  { label: "약관", href: legalHref("terms") },
+  { label: "이용약관", href: legalHref("terms") },
   { label: "개인정보처리방침", href: legalHref("privacy") },
 ];
 

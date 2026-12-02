@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "./fixtures";
 
-// 더보기 아래쪽 (이슈 #161, 결정 0052): 서비스 메뉴 → 구분선 → 공지 · 문의(준비 중) · 도움말(/help 로 가는 링크, #274) · 약관(/terms 로 가는 링크, #173)
+// 더보기 아래쪽 (이슈 #161, 결정 0052): 서비스 메뉴 → 구분선 → 공지 · 문의(준비 중) · 도움말(/help 로 가는 링크, #274) · 이용약관(/terms 로 가는 링크, #173)
 // → 화면 구성(/layout 으로 가는 링크, #176) · 글씨 크기(/font-size 로 가는 링크, #168) · 다크 모드, 끈 메뉴가 있으면 맨 아래 "숨긴 메뉴 n개" 줄.
 // 휴대폰(mobile 프로젝트 390×844)에서는 쪽 안 큰 제목 "더보기"를 숨기고(`h1` 은 남김), 데스크톱은 그대로다.
 
@@ -32,14 +32,14 @@ const fontRow = (page: Page) =>
 const helpRow = (page: Page) =>
   main(page).getByRole("link", { name: /^도움말/ });
 const termsRow = (page: Page) =>
-  main(page).getByRole("link", { name: /^약관/ });
+  main(page).getByRole("link", { name: /^이용약관/ });
 const layoutRow = (page: Page) =>
   main(page).getByRole("link", { name: /^화면 구성/ });
-// 서비스 메뉴 링크 — 아래 "약관" · "화면 구성" · "글씨 크기" 줄(링크)과 "숨긴 메뉴 n개" 줄(링크)은 뺀다
+// 서비스 메뉴 링크 — 아래 "이용약관" · "화면 구성" · "글씨 크기" 줄(링크)과 "숨긴 메뉴 n개" 줄(링크)은 뺀다
 const serviceLinks = (page: Page) =>
   main(page)
     .getByRole("link")
-    .filter({ hasNotText: /^(도움말|약관|화면 구성|글씨 크기|숨긴 메뉴)/ });
+    .filter({ hasNotText: /^(도움말|이용약관|화면 구성|글씨 크기|숨긴 메뉴)/ });
 const hiddenLine = (page: Page) =>
   main(page).getByRole("link", { name: /숨긴 메뉴/ });
 
@@ -53,7 +53,7 @@ const top = async (el: Locator) => (await el.boundingBox())!.y;
 test.describe("휴대폰 더보기", () => {
   test.skip(({ isMobile }) => !isMobile);
 
-  test("서비스 메뉴 → 구분선 → 공지 · 문의 · 도움말 · 약관 → 화면 구성 · 글씨 크기 · 다크 모드 순서", async ({
+  test("서비스 메뉴 → 구분선 → 공지 · 문의 · 도움말 · 이용약관 → 화면 구성 · 글씨 크기 · 다크 모드 순서", async ({
     page,
   }) => {
     await open(page);
@@ -133,13 +133,17 @@ test.describe("휴대폰 더보기", () => {
     expect((await r.locator("svg").first().boundingBox())!.width).toBe(24);
   });
 
-  test("약관 줄(#173): 준비 중 꼬리표 없는 링크 · 누르는 높이 44 이상 · 아이콘 24 · /terms 로", async ({
+  test("이용약관 줄(#173 · #285): 준비 중 꼬리표 없는 링크 · 누르는 높이 44 이상 · 아이콘 24 · /terms 로", async ({
     page,
   }) => {
     await open(page);
     const r = termsRow(page);
     await expect(r).not.toContainText("준비 중");
     await expect(r).not.toHaveAttribute("aria-disabled", "true");
+    // 같은 문서를 두 이름으로 부르지 않는다 — 예전 글자 '약관' 줄은 없다
+    await expect(main(page).getByRole("link", { name: /^약관/ })).toHaveCount(
+      0,
+    );
     await expect(r).toHaveAttribute("href", "/terms");
     expect((await r.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect((await r.locator("svg").first().boundingBox())!.width).toBe(24);
