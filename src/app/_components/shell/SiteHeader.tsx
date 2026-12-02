@@ -156,10 +156,13 @@ function SiteHeaderView({
               );
             })}
           </nav>
-          <ThemeToggle />
-          <HelpLink selection={selection} />
-          <NoticeBell variant="desktop" />
-          <LoginSlot variant="desktop" />
+          {/* 오른쪽 원 묶음: 해·달 · 도움말 · 종 · 프로필. 묶음 안 간격만 좁게 둬 메뉴 10개 자리를 지킨다(#274). 원 크기 44 그대로 */}
+          <div className="flex flex-none items-center gap-2">
+            <ThemeToggle />
+            <HelpLink selection={selection} />
+            <NoticeBell variant="desktop" />
+            <LoginSlot variant="desktop" />
+          </div>
         </div>
         {pathname !== MORE_HREF && (
           <div className="max-desktop:hidden">
