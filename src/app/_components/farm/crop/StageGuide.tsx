@@ -13,6 +13,8 @@ import {
   stageTitle,
 } from "@/domain/stage-guide";
 
+import { InfoTip } from "../../ui/InfoTip";
+
 /**
  * 물 소비 달력의 단계 단추 · 설명 (이슈 #254, 결정 0084). 숫자는 **지금 그리는 선의 꼭짓점과 날짜 경계를 글자로** 적은 것뿐이다.
  */
@@ -137,6 +139,7 @@ export function StageCard({
             <b className="tabular-nums">
               · 물 계수 {stageKcText(curve, stage)}
             </b>
+            <InfoTip k="kc" />
           </span>
         </div>
         <button
@@ -181,6 +184,7 @@ export function StageLine({ curve, labels, stage }: Shown) {
           {stageShortText(stageSpan(curve.dates, stage))}
         </span>
         {` · 물 계수 ${stageKcText(curve, stage)}`}
+        <InfoTip k="kc" className="ml-0.5" />
       </span>
     </p>
   );

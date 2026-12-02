@@ -48,6 +48,7 @@ import {
 } from "./pickers";
 import { useSheet } from "./sheet-context";
 import { useFarmDefault } from "./use-farm-default";
+import { HelpLink } from "./HelpLink";
 
 /**
  * 주소창의 지역·작물을 읽는 헤더. layout 에서 <Suspense> 안에 둔다.
@@ -115,7 +116,7 @@ function SiteHeaderView({
           folded={folded}
           onUnfold={unfold}
         />
-        <div className="fz-fixed max-desktop:hidden desktop:gap-7 mx-auto flex h-19 max-w-(--page-max) items-center gap-2.5 px-(--page-gutter)">
+        <div className="fz-fixed max-desktop:hidden desktop:gap-3 mx-auto flex h-19 max-w-(--page-max) items-center gap-2.5 px-(--page-gutter)">
           <Link
             href={withSelection("/", selection)}
             className="bg-plate rounded-row flex-none dark:px-2 dark:py-0.5"
@@ -155,9 +156,13 @@ function SiteHeaderView({
               );
             })}
           </nav>
-          <ThemeToggle />
-          <NoticeBell variant="desktop" />
-          <LoginSlot variant="desktop" />
+          {/* 오른쪽 원 묶음: 해·달 · 도움말 · 종 · 프로필. 묶음 안 간격만 좁게 둬 메뉴 10개 자리를 지킨다(#274). 원 크기 44 그대로 */}
+          <div className="flex flex-none items-center gap-2">
+            <ThemeToggle />
+            <HelpLink selection={selection} />
+            <NoticeBell variant="desktop" />
+            <LoginSlot variant="desktop" />
+          </div>
         </div>
         {pathname !== MORE_HREF && (
           <div className="max-desktop:hidden">
