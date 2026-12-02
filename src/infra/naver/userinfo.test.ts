@@ -13,7 +13,7 @@ const TOKEN = "SECRET-NAVER-ACCESS-TOKEN";
 const OK_BODY = {
   resultcode: "00",
   message: "success",
-  response: { id: "n-1", email: "a@b.co", name: "홍길동" },
+  response: { id: "n-1", email: "a@naver.com", name: "홍길동" },
 };
 const respond = (status = 200, body: unknown = OK_BODY) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -28,8 +28,8 @@ describe("fetchNaverProfile (이슈 #276)", () => {
     });
     expect(r).toEqual({
       sub: "n-1",
-      email: "a@b.co",
-      email_verified: false,
+      email: "a@naver.com",
+      email_verified: true,
       name: "홍길동",
     });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [
@@ -98,5 +98,32 @@ describe("fetchNaverProfile (이슈 #276)", () => {
     expect(log).toContain("naver-userinfo");
     expect(log).not.toContain(TOKEN);
     expect(log).not.toContain("a@b.co");
+    expect(log).not.toContain("a@naver.com");
+  });
+
+  it("성공해도 어떤 이메일이 왔는지 종류만 기록한다(naver · external · none) — 주소 · 이름 · 토큰은 없음", async () => {
+    for (const [email, kind] of [
+      ["a@naver.com", "ok_naver"],
+      ["secret.person@gmail.com", "ok_external"],
+      [undefined, "ok_none"],
+    ] as const) {
+      spy();
+      await fetchNaverProfile({
+        token: TOKEN,
+        fetchImpl: vi.fn(() =>
+          respond(200, {
+            ...OK_BODY,
+            response: { id: "n-1", email, name: "홍길동" },
+          }),
+        ) as unknown as typeof fetch,
+      });
+      const log = logged();
+      expect(log, kind).toContain("naver-userinfo");
+      expect(log, kind).toContain(kind);
+      for (const secret of [TOKEN, "gmail", "secret.person", "홍길동", "n-1"]) {
+        expect(log, `${kind}:${secret}`).not.toContain(secret);
+      }
+      vi.restoreAllMocks();
+    }
   });
 });
