@@ -48,6 +48,7 @@ import {
 } from "./pickers";
 import { useSheet } from "./sheet-context";
 import { useFarmDefault } from "./use-farm-default";
+import { HelpLink } from "./HelpLink";
 
 /**
  * 주소창의 지역·작물을 읽는 헤더. layout 에서 <Suspense> 안에 둔다.
@@ -156,6 +157,7 @@ function SiteHeaderView({
             })}
           </nav>
           <ThemeToggle />
+          <HelpLink selection={selection} />
           <NoticeBell variant="desktop" />
           <LoginSlot variant="desktop" />
         </div>

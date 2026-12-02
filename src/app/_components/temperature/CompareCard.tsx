@@ -5,6 +5,7 @@ import type { TemperatureView } from "@/services/temperature";
 
 import { Badge } from "../ui/Badge";
 import { compareBars } from "./heat-chart";
+import { InfoTip } from "../ui/InfoTip";
 
 /** 저온요구량 충족도 — 시간별 기온이 필요해 공개 뒤에 연다 (결정 0013). */
 export function ChillCard({ crop }: { crop: Crop }) {
@@ -57,7 +58,11 @@ export function CompareCard({
       aria-label="지역 비교 · 평년 대비 적산온도"
       className="rounded-card bg-card flex flex-col gap-2 p-5"
     >
-      <span className="text-17 font-bold">지역 비교 · 평년 대비 적산온도</span>
+      <span className="text-17 font-bold">
+        지역 비교 · 평년 대비
+        <InfoTip k="anomaly" className="mx-0.5" /> 적산온도
+        <InfoTip k="gdd" className="ml-0.5" />
+      </span>
       <span className="text-14 text-ink-2/80">
         지점을 누르면 그 지역으로 바뀌어요
       </span>

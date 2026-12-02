@@ -119,7 +119,7 @@ export default defineConfig({
         hasTouch: true,
       },
       testMatch:
-        /(theme|national-mobile|tabbar|more|font-scale|context-bar-mobile|bottom-sheet-mobile|auto-hide-mobile|more-bottom|footer|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile)\.spec\.ts/,
+        /(theme|national-mobile|tabbar|more|font-scale|context-bar-mobile|bottom-sheet-mobile|auto-hide-mobile|more-bottom|footer|crop-sheet-mobile|tap-targets|selection-mobile|home-mobile|phone-feedback-mobile|font-size-mobile|home-notice|large-text-mobile|legal-mobile|layout-mobile|help)\.spec\.ts/,
     },
     // 회원제 스위치 "켬" 전용 (로그인 → 돌아옴 → 로그아웃 · 시트 · 동의 화면). 가짜 로그인 흉내의 시나리오 · 호출 횟수가 전역 값이라
     // **파일마다 프로젝트 하나로 만들어 차례로** 돈다(같은 프로젝트의 파일은 일꾼이 나뉘어 동시에 돌 수 있어 상태가 섞인다).

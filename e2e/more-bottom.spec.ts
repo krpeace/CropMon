@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "./fixtures";
 
-// 더보기 아래쪽 (이슈 #161, 결정 0052): 서비스 메뉴 → 구분선 → 공지 · 문의 · FAQ(준비 중) · 약관(/terms 로 가는 링크, #173)
+// 더보기 아래쪽 (이슈 #161, 결정 0052): 서비스 메뉴 → 구분선 → 공지 · 문의(준비 중) · 도움말(/help 로 가는 링크, #274) · 약관(/terms 로 가는 링크, #173)
 // → 화면 구성(/layout 으로 가는 링크, #176) · 글씨 크기(/font-size 로 가는 링크, #168) · 다크 모드, 끈 메뉴가 있으면 맨 아래 "숨긴 메뉴 n개" 줄.
 // 휴대폰(mobile 프로젝트 390×844)에서는 쪽 안 큰 제목 "더보기"를 숨기고(`h1` 은 남김), 데스크톱은 그대로다.
 
@@ -29,6 +29,8 @@ const darkRow = (page: Page) =>
   main(page).getByRole("button", { name: /(다크|라이트) 모드로 보기/ });
 const fontRow = (page: Page) =>
   main(page).getByRole("link", { name: /^글씨 크기/ });
+const helpRow = (page: Page) =>
+  main(page).getByRole("link", { name: /^도움말/ });
 const termsRow = (page: Page) =>
   main(page).getByRole("link", { name: /^약관/ });
 const layoutRow = (page: Page) =>
@@ -37,7 +39,7 @@ const layoutRow = (page: Page) =>
 const serviceLinks = (page: Page) =>
   main(page)
     .getByRole("link")
-    .filter({ hasNotText: /^(약관|화면 구성|글씨 크기|숨긴 메뉴)/ });
+    .filter({ hasNotText: /^(도움말|약관|화면 구성|글씨 크기|숨긴 메뉴)/ });
 const hiddenLine = (page: Page) =>
   main(page).getByRole("link", { name: /숨긴 메뉴/ });
 
@@ -51,7 +53,7 @@ const top = async (el: Locator) => (await el.boundingBox())!.y;
 test.describe("휴대폰 더보기", () => {
   test.skip(({ isMobile }) => !isMobile);
 
-  test("서비스 메뉴 → 구분선 → 공지 · 문의 · FAQ · 약관 → 화면 구성 · 글씨 크기 · 다크 모드 순서", async ({
+  test("서비스 메뉴 → 구분선 → 공지 · 문의 · 도움말 · 약관 → 화면 구성 · 글씨 크기 · 다크 모드 순서", async ({
     page,
   }) => {
     await open(page);
@@ -62,7 +64,7 @@ test.describe("휴대폰 더보기", () => {
       await top(main(page).getByRole("separator")),
       await top(row(page, /^공지/)),
       await top(row(page, /^문의/)),
-      await top(row(page, /^FAQ/)),
+      await top(helpRow(page)),
       await top(termsRow(page)),
       await top(layoutRow(page)),
       await top(fontRow(page)),
@@ -75,12 +77,25 @@ test.describe("휴대폰 더보기", () => {
     await expect(serviceLinks(page)).toHaveCount(10);
   });
 
-  test("공지 · 문의 · FAQ는 준비 중: aria-disabled · 꼬리표 · 눌러도 이동 없음 · 누르는 높이 44 이상 · 아이콘 24", async ({
+  test("도움말 줄(#274): 준비 중 꼬리표 없는 링크 · 누르는 높이 44 이상 · 아이콘 24 · /help 로 (머리줄 도움말 아이콘과 같은 물음표)", async ({
+    page,
+  }) => {
+    await open(page);
+    const r = helpRow(page);
+    await expect(r).not.toContainText("준비 중");
+    await expect(r).not.toHaveAttribute("aria-disabled", "true");
+    await expect(r).toHaveAttribute("href", "/help?st=101&crop=apple");
+    expect((await r.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await r.locator("svg").first().boundingBox())!.width).toBe(24);
+    await expect(main(page)).not.toContainText("FAQ");
+  });
+
+  test("공지 · 문의는 준비 중: aria-disabled · 꼬리표 · 눌러도 이동 없음 · 누르는 높이 44 이상 · 아이콘 24", async ({
     page,
   }) => {
     await open(page);
     const url = page.url();
-    for (const label of ["공지", "문의", "FAQ"]) {
+    for (const label of ["공지", "문의"]) {
       const r = row(page, new RegExp(`^${label}`));
       await expect(r, label).toHaveAttribute("aria-disabled", "true");
       await expect(r, label).toContainText("준비 중");

@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import { NBSP, waterNumber, waterTons } from "@/domain/display";
+import type { HelpKey } from "@/domain/help-copy";
 import type { Selection } from "@/domain/selection";
 import type {
   CommonNowCard as CommonNow,
@@ -9,6 +10,7 @@ import type {
 } from "@/services/water";
 
 import { Badge as GrayBadge } from "../ui/Badge";
+import { InfoTip } from "../ui/InfoTip";
 import { STATUS_CARD, STATUS_FILL } from "../ui/status";
 import { StatusBadge } from "../ui/StatusBadge";
 import { SoilPicker } from "./SoilPicker";
@@ -33,6 +35,7 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
         {now.badges.map((b) => (
           <StatusBadge key={b.label} badge={b} className="text-16" />
         ))}
+        <InfoTip k="statusWord" className="self-center" />
         {now.filledBadge && (
           <GrayBadge className="text-16">{now.filledBadge}</GrayBadge>
         )}
@@ -44,8 +47,11 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
       {now.active && now.drMm != null && now.gauge && (
         <>
           <div className="text-19 text-ink-2/92">
-            부족한 물 <b className="text-ink">{waterTons(now.drMm)}</b> /{" "}
+            부족한 물
+            <InfoTip k="shortage" className="mx-0.5" />{" "}
+            <b className="text-ink">{waterTons(now.drMm)}</b> /{" "}
             {`관수${NBSP}시작점${NBSP}${waterTons(now.rawMm)}`}
+            <InfoTip k="irrigationStart" className="ml-0.5" />
           </div>
           <div className="flex flex-col gap-1.5 pt-1">
             <div
@@ -121,6 +127,7 @@ export function NowCard({ now, dayLabel }: { now: Now; dayLabel: string }) {
             <Num
               label="기준 증발산"
               abbr="ETo"
+              tip="evapDemand"
               value={now.obs.eto}
               unit="톤/일"
             />
@@ -143,11 +150,14 @@ function Num({
   abbr,
   value,
   unit,
+  tip,
 }: {
   label: string;
   abbr?: string;
   value: string;
   unit: string;
+  /** 용어 옆 ⓘ (문구 파일이 비면 그려지지 않는다). */
+  tip?: HelpKey;
 }) {
   // 톤은 숫자에 붙여 쓴다. "0.1 미만"은 "미만"을 단위 뒤로: "0.1톤/일 미만"
   const below = value.endsWith("미만");
@@ -156,6 +166,7 @@ function Num({
     <div className="flex flex-col gap-0.5">
       <span className="text-14 text-ink-2/85">
         {label} {abbr && <span className="text-ink-2/60">{abbr}</span>}
+        {tip && <InfoTip k={tip} className="ml-0.5" />}
       </span>
       <span className="text-20 font-bold tabular-nums">
         {below ? "0.1" : value}
@@ -207,6 +218,7 @@ export function CommonNowCard({
             badge={{ status: tone, label: commonNow.badgeLabel }}
             className="text-16"
           />
+          <InfoTip k="soilStatusWord" className="self-center" />
           {commonNow.filledBadge && (
             <GrayBadge className="text-16">{commonNow.filledBadge}</GrayBadge>
           )}
@@ -221,9 +233,11 @@ export function CommonNowCard({
           commonNow.remainMm != null && (
             <>
               <div className="text-19 text-ink-2/92">
-                남은 물{" "}
+                남은 물
+                <InfoTip k="remaining" className="mx-0.5" />{" "}
                 <b className="text-ink">{waterNumber(commonNow.remainMm)}</b> /
                 토양수분 최대 저장량 {waterTons(commonNow.tawMm)}
+                <InfoTip k="maxStorage" className="ml-0.5" />
               </div>
 
               <div className="flex flex-col gap-1.5 pt-1">

@@ -1,4 +1,5 @@
 import { waterNumber } from "@/domain/display";
+import type { HelpKey } from "@/domain/help-copy";
 import {
   crossesYear,
   emptyDaysUntil,
@@ -12,6 +13,7 @@ import { addDays, dayLabel, FILLED_COPY } from "@/domain/water-outlook";
 import type { MonthRow } from "@/domain/water-verdict";
 import type { SeasonDay } from "@/services/water";
 
+import { InfoTip } from "../ui/InfoTip";
 import { MonthLabel } from "../ui/MonthLabel";
 import { ChartHover } from "./ChartHover";
 import { seasonChart } from "./season-chart";
@@ -359,7 +361,11 @@ export function SeasonCard({
           <thead>
             <tr className="text-13 text-ink-2/80 border-ink-2/18 border-b-(length:--hairline) font-semibold">
               <th className="w-[24%] py-2 text-left font-semibold">월</th>
-              <Th label={common ? "증발 수요" : "기준 증발산"} abbr="ETo" />
+              <Th
+                label={common ? "증발 수요" : "기준 증발산"}
+                abbr="ETo"
+                tip="evapDemand"
+              />
               {!common && <Th label="작물이 쓴 물" abbr="ETc" />}
               <Th label="비" />
               {!common && <Th label="관수 필요" abbr="일수" />}
@@ -467,10 +473,20 @@ function Marker({ left }: { left: string }) {
   );
 }
 
-function Th({ label, abbr }: { label: string; abbr?: string }) {
+function Th({
+  label,
+  abbr,
+  tip,
+}: {
+  label: string;
+  abbr?: string;
+  /** 용어 옆 ⓘ (문구 파일이 비면 그려지지 않는다). */
+  tip?: HelpKey;
+}) {
   return (
     <th className="py-2 pl-2 text-right align-bottom font-semibold">
       {label}
+      {tip && <InfoTip k={tip} className="ml-0.5" />}
       {abbr && (
         <>
           <br />

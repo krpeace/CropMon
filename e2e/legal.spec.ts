@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 test.describe("데스크톱 1440", () => {
   test.skip(({ isMobile }) => isMobile);
 
-  test("바닥글: '약관' → /terms, '개인정보처리방침'(굵게) → /privacy, 공지 · 문의 · FAQ 는 글자만", async ({
+  test("바닥글: '약관' → /terms, '개인정보처리방침'(굵게) → /privacy, 도움말은 /help 링크, 공지 · 문의는 글자만", async ({
     page,
   }) => {
     await page.goto("/?st=101&crop=apple");
@@ -23,8 +23,12 @@ test.describe("데스크톱 1440", () => {
     expect(
       Number(await terms.evaluate((el) => getComputedStyle(el).fontWeight)),
     ).toBeLessThan(600);
-    // 나머지 셋은 아직 글자만
-    await expect(list.getByRole("link")).toHaveCount(2);
+    // 도움말(#274)도 링크, 공지 · 문의만 아직 글자
+    await expect(list.getByRole("link")).toHaveCount(3);
+    await expect(list.getByRole("link", { name: "도움말" })).toHaveAttribute(
+      "href",
+      "/help",
+    );
     await terms.click();
     await expect(page).toHaveURL(/\/terms$/);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(
