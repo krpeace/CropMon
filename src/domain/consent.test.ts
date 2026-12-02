@@ -9,6 +9,7 @@ import {
   declineAction,
   consentGate,
   consentPostAction,
+  postConsentDestination,
   postLoginDestination,
   readConsentFailed,
   readConsentNext,
@@ -291,6 +292,46 @@ describe("동의하지 않고 나가기 (이슈 #199, 결정 0069)", () => {
     );
     expect(consentDeclineAction("/consent?next=%2Fwater")).toBe(
       "/auth/consent/decline?next=%2F",
+    );
+  });
+});
+
+describe("postConsentDestination — 동의를 마친 직후 보낼 곳 (이슈 #282)", () => {
+  it("농장이 아직 없으면 농장 등록 화면(/farm/settings)으로 — 원래 가려던 곳은 from 에 · login=ok", () => {
+    expect(postConsentDestination("/water?st=105&crop=apple", "none")).toBe(
+      "/farm/settings?from=%2Fwater%3Fst%3D105%26crop%3Dapple&login=ok",
+    );
+    expect(postConsentDestination("/", "none")).toBe(
+      "/farm/settings?from=%2F&login=ok",
+    );
+  });
+
+  it("농장이 있으면 · 읽지 못했으면 지금처럼 next + login=ok (로그인을 막지 않는다)", () => {
+    for (const farm of ["has", "unknown"] as const) {
+      expect(postConsentDestination("/water?st=105", farm)).toBe(
+        "/water?st=105&login=ok",
+      );
+    }
+  });
+
+  it("next 가 이미 농장 화면(/farm/ 아래)이면 그대로 둔다", () => {
+    expect(postConsentDestination("/farm/settings?tab=season", "none")).toBe(
+      "/farm/settings?tab=season&login=ok",
+    );
+    expect(postConsentDestination("/farm/crop", "none")).toBe(
+      "/farm/crop?login=ok",
+    );
+  });
+
+  it("위험한 next · 동의 화면 자신은 / 로 보고 같은 규칙을 탄다", () => {
+    expect(postConsentDestination("https://evil.example/", "has")).toBe(
+      "/?login=ok",
+    );
+    expect(postConsentDestination("//evil.example", "none")).toBe(
+      "/farm/settings?from=%2F&login=ok",
+    );
+    expect(postConsentDestination("/consent?next=%2Fwater", "none")).toBe(
+      "/farm/settings?from=%2F&login=ok",
     );
   });
 });
