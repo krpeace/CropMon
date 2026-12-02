@@ -191,7 +191,7 @@ test("등록: 주소 → 가까운 지점 → 작목 · 면적 → 흐림 확인
   ).toBeVisible();
 
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
-  await expect(bowl(page)).toContainText("관수 시작점 65톤");
+  await expect(bowl(page)).toContainText("관수 시작점 (1,000㎡당) 65톤");
   // 기본 조건 값의 계산 날짜 = 물 화면의 '갱신'과 같은 그 지점의 최근 회차 (프로젝트 규칙 6)
   await expect(bowl(page)).toContainText(
     /사과 기본값 기준 · \d{1,2}월 \d{1,2}일 계산이에요/,
@@ -406,7 +406,7 @@ test("작형과 뿌리 깊이를 함께 바꾸면 두 번에 나눠 저장해 �
   await expect(soilRoot(page)).toContainText("0.3 m");
 });
 
-test("계산 반영 중 · 농장 값이 아직 없으면 기본 조건 값으로 채우지 않는다", async ({
+test("계산 반영 중 · 내 농장 값이 아직 없으면 저장된 조합의 값 표 값을 보인다 (기본 조건 값으로는 채우지 않음, #271)", async ({
   page,
   request,
 }, info) => {
@@ -416,16 +416,124 @@ test("계산 반영 중 · 농장 값이 아직 없으면 기본 조건 값으�
     calc: { requested_at: "2026-08-12T00:00:00Z", done_at: null },
   });
   await openSettings(page);
-  await expect(bowlTaw(page)).toHaveCount(0);
-  await expect(soilRoot(page)).toContainText("계산 반영 중");
+  // 사과 · 양토 · 뿌리 깊이 1.0 m 의 표 값 — 흐리지 않고 알약도 없다
+  await expect(bowlTaw(page)).toHaveText("130톤");
+  await expect(bowl(page)).toHaveAttribute("data-faded", "false");
+  await expect(soilRoot(page)).not.toContainText("계산 반영 중");
+  // 어느 값인지 말한다 (규칙 6): 값 표, 내 농장 계산이 끝나면 바뀐다. 날짜는 없다
+  await expect(bowl(page)).toContainText(
+    "양토 · 뿌리 깊이 1.0 m 기준 · 물그릇 값 표예요. 내 농장 계산이 끝나면 그 값으로 바뀌어요.",
+  );
+  await expect(bowl(page)).not.toContainText("계산이에요");
   // 진행(흐른 시간)은 저장 바의 진행 부품 하나가 그린다 (#239)
   await expect(
     page.getByTestId("save-bar").getByTestId("progress-chip"),
   ).toBeVisible();
-  // 반영 중에는 숫자가 어느 설정의 것인지 말하지 않는다
-  await expect(bowl(page)).not.toContainText("기준이에요");
-  await expect(bowl(page)).not.toContainText("130톤");
   await shot(page, info, "pending");
+});
+
+test("작물 공통 농장(내 농장 계산 없음): 저장된 흙에서도 그릇 숫자, 설명은 값 표까지만 — 흙을 바꾸면 미리보기, 되돌리면 다시 표 값 (#271)", async ({
+  page,
+  request,
+}, info) => {
+  await seed(request, {
+    farm: { ...FARM_ROW, crop_id: "common", season_type_id: null },
+    water: null,
+    calc: null,
+  });
+  await openSettings(page);
+  await expect(bowlTaw(page)).toHaveText("65톤");
+  await expect(bowl(page)).toHaveAttribute("data-faded", "false");
+  await expect(soilRoot(page)).not.toContainText("계산 값 자료 없음");
+  // 작물 공통은 내 농장 계산을 하지 않아 영영 바뀌지 않는다 — 뒷문장 없음
+  await expect(bowl(page)).toContainText(
+    "양토 · 뿌리 깊이 0.5 m 기준 · 물그릇 값 표예요.",
+  );
+  await expect(bowl(page)).not.toContainText("내 농장 계산이 끝나면");
+  await shot(page, info, "common-table");
+
+  await pick(page, "흙의 종류").click();
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
+    .click();
+  await expect(bowlTaw(page)).toHaveText("35톤");
+  await expect(page.getByTestId("bowl-saved")).toHaveText(
+    "지금 저장된 양토(65톤)보다 30톤 적어요",
+  );
+  await soilRoot(page).getByRole("button", { name: "모두 기본값으로" }).click();
+  await expect(bowlTaw(page)).toHaveText("65톤");
+  await expect(page.getByTestId("bowl-saved")).toHaveCount(0);
+
+  // 「잘 모르겠어요」→ 「양토」: 같은 값이라 미리보기는 없고 그릇은 그대로
+  await pick(page, "흙의 종류").click();
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^양토/ })
+    .click();
+  await expect(bowlTaw(page)).toHaveText("65톤");
+  await expect(page.getByTestId("bowl-preview-chip")).toHaveCount(0);
+});
+
+test("내 밭 전체: 고른 단위로 정수 · 쉼표, 「물 양은 …」 줄은 없고 큰 숫자 이름에 1,000㎡당 (#271)", async ({
+  page,
+  request,
+}) => {
+  await seed(request, {
+    farm: {
+      ...FARM_ROW,
+      irrigated_area_m2: 33057.85,
+      area_input_unit: "pyeong",
+    },
+    water: { taw_mm: 104, raw_mm: 52 },
+    calc: {
+      requested_at: "2026-08-12T00:00:00Z",
+      done_at: "2026-08-12T00:10:00Z",
+      result: "ok",
+    },
+  });
+  await openSettings(page);
+  await expect(bowl(page)).toContainText("내 밭 전체 (10,000평) 3,438톤");
+  await expect(bowl(page)).not.toContainText("33,057");
+  await expect(bowl(page)).toContainText("토양수분 최대 저장량 (1,000㎡당)");
+  await expect(bowl(page)).toContainText("관수 시작점 (1,000㎡당)");
+  await expect(soilRoot(page)).not.toContainText("물 양은");
+  await expect(page.getByRole("textbox", { name: "관수 면적" })).toHaveValue(
+    "10,000",
+  );
+});
+
+test("관수 면적 입력: 입력하는 동안 천 단위 쉼표, 중간에 고쳐도 · 쉼표를 지워도 막히지 않고, 저장 값은 숫자 그대로 (#271)", async ({
+  page,
+  request,
+}) => {
+  await seed(request, { farm: FARM_ROW });
+  await openSettings(page);
+  const area = page.getByRole("textbox", { name: "관수 면적" });
+  await area.fill("");
+  await area.pressSequentially("12345");
+  await expect(area).toHaveValue("12,345");
+  // 쉼표 바로 뒤에서 지우개: 막히지 않고 앞 숫자를 지운다
+  await area.press("ArrowLeft");
+  await area.press("ArrowLeft");
+  await area.press("ArrowLeft");
+  await area.press("Backspace");
+  await expect(area).toHaveValue("1,345");
+  // 가운데에 숫자를 넣어도 커서가 튀지 않는다 (「1」 뒤에 7)
+  await area.press("Home");
+  await area.press("ArrowRight");
+  await area.pressSequentially("7");
+  await expect(area).toHaveValue("17,345");
+  await area.pressSequentially("8");
+  await expect(area).toHaveValue("178,345");
+  // 붙여넣은 글은 숫자만
+  await area.fill("10,000평");
+  await expect(area).toHaveValue("10,000");
+  // 휴대폰 숫자 키패드 (소수가 있는 면적이라 decimal)
+  await expect(area).toHaveAttribute("inputmode", "decimal");
+  await saveButton(page).click();
+  await expect(page.getByTestId("toast")).toHaveText("저장했어요");
+  const { writes } = await fakeFarm(request);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).toMatchObject({ irrigated_area_m2: 10000 });
 });
 
 const CALC_PENDING = {
@@ -452,7 +560,9 @@ test("반영 중 → 끝남: 알약 하나, 새로 고침 없이 바뀌고 알�
   const asked = watchCalc(page);
   await openSettings(page);
 
-  await expect(pendingPill(page)).toHaveCount(1);
+  // 내 농장 값이 없는 동안은 저장된 조합의 값 표 값 (#271) — 알약 없이 「값 표예요」
+  await expect(bowlTaw(page)).toHaveText("130톤");
+  await expect(bowl(page)).toContainText("물그릇 값 표예요");
   await shot(page, info, "calc-pending");
 
   // 저장 전에 고르던 값
@@ -462,7 +572,7 @@ test("반영 중 → 끝남: 알약 하나, 새로 고침 없이 바뀌고 알�
   // 아직 반영 중이면 묻기만 하고 화면은 그대로
   await page.clock.runFor(31_000);
   await expect.poll(() => asked.length).toBe(1);
-  await expect(bowl(page)).not.toContainText("104톤");
+  await expect(bowlTaw(page)).toHaveText("130톤");
 
   await seed(request, {
     water: { taw_mm: 104, raw_mm: 52 },
@@ -472,6 +582,8 @@ test("반영 중 → 끝남: 알약 하나, 새로 고침 없이 바뀌고 알�
   await expect(bowl(page)).toContainText("104톤");
   await expect(bowl(page)).toHaveAttribute("data-faded", "false");
   await expect(soilRoot(page)).not.toContainText("계산 반영 중");
+  await expect(bowl(page)).toContainText("계산이에요");
+  await expect(bowl(page)).not.toContainText("값 표예요");
   await expect(name).toHaveValue("아랫밭");
   await expect.poll(() => calcToasts(page)).toEqual(["새 값으로 바뀌었어요"]);
   await page.screenshot({
@@ -491,13 +603,14 @@ test("반영 중 → 실패: 알림 한 번", async ({ page, request }) => {
   await page.clock.install({ time: Date.now() });
   await recordToasts(page);
   await openSettings(page);
-  await expect(pendingPill(page)).toHaveCount(1);
+  await expect(bowl(page)).toContainText("물그릇 값 표예요");
   await seed(request, { calc: { ...CALC_DONE, result: "failed" } });
   await page.clock.runFor(31_000);
   await expect
     .poll(() => calcToasts(page))
     .toEqual(["계산하지 못했어요. 설정은 저장돼 있어요"]);
-  await expect(pendingPill(page)).toHaveCount(0);
+  // 실패해도 값 표 값이 그대로 — 빈 그릇이 아니다
+  await expect(bowlTaw(page)).toHaveText("130톤");
 });
 
 test("반영 중이 아닌 회원 · 비회원은 계산 상태를 묻지 않고, 알림도 없다", async ({

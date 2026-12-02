@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { NBSP } from "./display";
 import {
+  areaLabel,
   bowlKey,
   areaText,
   bowlState,
   buildInsert,
   buildUpdates,
+  compareToSavedText,
   distanceText,
   type FarmInput,
+  formatAreaDraft,
   FAR_STATION_KM,
   IRRIGATION_COPY,
   missingFarmItems,
@@ -519,5 +522,154 @@ describe("가까운 관측 지점이 멀 때 경고 (#269, 안내용 · 결정 0
     const text = stationFarWarning(41.6);
     expect(text).toContain(`42${NBSP}km`);
     expect(text).toContain("다를 수 있어요");
+  });
+});
+
+describe("저장된 흙에서도 그릇 숫자 — 내 농장 값이 없으면 값 표 (이슈 #271-1)", () => {
+  const clean = {
+    registered: true,
+    isCommon: true,
+    soilCode: "loam",
+    zrM: null as number | null,
+    soilOrRootDirty: false,
+    calcPending: false,
+    calcOk: false,
+    farmValue: null as { taw: number; raw: number } | null,
+    baseValue: null,
+    lookup: { taw: 65, raw: 26 } as { taw: number; raw: number } | null,
+    savedLookup: { taw: 65, raw: 26 } as { taw: number; raw: number } | null,
+  };
+
+  it("작물 공통 농장(내 농장 계산 없음): 저장된 작물 · 흙 · 뿌리 깊이의 표 값, 흐리지 않고 알약 없음", () => {
+    expect(bowlState(clean)).toEqual({
+      value: { taw: 65, raw: 26 },
+      faded: false,
+      pill: null,
+      basis: "table",
+    });
+  });
+
+  it("계산 반영 중 · 작기 전 · 실패여도 내 농장 값이 없으면 표 값", () => {
+    for (const patch of [
+      { calcPending: true },
+      { calcOk: true },
+      { calcOk: false },
+    ]) {
+      expect(bowlState({ ...clean, isCommon: false, ...patch })).toMatchObject({
+        value: { taw: 65, raw: 26 },
+        faded: false,
+        pill: null,
+        basis: "table",
+      });
+    }
+  });
+
+  it("표에도 줄이 없으면 지금 그대로 (자료 없음)", () => {
+    expect(bowlState({ ...clean, savedLookup: null, lookup: null })).toEqual({
+      value: null,
+      faded: true,
+      pill: "계산 값 자료 없음",
+      basis: null,
+    });
+  });
+
+  it("내 농장 값이 있으면 지금과 같다 (표 값으로 덮지 않는다)", () => {
+    expect(
+      bowlState({ ...clean, farmValue: { taw: 70, raw: 28 }, calcOk: true }),
+    ).toEqual({
+      value: { taw: 70, raw: 28 },
+      faded: false,
+      pill: null,
+      basis: "farm",
+    });
+  });
+
+  it("반영 중인데 옛 농장 값이 남아 있으면 지금 그대로 (흐림 + 알약)", () => {
+    expect(
+      bowlState({
+        ...clean,
+        farmValue: { taw: 70, raw: 28 },
+        calcPending: true,
+      }),
+    ).toEqual({
+      value: { taw: 70, raw: 28 },
+      faded: true,
+      pill: "계산 반영 중",
+      basis: "farm",
+    });
+  });
+
+  it("흙 · 뿌리를 바꿨는데 바꾼 조합의 표 줄이 없으면 지금 그대로 (표 값으로 덮지 않는다)", () => {
+    expect(
+      bowlState({ ...clean, soilOrRootDirty: true, lookup: null }),
+    ).toMatchObject({ faded: true, pill: "저장하면 다시 계산해요" });
+  });
+});
+
+describe("저장된 값과 견주는 문구 (이슈 #271-2)", () => {
+  it("적으면 「적어요」, 많으면 「많아요」, 같으면 「같아요」", () => {
+    expect(compareToSavedText("양토", 65, 37.5)).toBe(
+      "지금 저장된 양토(65톤)보다 27.5톤 적어요",
+    );
+    expect(compareToSavedText("양토", 65, 90)).toBe(
+      "지금 저장된 양토(65톤)보다 25톤 많아요",
+    );
+    expect(compareToSavedText("양토", 65, 65)).toBe(
+      "지금 저장된 양토(65톤) 그대로예요",
+    );
+  });
+
+  it("이름에는 흙(과 바꾼 뿌리 깊이)이 들어간다", () => {
+    expect(compareToSavedText("양토 · 뿌리 깊이 1.0 m", 130, 105)).toBe(
+      "지금 저장된 양토 · 뿌리 깊이 1.0 m(130톤)보다 25톤 적어요",
+    );
+  });
+});
+
+describe("내 밭 면적 글자 — 고른 단위 · 정수 · 쉼표 (이슈 #271-3)", () => {
+  it("㎡ 는 반올림한 정수, 평은 고른 단위로 환산한 정수", () => {
+    expect(areaLabel(3300, "m2")).toBe("3,300㎡");
+    expect(areaLabel(33057.85, "m2")).toBe("33,058㎡");
+    expect(areaLabel(33057.85, "pyeong")).toBe("10,000평");
+    expect(areaLabel(991.74, "pyeong")).toBe("300평");
+  });
+});
+
+describe("면적 입력 쉼표 (이슈 #271-6) — 숫자 위치로 커서를 되돌린다", () => {
+  const f = formatAreaDraft;
+
+  it("천 단위 쉼표를 넣고 커서는 같은 숫자 뒤에 둔다", () => {
+    expect(f("10000", 5)).toEqual({ text: "10,000", caret: 6 });
+    expect(f("1000", 4, "100")).toEqual({ text: "1,000", caret: 5 });
+    expect(f("123", 3)).toEqual({ text: "123", caret: 3 });
+  });
+
+  it("중간에 숫자를 넣으면 쉼표가 옮겨지고 커서는 넣은 숫자 뒤", () => {
+    // 「1,000」 맨 앞에 2 → 「21,000」 (커서 1)
+    expect(f("21,000", 1, "1,000")).toEqual({ text: "21,000", caret: 1 });
+    // 「12,345」 의 12 뒤에 9 → 「129,345」 (커서 3)
+    expect(f("129,345", 3, "12,345")).toEqual({ text: "129,345", caret: 3 });
+    // 「12,395」 의 맨 뒤에 4 → 「123,954」 (커서 끝)
+    expect(f("12,3954", 7, "12,395")).toEqual({ text: "123,954", caret: 7 });
+  });
+
+  it("소수점은 하나만, 소수 쪽에는 쉼표를 넣지 않는다", () => {
+    expect(f("1234.5678", 9)).toEqual({ text: "1,234.5678", caret: 10 });
+    expect(f("12.3.4", 6)).toEqual({ text: "12.34", caret: 5 });
+    expect(f("0.", 2)).toEqual({ text: "0.", caret: 2 });
+  });
+
+  it("붙여넣은 글에서 숫자와 점만 남긴다", () => {
+    expect(f("10,000평", 7)).toEqual({ text: "10,000", caret: 6 });
+    expect(f(" 3300 ㎡", 8)).toEqual({ text: "3,300", caret: 5 });
+    expect(f("", 0)).toEqual({ text: "", caret: 0 });
+    expect(f("가나다", 3)).toEqual({ text: "", caret: 0 });
+  });
+
+  it("쉼표 바로 뒤에서 지우개를 눌러 쉼표만 지워지면 앞 숫자를 지운다 (쉼표가 되살아나 막히지 않게)", () => {
+    // 「12,345」 의 쉼표 뒤(커서 3)에서 지우개 → 「12345」 (커서 2) → 「1,345」 (커서 1)
+    expect(f("12345", 2, "12,345")).toEqual({ text: "1,345", caret: 1 });
+    // 숫자를 지운 보통의 지우개는 그대로
+    expect(f("12,35", 5, "12,345")).toEqual({ text: "1,235", caret: 5 });
   });
 });
