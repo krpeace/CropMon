@@ -16,6 +16,8 @@ vi.mock("@/app/_lib/supabase/server-client", () => ({
 const makeClient = vi.mocked(createSupabaseServerClient);
 
 const rpc = vi.fn();
+// 농장 읽기(from("farms").select().maybeSingle()) — 시험마다 결과를 바꾼다
+const farmRead = vi.fn();
 const ORIGIN = "http://localhost:3000";
 const T = LEGAL_DOCS.terms.version;
 const P = LEGAL_DOCS.privacy.version;
@@ -39,9 +41,12 @@ beforeEach(() => {
   rpc.mockReset();
   rpc.mockResolvedValue({ data: null, error: null });
   makeClient.mockReset();
-  makeClient.mockResolvedValue({ rpc } as unknown as Awaited<
-    ReturnType<typeof createSupabaseServerClient>
-  >);
+  farmRead.mockReset();
+  farmRead.mockResolvedValue({ data: { farm_id: "f1" }, error: null });
+  makeClient.mockResolvedValue({
+    rpc,
+    from: () => ({ select: () => ({ maybeSingle: farmRead }) }),
+  } as unknown as Awaited<ReturnType<typeof createSupabaseServerClient>>);
   errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -139,6 +144,35 @@ describe("/auth/consent — 스위치를 켜면", () => {
     res = await post(`?next=${next}`);
     expect(res.headers.get("location")).toContain("consent=failed");
     expect(logged()).not.toContain("boom");
+  });
+
+  it("농장이 아직 없는 회원은 농장 등록 화면으로 303 (from 에 원래 가려던 곳 · login=ok) — 이슈 #282", async () => {
+    farmRead.mockResolvedValue({ data: null, error: null });
+    const res = await post(`?next=${next}`);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(
+      `${ORIGIN}/farm/settings?from=${encodeURIComponent("/water?st=105&crop=apple")}&login=ok`,
+    );
+  });
+
+  it("농장이 있거나 농장을 읽지 못하면 지금처럼 next (로그인을 막지 않는다)", async () => {
+    farmRead.mockResolvedValue({ data: null, error: { code: "XX000" } });
+    let res = await post(`?next=${next}`);
+    expect(res.headers.get("location")).toBe(
+      `${ORIGIN}/water?st=105&crop=apple&login=ok`,
+    );
+    farmRead.mockRejectedValue(new Error("boom someone@example.com"));
+    res = await post(`?next=${next}`);
+    expect(res.headers.get("location")).toBe(
+      `${ORIGIN}/water?st=105&crop=apple&login=ok`,
+    );
+    expect(logged()).not.toContain("someone@example.com");
+  });
+
+  it("동의 기록에 실패하면 농장은 읽지도 않는다", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "28000" } });
+    await post(`?next=${next}`);
+    expect(farmRead).not.toHaveBeenCalled();
   });
 
   it("GET(링크 미리 불러오기) 은 기록하지 않고 405", async () => {

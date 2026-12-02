@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { seedMemberFarm } from "./member-farm";
 
 // 동의 화면 (이슈 #191, 결정 0065) — 스위치 "켬" 서버(3101), 데스크톱 1440. 가짜 Supabase 가 동의 상태를 흉내 낸다.
 // 가짜의 시나리오는 전역 값이라 이 파일은 차례로(serial) 돈다.
@@ -35,13 +36,18 @@ const toast = (page: Page) => page.getByTestId("toast");
 const loginUrl = (next = NEXT) =>
   `/auth/login?provider=kakao&next=${enc(next)}`;
 
-/** 동의 전 새 회원(같은 번호)으로 카카오 로그인 → 동의 화면이 뜰 때까지. */
+/**
+ * 동의 전 새 회원(같은 번호)으로 카카오 로그인 → 동의 화면이 뜰 때까지.
+ * 동의 직후 농장이 없으면 농장 등록 화면으로 가므로(#282) 기본은 농장을 먼저 두고, `withFarm: false` 면 농장 없는 새 회원이다.
+ */
 async function loginNeedingConsent(
   page: Page,
   request: APIRequestContext,
   next = NEXT,
+  withFarm = true,
 ) {
   await scenario(request, { consentMode: "needed", sameUser: true });
+  if (withFarm) await seedMemberFarm(request);
   await page.goto(loginUrl(next));
   await expect(consentDialog(page)).toBeVisible();
 }
@@ -103,6 +109,23 @@ test.describe("첫 로그인 → 동의 화면", () => {
     const c = await calls(request);
     expect(c.consent).toBe(1);
     expect(c.consentLast).toEqual({ terms: TERMS, privacy: PRIVACY });
+  });
+
+  test("농장이 없는 새 회원은 동의를 마치면 농장 등록 화면(/farm/settings)으로 간다 — 보던 화면은 from 에 (#282)", async ({
+    page,
+    request,
+  }) => {
+    await loginNeedingConsent(page, request, NEXT, false);
+    await agreeAll(page).click();
+    await page.waitForURL(/\/farm\/settings/);
+    await expect(toast(page)).toHaveText("로그인했어요");
+    const u = new URL(page.url());
+    expect(u.pathname).toBe("/farm/settings");
+    expect(u.searchParams.get("from")).toBe(NEXT);
+    expect(u.searchParams.has("login")).toBe(false); // 알림은 한 번 보이고 주소에서 지워진다
+    await expect(
+      page.getByRole("button", { name: "농장 등록", exact: true }),
+    ).toBeVisible();
   });
 
   test("다시 로그인하면 동의 화면 없이 바로 보던 화면 + 알림", async ({
