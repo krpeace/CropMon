@@ -113,10 +113,7 @@ function DesktopBell() {
         }}
         className="relative block size-11 cursor-pointer rounded-full"
       >
-        <BellFace
-          state={state}
-          className={`bg-fill/12 ${open ? "ring-lime ring-2" : ""}`}
-        />
+        <BellFace state={state} className="bg-fill/12" />
       </button>
       {open && (
         <HeaderPopover label="알림" anchorRef={root} onClose={sheet.close}>

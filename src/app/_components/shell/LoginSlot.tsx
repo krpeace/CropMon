@@ -89,7 +89,7 @@ export function LoginSlot({ variant }: { variant: "desktop" | "mobile" }) {
           aria-expanded={accountOpen}
           onClick={() => (!mobile && accountOpen ? close() : open("account"))}
           {...hideWhile(accountOpen)}
-          className={`bg-fill/12 text-ink flex size-11 cursor-pointer items-center justify-center rounded-full ${!mobile && accountOpen ? "ring-lime ring-2" : ""} ${invisible(accountOpen)}`}
+          className={`bg-fill/12 text-ink flex size-11 cursor-pointer items-center justify-center rounded-full ${invisible(accountOpen)}`}
         >
           <Icon name="user" size={22} />
         </button>
