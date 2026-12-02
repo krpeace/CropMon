@@ -116,7 +116,7 @@ function SiteHeaderView({
           folded={folded}
           onUnfold={unfold}
         />
-        <div className="fz-fixed max-desktop:hidden desktop:gap-7 mx-auto flex h-19 max-w-(--page-max) items-center gap-2.5 px-(--page-gutter)">
+        <div className="fz-fixed max-desktop:hidden desktop:gap-3 mx-auto flex h-19 max-w-(--page-max) items-center gap-2.5 px-(--page-gutter)">
           <Link
             href={withSelection("/", selection)}
             className="bg-plate rounded-row flex-none dark:px-2 dark:py-0.5"
