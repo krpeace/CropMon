@@ -714,3 +714,59 @@ test("작물 공통 농장 · 10,000평: 저장된 흙에서도 그릇 숫자, �
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, info, "bowl-common-compare");
 });
+
+test("툴팁 자리(#274): 문구가 비어 있는 동안 농장/작기 설정에는 ⓘ 가 없고, 시험용 문구를 채우면 여덟 자리에 나타난다", async ({
+  page,
+  request,
+}) => {
+  await seed(request);
+  await open(page);
+  const tips = page.getByRole("button", { name: /설명$/ });
+  await expect(
+    page.getByRole("button", { name: /^흙의 종류 고르기/ }),
+  ).toBeVisible();
+  await expect(tips).toHaveCount(0);
+
+  const KEYS = [
+    "soilType",
+    "rootDepth",
+    "fieldCapacity",
+    "wiltingPoint",
+    "irrigationEfficiency",
+    "station",
+    "irrigatedArea",
+    "season",
+  ];
+  await page.addInitScript((keys) => {
+    const copy: Record<string, { text: string }> = {};
+    for (const k of keys) copy[k] = { text: `시험용 ${k}` };
+    (window as unknown as Record<string, unknown>).__cropmonHelpCopy = copy;
+  }, KEYS);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  for (const name of [
+    "흙의 종류",
+    "뿌리 깊이",
+    "최대 수분 보유량(포장용수량)",
+    "건조 한계선(위조점)",
+    "관수 효율",
+    "관측 지점",
+    "관수 면적",
+    "올해 작기",
+  ]) {
+    await expect(
+      page.getByRole("button", { name: `${name} 설명` }),
+      name,
+    ).toBeVisible();
+  }
+  await expect(tips).toHaveCount(KEYS.length);
+  // 눌러 열면 말풍선, 달력 카드 · 줄 맞춤 · 가로 넘침은 그대로
+  await page.getByRole("button", { name: "뿌리 깊이 설명" }).click();
+  await expect(page.getByRole("tooltip")).toHaveText("시험용 rootDepth");
+  const over = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(over).toBeLessThanOrEqual(0);
+});

@@ -7,6 +7,7 @@ import type { NearbyStation, SunlightView } from "@/services/sunlight";
 import { Badge } from "../ui/Badge";
 import { MonthLabel } from "../ui/MonthLabel";
 import { monthBars, sunCompareBar, SUN_NORMAL_LINE } from "./sun-chart";
+import { InfoTip } from "../ui/InfoTip";
 
 /** 올해 쌓인 햇빛 (시안 그대로): 꼬리표 → "올해 햇빛은 평년의 N%" → 적산일사 숫자 줄 → 설명 한 줄. */
 export function TotalCard({ view }: { view: SunlightView }) {
@@ -30,8 +31,10 @@ export function TotalCard({ view }: { view: SunlightView }) {
           </div>
           {view.numbers && (
             <div className="text-19 text-ink-2/92">
-              적산일사 <b className="text-ink">{view.numbers.thisYear}</b> /
-              평년 {view.numbers.normal} MJ/m²
+              적산일사
+              <InfoTip k="solarSum" className="mx-0.5" />{" "}
+              <b className="text-ink">{view.numbers.thisYear}</b> / 평년{" "}
+              {view.numbers.normal} MJ/m²
             </div>
           )}
           {view.summary && (
@@ -138,7 +141,10 @@ export function SunCompareCard({
       aria-label="지역 비교 · 평년 대비 햇빛"
       className="rounded-card bg-card flex flex-col gap-2 p-5"
     >
-      <span className="text-17 font-bold">지역 비교 · 평년 대비 햇빛</span>
+      <span className="text-17 font-bold">
+        지역 비교 · 평년 대비
+        <InfoTip k="anomaly" className="mx-0.5" /> 햇빛
+      </span>
       <span className="text-14 text-ink-2/80">
         지점을 누르면 그 지역으로 바뀌어요
       </span>

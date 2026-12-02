@@ -30,10 +30,12 @@ import {
   stationFarWarning,
   validateFarmInput,
 } from "@/domain/farm-settings";
+import type { HelpKey } from "@/domain/help-copy";
 import { cardDirty, farmItems, seasonChanged } from "@/domain/my-farm-settings";
 import { FARM_STATIONS, type FarmSettingsView } from "@/services/farm-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
+import { InfoTip } from "../../ui/InfoTip";
 import { CardHead } from "../CardHead";
 import { GuestCard } from "../GuestCard";
 import { Chooser } from "../inline-open";
@@ -318,6 +320,7 @@ export function FieldPanel({
                   ? `${km === undefined ? "관측 지점" : "가까운 관측 지점"} · ${station.name} ${station.id}${km === undefined ? "" : ` (${distanceText(km)})`}`
                   : "관측 지점을 골라 주세요"}
               </span>
+              <InfoTip k="station" />
               {!locked && (
                 <button
                   type="button"
@@ -353,7 +356,7 @@ export function FieldPanel({
             )}
           </Field>
 
-          <Field label="관수 면적" required={required}>
+          <Field label="관수 면적" tip="irrigatedArea" required={required}>
             <div className="flex gap-2">
               <input
                 aria-label="관수 면적"
@@ -388,7 +391,7 @@ export function FieldPanel({
             </div>
           </Field>
 
-          <Field label="관수 방법">
+          <Field label="관수 방법" tip="irrigationEfficiency">
             <Chooser
               name="관수 방법"
               value={method?.name ?? input.irrigationMethod}
@@ -480,10 +483,13 @@ export function FieldPanel({
 
 function Field({
   label,
+  tip,
   required = false,
   children,
 }: {
   label: string;
+  /** 용어 옆 ⓘ (문구 파일이 비면 그려지지 않는다, #274). */
+  tip?: HelpKey;
   required?: boolean;
   children: ReactNode;
 }) {
@@ -491,6 +497,7 @@ function Field({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
         <span className="text-16 font-bold">{label}</span>
+        {tip && <InfoTip k={tip} />}
         {required && (
           <span className="fz-cap bg-lime/30 text-12 text-brand-ink rounded-full px-2 py-0.5 font-bold">
             필수

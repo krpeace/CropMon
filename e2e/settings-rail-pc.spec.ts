@@ -211,3 +211,28 @@ test("비회원(회원제 켬)도 같은 메뉴, 다크 캡처", async ({ page }
   await expect(rail(page).getByRole("listitem")).toHaveText(ORDER);
   await shot(page, info, "guest-dark");
 });
+
+test("머리줄: 도움말 · 종 · 프로필 순서로 같은 44 원 — 도움말은 회원제 켬에서도 /help 로 (#274)", async ({
+  page,
+}) => {
+  await signIn(page, "/water?st=101&crop=apple");
+  const head = page.locator("header");
+  const help = head.getByRole("link", { name: "도움말" });
+  const bell = head.locator('[data-bell="desktop"] button').first();
+  const profile = head
+    .getByRole("button", { name: "내 계정" })
+    .filter({ visible: true });
+  const [h, b, p] = await Promise.all([
+    help.boundingBox(),
+    bell.boundingBox(),
+    profile.boundingBox(),
+  ]);
+  for (const box of [h!, b!, p!]) {
+    expect(Math.round(box.width)).toBe(44);
+    expect(Math.round(box.height)).toBe(44);
+  }
+  expect(h!.x + h!.width).toBeLessThanOrEqual(b!.x);
+  expect(b!.x + b!.width).toBeLessThanOrEqual(p!.x);
+  await help.click();
+  await expect(page).toHaveURL(/\/help\?st=101&crop=apple$/);
+});
