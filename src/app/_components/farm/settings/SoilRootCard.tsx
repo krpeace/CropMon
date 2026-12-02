@@ -2,11 +2,13 @@
 
 import type { ReactNode } from "react";
 
-import { farmTotalTons, formatNumber, waterTons } from "@/domain/display";
+import { farmTotalTons, formatNumber } from "@/domain/display";
 import {
   type AreaUnit,
   areaLabel,
   type Bowl,
+  type BowlBasis,
+  bowlUnit,
   calcDateText,
   compareToSavedText,
   type FarmInput,
@@ -17,6 +19,7 @@ import type { FarmDictionary } from "@/services/farm-view";
 
 import { useTween } from "../../ui/use-tween";
 import { CardHead } from "../CardHead";
+import { setBowlBasis, useBowlBasis } from "./bowl-basis-store";
 import { Chooser } from "../inline-open";
 import { patchOf, rootChoices, soilChoices } from "./choices";
 
@@ -84,6 +87,13 @@ export function SoilRootCard({
   // 그릇 높이 · 관수 시작점 선만 옮겨 그린다(0.56초, 움직임 줄이기는 바로). 숫자 글자는 처음부터 끝 값 (#238 · #245)
   const drawn = useTween(value, tawKey, mixTaw, 560) ?? value;
   const saved = bowl.preview?.saved ?? null;
+  // 큰 숫자의 기준: 면적이 있는 회원은 관수 면적 기준이 기본, 비회원 · 등록 전은 1,000㎡당 (#271)
+  const choice = useBowlBasis();
+  const unit = bowlUnit({
+    areaM2: farmAreaM2,
+    areaUnit: input.areaUnit,
+    choice,
+  });
   // 견주는 글의 이름: 저장된 흙(뿌리 깊이도 바꿨으면 저장된 뿌리 깊이를 덧붙임). 등록 전은 「기본 조건 양토」
   const nameOfSoil = (code: string) =>
     dictionary.soils.find((s) => s.code === code)?.name ?? code;
@@ -103,7 +113,15 @@ export function SoilRootCard({
       aria-label="흙과 뿌리"
       className="rounded-card bg-card flex flex-1 flex-col gap-3.5 p-5"
     >
-      <CardHead title="흙과 뿌리" unsaved={unsaved} />
+      <CardHead
+        title="흙과 뿌리"
+        unsaved={unsaved}
+        aside={
+          farmAreaM2 !== null && (
+            <BasisToggle choice={choice} onChange={setBowlBasis} />
+          )
+        }
+      />
 
       <div className="rounded-box bg-tile relative flex flex-col gap-3 p-4">
         <div
@@ -152,10 +170,10 @@ export function SoilRootCard({
             {value && (
               <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
                 <span className="text-14 text-ink-2/85">
-                  토양수분 최대 저장량 (1,000㎡당)
+                  토양수분 최대 저장량 ({unit.label})
                 </span>
                 <b data-testid="bowl-taw" className="text-24 tabular-nums">
-                  {waterTons(value.taw)}
+                  {unit.tons(value.taw)}
                 </b>
                 {saved && (
                   <span
@@ -167,24 +185,32 @@ export function SoilRootCard({
                       saved.taw,
                       value.taw,
                       savedInput ? undefined : "기본 조건",
+                      unit.tons,
                     )}
                   </span>
                 )}
-                <FarmTotal
-                  mm={value.taw}
-                  area={farmAreaM2}
-                  unit={input.areaUnit}
-                />
+                {!unit.farm && (
+                  <FarmTotal
+                    mm={value.taw}
+                    area={farmAreaM2}
+                    unit={input.areaUnit}
+                  />
+                )}
                 <b className="text-17 text-warn mt-1.5">
                   관수 시작점
-                  <span className="text-13 font-normal"> (1,000㎡당)</span>{" "}
-                  {waterTons(value.raw)}
+                  <span className="text-13 font-normal">
+                    {" "}
+                    ({unit.label})
+                  </span>{" "}
+                  {unit.tons(value.raw)}
                 </b>
-                <FarmTotal
-                  mm={value.raw}
-                  area={farmAreaM2}
-                  unit={input.areaUnit}
-                />
+                {!unit.farm && (
+                  <FarmTotal
+                    mm={value.raw}
+                    area={farmAreaM2}
+                    unit={input.areaUnit}
+                  />
+                )}
                 <span className="text-14 text-ink-2/85">
                   여기까지 마르면 물을 주세요
                 </span>
@@ -275,6 +301,42 @@ export function SoilRootCard({
         모두 기본값으로
       </button>
     </section>
+  );
+}
+
+/** 「관수 면적 기준 / 1,000㎡ 기준」 — 카드 제목 줄의 작은 두 칸 (이슈 #271). 고른 값은 이 기기에만 남는다. */
+function BasisToggle({
+  choice,
+  onChange,
+}: {
+  choice: BowlBasis;
+  onChange: (basis: BowlBasis) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="물 양 기준"
+      className="bg-fill/14 flex gap-0.5 rounded-[12px] p-0.5"
+    >
+      {(
+        [
+          ["farm", "관수 면적 기준"],
+          ["unit", "1,000㎡ 기준"],
+        ] as const
+      ).map(([id, text]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={choice === id}
+          onClick={() => onChange(id)}
+          className={`hit-44 text-13 fz-cap min-h-8 cursor-pointer rounded-[10px] px-2.5 font-bold whitespace-nowrap ${
+            choice === id ? "bg-seg text-ink shadow-segment" : "text-ink-2/80"
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -6,6 +6,7 @@ import {
   type Ref,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -98,6 +99,8 @@ export function FieldPanel({
   );
   const [stationOpen, setStationOpen] = useState(false);
   const areaRef = useRef<HTMLInputElement>(null);
+  const caretAt = useRef<number | null>(null);
+  const [, setCaretTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const patch = (p: Partial<FarmInput>) => {
@@ -125,10 +128,16 @@ export function FieldPanel({
       areaDraft,
     );
     typeArea(next.text);
-    requestAnimationFrame(() =>
-      areaRef.current?.setSelectionRange(next.caret, next.caret),
-    );
+    caretAt.current = next.caret;
+    setCaretTick((n) => n + 1); // 글자가 그대로여도 다시 그려 커서를 되돌린다
   };
+  // 그린 직후 · 그리기 전에 커서를 제자리로 (빨리 눌러도 어긋나지 않게 동기로)
+  useLayoutEffect(() => {
+    const at = caretAt.current;
+    if (at === null) return;
+    caretAt.current = null;
+    areaRef.current?.setSelectionRange(at, at);
+  });
   // 단위만 바꾸면 저장할 m² 는 그대로, 보이는 글자만 바뀐다
   const changeUnit = (unit: AreaUnit) => {
     patch({ areaUnit: unit });

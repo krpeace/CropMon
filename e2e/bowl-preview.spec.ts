@@ -46,6 +46,14 @@ test.beforeEach(async ({ request }) => {
   await request.post(`${FAKE}/scenario`, { data: { sameUser: true } });
 });
 
+// 큰 숫자 기준은 기기에 기억한다(#271). 이 파일의 시험은 1,000㎡당 숫자를 보므로 기본을 「1,000㎡ 기준」으로 둔다 —
+// 관수 면적 기준(회원의 기본)은 아래 따로 쓴 시험이 확인한다.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("cropmon-bowl-basis", "unit"),
+  );
+});
+
 async function open(page: Page) {
   await page.goto(
     `/auth/login?provider=kakao&next=${encodeURIComponent("/farm/settings")}`,
