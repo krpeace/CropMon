@@ -2,15 +2,13 @@
 
 import type { ReactNode } from "react";
 
+import { farmTotalTons, formatNumber, waterTons } from "@/domain/display";
 import {
-  farmTotalTons,
-  formatNumber,
-  WATER_BASIS,
-  waterTons,
-} from "@/domain/display";
-import {
+  type AreaUnit,
+  areaLabel,
   type Bowl,
   calcDateText,
+  compareToSavedText,
   type FarmInput,
   SOIL_SHEET_GUIDE,
   zrText,
@@ -49,6 +47,7 @@ export function SoilRootCard({
   unsaved,
   bowl,
   input,
+  savedInput,
   basisInput,
   calculated,
   dictionary,
@@ -62,6 +61,8 @@ export function SoilRootCard({
   bowl: Bowl;
   /** 지금 화면에서 고른 값. */
   input: FarmInput;
+  /** 저장된 값(등록 전은 null) — 「지금 저장된 양토(65톤)보다 …」의 이름. */
+  savedInput: FarmInput | null;
   /** 보이는 그릇 숫자의 기준 설정. 그릇 아래 설명에 쓴다. 알 수 없으면 null. */
   basisInput: FarmInput | null;
   /** 보이는 숫자의 계산 날짜. 흐리게 보일 때는 쓰지 않는다. */
@@ -83,7 +84,19 @@ export function SoilRootCard({
   // 그릇 높이 · 관수 시작점 선만 옮겨 그린다(0.56초, 움직임 줄이기는 바로). 숫자 글자는 처음부터 끝 값 (#238 · #245)
   const drawn = useTween(value, tawKey, mixTaw, 560) ?? value;
   const saved = bowl.preview?.saved ?? null;
-  const diff = saved && value ? value.taw - saved.taw : 0;
+  // 견주는 글의 이름: 저장된 흙(뿌리 깊이도 바꿨으면 저장된 뿌리 깊이를 덧붙임). 등록 전은 「기본 조건 양토」
+  const nameOfSoil = (code: string) =>
+    dictionary.soils.find((s) => s.code === code)?.name ?? code;
+  const savedZr = savedInput
+    ? savedInput.cropId === "common"
+      ? 0.5
+      : (savedInput.zrM ?? dictionary.crops[savedInput.cropId]?.zrM ?? null)
+    : null;
+  const savedSoilName = nameOfSoil(savedInput?.soilCode ?? "loam");
+  const comparedName =
+    savedInput && savedInput.zrM !== input.zrM && savedZr !== null
+      ? `${savedSoilName} · 뿌리 깊이 ${zrText(savedZr)}`
+      : savedSoilName;
 
   return (
     <section
@@ -139,7 +152,7 @@ export function SoilRootCard({
             {value && (
               <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">
                 <span className="text-14 text-ink-2/85">
-                  토양수분 최대 저장량
+                  토양수분 최대 저장량 (1,000㎡당)
                 </span>
                 <b data-testid="bowl-taw" className="text-24 tabular-nums">
                   {waterTons(value.taw)}
@@ -149,16 +162,29 @@ export function SoilRootCard({
                     data-testid="bowl-saved"
                     className="text-14 text-ink-2/85"
                   >
-                    저장된 값 {waterTons(saved.taw)}
-                    {diff !== 0 &&
-                      ` · ${diff > 0 ? "+" : "−"}${waterTons(Math.abs(diff))}`}
+                    {compareToSavedText(
+                      comparedName,
+                      saved.taw,
+                      value.taw,
+                      savedInput ? undefined : "기본 조건",
+                    )}
                   </span>
                 )}
-                <FarmTotal mm={value.taw} area={farmAreaM2} />
+                <FarmTotal
+                  mm={value.taw}
+                  area={farmAreaM2}
+                  unit={input.areaUnit}
+                />
                 <b className="text-17 text-warn mt-1.5">
-                  관수 시작점 {waterTons(value.raw)}
+                  관수 시작점
+                  <span className="text-13 font-normal"> (1,000㎡당)</span>{" "}
+                  {waterTons(value.raw)}
                 </b>
-                <FarmTotal mm={value.raw} area={farmAreaM2} />
+                <FarmTotal
+                  mm={value.raw}
+                  area={farmAreaM2}
+                  unit={input.areaUnit}
+                />
                 <span className="text-14 text-ink-2/85">
                   여기까지 마르면 물을 주세요
                 </span>
@@ -175,10 +201,10 @@ export function SoilRootCard({
                     input={basisInput}
                     dictionary={dictionary}
                     base={bowl.basis === "base"}
+                    table={bowl.basis === "table"}
                     calculated={bowl.faded ? undefined : calculated}
                   />
-                )}{" "}
-            {WATER_BASIS}
+                )}
           </p>
         </div>
         {bowl.pill && (
@@ -252,12 +278,21 @@ export function SoilRootCard({
   );
 }
 
-function FarmTotal({ mm, area }: { mm: number; area: number | null }) {
+/** 「내 밭 전체 (10,000평) 3,438톤」 — 면적은 고른 단위의 정수 · 쉼표 (#271), 톤은 저장된 ㎡ 로 곱한 그대로. */
+function FarmTotal({
+  mm,
+  area,
+  unit,
+}: {
+  mm: number;
+  area: number | null;
+  unit: AreaUnit;
+}) {
   const total = farmTotalTons(mm, area);
   if (!total || area === null) return null;
   return (
     <span className="text-14 text-ink-2/80">
-      내 밭 전체 ({formatNumber(Math.round(area * 100) / 100)}㎡) {total}
+      내 밭 전체 ({areaLabel(area, unit)}) {total}
     </span>
   );
 }
@@ -266,11 +301,14 @@ function BasisLine({
   input,
   dictionary,
   base,
+  table,
   calculated,
 }: {
   input: FarmInput;
   dictionary: FarmDictionary;
   base: boolean;
+  /** 내 농장 값이 없어 저장된 조합의 값 표 값을 보이는 중 (#271). */
+  table: boolean;
   /** `undefined` = 날짜를 붙이지 않는다(흐림), `null` = 날짜를 모른다. */
   calculated: string | null | undefined;
 }) {
@@ -280,9 +318,20 @@ function BasisLine({
   const parts = [
     soil,
     crop && `뿌리 깊이 ${zrText(input.zrM ?? crop.zrM)}`,
+    input.cropId === "common" && `뿌리 깊이 ${zrText(0.5)}`,
     base && crop && `${crop.name} 기본값`,
   ].filter(Boolean);
   const basis = `${parts.join(" · ")} 기준`;
+  if (table) {
+    // 작물 공통은 내 농장 계산을 하지 않아 영영 바뀌지 않는다 — 뒷문장은 작물이 있는 농장만
+    return (
+      <>
+        {`${basis} · 물그릇 값 표예요.`}
+        {input.cropId !== "common" &&
+          " 내 농장 계산이 끝나면 그 값으로 바뀌어요."}
+      </>
+    );
+  }
   return (
     <>
       {calculated === undefined

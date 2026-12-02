@@ -676,3 +676,39 @@ test("단계를 누르면 그 구간 강조 · 설명이 바뀐다: 단추 · �
     `${ko(add(START, 30))} ~ ${ko(add(START, 90))}`,
   );
 });
+
+test("작물 공통 농장 · 10,000평: 저장된 흙에서도 그릇 숫자, 사토로 바꾸면 「지금 저장된 양토(…)보다 …톤 적어요」, 내 밭 전체는 정수 · 평 (캡처, #271)", async ({
+  page,
+  request,
+}, info) => {
+  await request.post(`${FAKE}/farm`, {
+    data: {
+      farm: {
+        ...FARM,
+        crop_id: "common",
+        season_type_id: null,
+        irrigated_area_m2: 33057.85,
+        area_input_unit: "pyeong",
+      },
+      season: null,
+      calc: null,
+      water: null,
+    },
+  });
+  await open(page);
+  const bowl = card(page, "흙과 뿌리");
+  await expect(page.getByTestId("bowl-taw")).toHaveText("65톤");
+  await expect(bowl).toContainText("내 밭 전체 (10,000평)");
+  await expect(bowl).not.toContainText("물 양은");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, info, "bowl-common-table");
+  await pick(page, "흙의 종류").click();
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
+    .click();
+  await expect(page.getByTestId("bowl-saved")).toHaveText(
+    "지금 저장된 양토(65톤)보다 30톤 적어요",
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, info, "bowl-common-compare");
+});

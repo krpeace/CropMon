@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  type ChangeEvent,
   type ReactNode,
   type Ref,
   useEffect,
   useImperativeHandle,
+  useRef,
   useState,
 } from "react";
 
@@ -18,6 +20,7 @@ import {
   distanceText,
   type FarmInput,
   FURROW_HINT,
+  formatAreaDraft,
   IRRIGATION_FOOTNOTE,
   missingFarmItems,
   nearestFarmStations,
@@ -94,6 +97,7 @@ export function FieldPanel({
       : "",
   );
   const [stationOpen, setStationOpen] = useState(false);
+  const areaRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   const patch = (p: Partial<FarmInput>) => {
@@ -112,6 +116,18 @@ export function FieldPanel({
     patch({
       areaM2: n === null ? 0 : unit === "m2" ? n : pyeongToM2(n),
     });
+  };
+  // 입력하는 동안 천 단위 쉼표 (#271). 커서는 쉼표를 뺀 숫자 위치로 되돌려 놓는다
+  const onAreaChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const next = formatAreaDraft(
+      e.target.value,
+      e.target.selectionStart ?? e.target.value.length,
+      areaDraft,
+    );
+    typeArea(next.text);
+    requestAnimationFrame(() =>
+      areaRef.current?.setSelectionRange(next.caret, next.caret),
+    );
   };
   // 단위만 바꾸면 저장할 m² 는 그대로, 보이는 글자만 바뀐다
   const changeUnit = (unit: AreaUnit) => {
@@ -177,13 +193,15 @@ export function FieldPanel({
   const basisInput: FarmInput | null =
     bowl.basis === "preview"
       ? input
-      : bowl.basis === "base"
-        ? { ...input, soilCode: "loam", zrM: null }
-        : view.calcPending
-          ? null
-          : soilOrRootDirty
-            ? saved
-            : input;
+      : bowl.basis === "table"
+        ? input
+        : bowl.basis === "base"
+          ? { ...input, soilCode: "loam", zrM: null }
+          : view.calcPending
+            ? null
+            : soilOrRootDirty
+              ? saved
+              : input;
 
   const crops = cropChoices(input, dictionary);
   const methods = irrigationChoices(input, dictionary);
@@ -332,7 +350,8 @@ export function FieldPanel({
                 aria-label="관수 면적"
                 inputMode="decimal"
                 value={areaDraft}
-                onChange={(e) => typeArea(e.target.value)}
+                ref={areaRef}
+                onChange={onAreaChange}
                 placeholder="1,000"
                 className="rounded-row bg-tile text-17 fh-52 min-w-0 flex-1 px-3.5"
               />
@@ -421,6 +440,7 @@ export function FieldPanel({
           unsaved={unsaved.soil}
           bowl={bowl}
           input={input}
+          savedInput={saved}
           basisInput={basisInput}
           calculated={
             bowl.basis === "base"
