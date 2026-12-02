@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flattenNaverProfile } from "./naver-profile";
+import { flattenNaverProfile, naverEmailKind } from "./naver-profile";
 
 const OK = {
   resultcode: "00",
@@ -15,19 +15,23 @@ const OK = {
 };
 
 describe("flattenNaverProfile — 네이버 /v1/nid/me 응답을 평평하게 (이슈 #276)", () => {
-  it("response 안의 값을 sub · email · name 으로 꺼낸다", () => {
-    expect(flattenNaverProfile(OK)).toEqual({
+  it("response 안의 값을 sub · name · picture 로 꺼내고, @naver.com 이메일은 인증됨으로 준다", () => {
+    expect(
+      flattenNaverProfile({
+        ...OK,
+        response: { ...OK.response, email: "farmer@naver.com" },
+      }),
+    ).toEqual({
       sub: "naver-user-id-1",
-      email: "farmer@example.com",
-      // 네이버 밖 주소는 네이버가 인증 여부를 알려 주지 않으므로 인증된 이메일로 다루지 않는다 — 같은 이메일의 다른 계정에 자동으로 이어 붙지 않게
-      email_verified: false,
+      email: "farmer@naver.com",
+      email_verified: true,
       name: "홍길동",
       preferred_username: "사과농부",
       picture: "https://phinf.pstatic.net/a.png",
     });
   });
 
-  it("@naver.com 주소는 네이버가 주인을 확인한 주소라 인증됨(true)으로 준다", () => {
+  it("@naver.com 은 대소문자와 상관없이 인증됨", () => {
     for (const email of ["nong@naver.com", "Nong@NAVER.com"]) {
       const out = flattenNaverProfile({
         ...OK,
@@ -38,8 +42,11 @@ describe("flattenNaverProfile — 네이버 /v1/nid/me 응답을 평평하게 (�
     }
   });
 
-  it("naver.com 비슷한 다른 주소는 인증됨으로 주지 않는다", () => {
+  // 외부 주소(연락처 이메일)는 네이버가 인증 여부를 알려 주지 않는다. 인증됨으로 주면 같은 메일의 카카오 · 구글 계정에 저절로 합쳐지고,
+  // 인증 안 됨으로 주면 Supabase 가 로그인을 막는다 → 메일 없는 회원으로 만든다(Supabase 의 「이메일 없는 사용자 허용」을 켠다).
+  it("외부 주소 · naver.com 비슷한 주소는 이메일을 빼고 준다(메일 없는 회원)", () => {
     for (const email of [
+      "farmer@example.com",
       "a@naver.com.evil.kr",
       "a@evilnaver.com",
       "a@sub.naver.com",
@@ -49,7 +56,10 @@ describe("flattenNaverProfile — 네이버 /v1/nid/me 응답을 평평하게 (�
         ...OK,
         response: { ...OK.response, email },
       });
-      expect(out?.email_verified).toBe(false);
+      expect(out, email).not.toBeNull();
+      expect(out, email).not.toHaveProperty("email");
+      expect(out, email).not.toHaveProperty("email_verified");
+      expect(out?.sub).toBe("naver-user-id-1");
     }
   });
 
@@ -105,5 +115,22 @@ describe("flattenNaverProfile — 네이버 /v1/nid/me 응답을 평평하게 (�
       });
       expect(out, email).not.toHaveProperty("email");
     }
+  });
+});
+
+describe("naverEmailKind — 기록용 분류(주소 자체는 안 남긴다)", () => {
+  const make = (email: unknown) => ({
+    resultcode: "00",
+    response: { id: "x", email },
+  });
+  it("naver · external · none", () => {
+    expect(naverEmailKind(make("a@naver.com"))).toBe("naver");
+    expect(naverEmailKind(make("a@gmail.com"))).toBe("external");
+    expect(naverEmailKind(make("a@naver.com.evil.kr"))).toBe("external");
+    for (const e of [undefined, "", "no-at", "a b@c.d", 5]) {
+      expect(naverEmailKind(make(e)), String(e)).toBe("none");
+    }
+    expect(naverEmailKind(null)).toBe("none");
+    expect(naverEmailKind({ resultcode: "00" })).toBe("none");
   });
 });
