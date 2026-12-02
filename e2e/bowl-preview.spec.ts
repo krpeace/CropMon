@@ -73,7 +73,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
   });
 }
 
-test("흙 · 뿌리 깊이를 바꾸면 표 값으로 바로, 점선 · 「저장된 값 · ±」, 날짜 줄 대신 다시 계산 안내 (캡처)", async ({
+test("흙 · 뿌리 깊이를 바꾸면 표 값으로 바로, 점선 · 「지금 저장된 양토(…톤)보다 …톤 적어요」, 날짜 줄 대신 다시 계산 안내 (캡처)", async ({
   page,
   request,
 }, info) => {
@@ -94,7 +94,7 @@ test("흙 · 뿌리 깊이를 바꾸면 표 값으로 바로, 점선 · 「저�
   );
   await expect(page.getByTestId("bowl-ghost")).toBeVisible();
   await expect(page.getByTestId("bowl-saved")).toHaveText(
-    "저장된 값 130톤 · −60톤",
+    "지금 저장된 양토(130톤)보다 60톤 적어요",
   );
   await expect(soilRoot(page)).toContainText(
     "저장하면 이 흙 · 뿌리 깊이로 다시 계산해요",
@@ -109,7 +109,7 @@ test("흙 · 뿌리 깊이를 바꾸면 표 값으로 바로, 점선 · 「저�
     .click();
   await expect(page.getByTestId("bowl-taw")).toHaveText("105톤");
   await expect(page.getByTestId("bowl-saved")).toHaveText(
-    "저장된 값 130톤 · −25톤",
+    "지금 저장된 양토 · 뿌리 깊이 1.0 m(130톤)보다 25톤 적어요",
   );
 });
 

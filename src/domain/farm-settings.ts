@@ -3,7 +3,7 @@
  * 계산(물수지 · 최대 저장량)은 하지 않는다 — 입력 검사, 단위 바꾸기, DB 에 쓸 줄 만들기, 어떤 DB 값을 보여 줄지 고르기만 한다.
  */
 import { monthDay } from "./datetime";
-import { formatNumber, valueUnit } from "./display";
+import { formatNumber, valueUnit, waterTons } from "./display";
 import { nearestStations, type NearbyMatch, type WithCoords } from "./nearby";
 import { isSoilCode, type SoilCode } from "./selection";
 
@@ -26,6 +26,60 @@ export function areaText(m2: number, unit: AreaUnit): string {
   return unit === "m2"
     ? formatNumber(round(m2, 2))
     : formatNumber(round(m2 / M2_PER_PYEONG, 1));
+}
+
+/**
+ * 「내 밭 전체 (10,000평)」의 면적 글자 (이슈 #271): 사용자가 고른 단위로 **정수 + 천 단위 쉼표**. 표시만 바꾼다 —
+ * 톤 숫자는 저장된 m² 로 곱한 그대로다.
+ */
+export function areaLabel(m2: number, unit: AreaUnit): string {
+  return unit === "m2"
+    ? `${formatNumber(Math.round(m2))}㎡`
+    : `${formatNumber(Math.round(m2 / M2_PER_PYEONG))}평`;
+}
+
+/**
+ * 면적 입력 칸의 글자 다듬기 (이슈 #271): 숫자와 점(하나)만 남기고 정수 쪽에 천 단위 쉼표를 넣는다. 저장 값은 `parseArea` 가 쉼표를 빼고 읽는다.
+ * 커서는 **쉼표를 뺀 숫자 위치**로 되돌린다(중간에 고쳐도 튀지 않게). 쉼표만 지워졌으면(지우개가 쉼표에 걸림) 그 앞 숫자를 지운다.
+ * `prev` 는 바뀌기 전 글자.
+ */
+export function formatAreaDraft(
+  next: string,
+  caret: number,
+  prev = "",
+): { text: string; caret: number } {
+  let raw = next;
+  let at = Math.min(caret, next.length);
+  if (
+    at > 0 &&
+    prev.length === next.length + 1 &&
+    prev.replaceAll(",", "") === next.replaceAll(",", "")
+  ) {
+    raw = next.slice(0, at - 1) + next.slice(at);
+    at -= 1;
+  }
+  let kept = "";
+  let before = 0;
+  let dot = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    const isDigit = ch >= "0" && ch <= "9";
+    const isDot = ch === "." && !dot;
+    if (!isDigit && !isDot) continue;
+    if (isDot) dot = true;
+    kept += ch;
+    if (i < at) before += 1;
+  }
+  const [int, frac] = kept.split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const text = frac === undefined ? grouped : `${grouped}.${frac}`;
+  let seen = 0;
+  let pos = 0;
+  while (pos < text.length && seen < before) {
+    if (text[pos] !== ",") seen += 1;
+    pos += 1;
+  }
+  return { text, caret: pos };
 }
 
 /** 면적 · 입력 숫자의 위 한도 (100 km² — 오타를 거르는 값). */
@@ -404,8 +458,8 @@ export type Bowl = {
   /** 흐리게(22%). */
   faded: boolean;
   pill: string | null;
-  /** 숫자의 출처: 내 농장 계산 결과 · 기본 계산 조건 · 저장 전 미리보기(물그릇 값 표, #238). */
-  basis: "farm" | "base" | "preview" | null;
+  /** 숫자의 출처: 내 농장 계산 결과 · 기본 계산 조건 · 저장 전 미리보기(물그릇 값 표, #238) · 저장된 조합의 값 표(내 농장 값이 없을 때, #271). */
+  basis: "farm" | "base" | "preview" | "table" | null;
   /** 저장 전 미리보기일 때만: 바꾸기 전에 보이던 숫자(없으면 저장된 흙 · 뿌리의 표 값). */
   preview?: { saved: TawRaw | null };
 };
@@ -423,6 +477,22 @@ export const PILL_PENDING = "계산 반영 중";
 export const PILL_OFFSEASON = "작기가 시작되면 계산해요";
 /** 성공한 계산이 없다(실패 · 기록 없음). */
 export const PILL_NO_DATA = "계산 값 자료 없음";
+
+/**
+ * 바꾼 값과 저장된 값을 견주는 한 줄 (이슈 #271): 「지금 저장된 양토(65톤)보다 27.5톤 적어요」. `name` 은 저장된 흙(뿌리 깊이만 바꿨으면
+ * 뿌리 깊이를 덧붙인 것). 등록 전에는 `lead` 가 「기본 조건」. 숫자는 DB · 표 값 그대로이고 차이만 뺀다.
+ */
+export function compareToSavedText(
+  name: string,
+  savedTaw: number,
+  taw: number,
+  lead = "지금 저장된",
+): string {
+  const head = `${lead} ${name}(${waterTons(savedTaw)})`;
+  const diff = taw - savedTaw;
+  if (Math.round(diff * 10) === 0) return `${head} 그대로예요`;
+  return `${head}보다 ${waterTons(Math.abs(diff))} ${diff < 0 ? "적어요" : "많아요"}`;
+}
 
 /** 물그릇 숫자가 언제 계산된 값인지 (프로젝트 규칙 6). `date` 는 한국 날짜 "YYYY-MM-DD". */
 export const calcDateText = (date: string | null | undefined): string =>
@@ -475,6 +545,11 @@ export function bowlState(i: {
     return isDefault ? show(false, null) : show(true, PILL_RECALC);
   }
   if (i.soilOrRootDirty) return show(true, PILL_RECALC);
+  // 내 농장 값이 없으면(작물 공통은 내 농장 계산을 하지 않는다 · 방금 등록 · 작기 전 · 실패) 저장된 작물 · 흙 · 뿌리 깊이의
+  // 값 표 값을 그대로 보인다 — 새 숫자를 만들지 않는다 (이슈 #271)
+  if (!value && i.savedLookup) {
+    return { value: i.savedLookup, faded: false, pill: null, basis: "table" };
+  }
   if (i.calcPending) return show(true, PILL_PENDING);
   if (!value) return show(true, i.calcOk ? PILL_OFFSEASON : PILL_NO_DATA);
   return show(false, null);
