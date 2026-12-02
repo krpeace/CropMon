@@ -182,3 +182,33 @@ test.describe("휴대폰 390", () => {
     await shot(page, info, "phone");
   });
 });
+
+test.describe("눌림 테두리 없음 (이슈 #281)", () => {
+  test.skip(({ isMobile }) => isMobile);
+
+  test("/help 의 도움말 원은 aria-current 만 있고 연두 테두리(box-shadow)가 없다 — Tab 포커스 테두리는 남는다", async ({
+    page,
+  }, info) => {
+    await page.goto("/help?st=101&crop=apple");
+    await page.waitForLoadState("networkidle");
+    const help = page.locator("header").getByRole("link", { name: "도움말" });
+    await expect(help).toHaveAttribute("aria-current", "page");
+    await expect(help).toHaveCSS("box-shadow", "none");
+    await page.screenshot({
+      path: info.outputPath("help-header-no-ring.png"),
+      clip: { x: 0, y: 0, width: 1440, height: 80 },
+    });
+    // 키보드 포커스는 그대로: 브라우저 기본 테두리
+    await page.locator("header").getByRole("link").first().focus();
+    await help.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(help).toBeFocused();
+    expect(
+      await help.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0;
+      }),
+    ).toBe(true);
+  });
+});

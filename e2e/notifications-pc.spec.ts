@@ -82,3 +82,30 @@ test("PC: 바깥을 누르면 팝오버가 닫히고, 설정 레일의 「알림
     .getByRole("link", { name: /^알림/ });
   await expect(line).toHaveAttribute("href", "/notifications");
 });
+
+test("PC: 종 · 계정 원을 눌러 열어도 연두 테두리(box-shadow)가 없다 (이슈 #281, 캡처)", async ({
+  page,
+}, info) => {
+  await signIn(page, "/water?st=101&crop=apple");
+  await bell(page).click();
+  await expect(popover(page)).toBeVisible();
+  await expect(bell(page)).toHaveAttribute("aria-expanded", "true");
+  // 종 얼굴(첫 칸)에는 테두리가 없다. 안 읽음 숫자표의 배경색 테두리는 별개
+  await expect(bell(page).locator("span").first()).toHaveCSS(
+    "box-shadow",
+    "none",
+  );
+  await page.screenshot({
+    path: info.outputPath("bell-open-no-ring.png"),
+    clip: { x: 0, y: 0, width: 1440, height: 80 },
+  });
+  await page.keyboard.press("Escape");
+
+  const account = page
+    .locator("header")
+    .getByRole("button", { name: "내 계정" })
+    .filter({ visible: true });
+  await account.click();
+  await expect(account).toHaveAttribute("aria-expanded", "true");
+  await expect(account).toHaveCSS("box-shadow", "none");
+});
