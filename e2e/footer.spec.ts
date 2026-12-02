@@ -42,7 +42,7 @@ async function linesOf(page: Page, selector: string, needle: string) {
 test.describe("데스크톱 1440", () => {
   test.skip(({ isMobile }) => isMobile);
 
-  test("링크 줄: 공지 · 문의 · 도움말 · 약관 · 개인정보처리방침 다섯, 개인정보처리방침만 굵게", async ({
+  test("링크 줄: 공지 · 문의 · 도움말 · 이용약관 · 개인정보처리방침 다섯, 개인정보처리방침만 굵게", async ({
     page,
   }) => {
     await open(page);
@@ -50,7 +50,7 @@ test.describe("데스크톱 1440", () => {
       "공지",
       "문의",
       "도움말",
-      "약관",
+      "이용약관",
       "개인정보처리방침",
     ]);
     const weights = await items(page).evaluateAll((els) =>
@@ -60,7 +60,7 @@ test.describe("데스크톱 1440", () => {
     for (const w of weights.slice(0, 4)) expect(w).toBeLessThan(600);
   });
 
-  test("링크 줄: 도움말(#274) · 약관 · 개인정보처리방침만 링크(#173), 공지 · 문의는 글자만 — 버튼 없음, '준비 중' 표시 없음, 회색", async ({
+  test("링크 줄: 도움말(#274) · 이용약관 · 개인정보처리방침만 링크(#173), 공지 · 문의는 글자만 — 버튼 없음, '준비 중' 표시 없음, 회색", async ({
     page,
   }) => {
     await open(page);
@@ -70,7 +70,7 @@ test.describe("데스크톱 1440", () => {
       "href",
       "/help",
     );
-    await expect(list.getByRole("link", { name: "약관" })).toHaveAttribute(
+    await expect(list.getByRole("link", { name: "이용약관" })).toHaveAttribute(
       "href",
       "/terms",
     );

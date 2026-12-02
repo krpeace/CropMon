@@ -18,7 +18,7 @@ export type LegalDoc = {
   effectiveDate: string;
   /** 몇 번째 판인가(제1판 = 1). */
   edition: number;
-  /** true 면 "예시 글" 배지와 안내를 보인다. 전문가 확인 · 운영 준비가 끝나면 false 로 바꾼다(사용자 결정 11/19). */
+  /** true 면 "예시 글" 배지와 안내를 보인다. 두 문서 모두 확정본이라 false(이슈 #285, 사용자 결정 12/2). */
   draft: boolean;
   /**
    * 이전 판 번호들(최근 것이 앞). 지금은 제1판이라 비어 있다.
@@ -42,7 +42,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
     version: "terms-2027-01-01",
     effectiveDate: "2027-01-01",
     edition: 1,
-    draft: true,
+    draft: false,
     previous: [],
     acceptedBefore: [],
   },
@@ -52,7 +52,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
     version: "privacy-2027-01-01",
     effectiveDate: "2027-01-01",
     edition: 1,
-    draft: true,
+    draft: false,
     previous: [],
     acceptedBefore: [],
   },

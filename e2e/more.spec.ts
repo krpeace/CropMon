@@ -100,7 +100,9 @@ test.describe("휴대폰", () => {
     const list = page
       .getByRole("main")
       .getByRole("link")
-      .filter({ hasNotText: /^(글씨 크기|약관|화면 구성|숨긴 메뉴|도움말)/ });
+      .filter({
+        hasNotText: /^(글씨 크기|이용약관|화면 구성|숨긴 메뉴|도움말)/,
+      });
     await expect(list).toHaveText(
       DEFAULT_LABELS.filter((l) => l !== "온도").map(
         (l) => new RegExp(`^${l}`),
@@ -174,7 +176,9 @@ test.describe("휴대폰", () => {
     const rows = page
       .getByRole("main")
       .getByRole("link")
-      .filter({ hasNotText: /^(글씨 크기|약관|화면 구성|숨긴 메뉴|도움말)/ });
+      .filter({
+        hasNotText: /^(글씨 크기|이용약관|화면 구성|숨긴 메뉴|도움말)/,
+      });
     await expect(rows).toHaveText(
       DEFAULT_LABELS.map((l) => new RegExp(`^${l}`)),
     );

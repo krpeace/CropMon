@@ -5,12 +5,16 @@ import { expect, test } from "./fixtures";
 test.describe("데스크톱 1440", () => {
   test.skip(({ isMobile }) => isMobile);
 
-  test("바닥글: '약관' → /terms, '개인정보처리방침'(굵게) → /privacy, 도움말은 /help 링크, 공지 · 문의는 글자만", async ({
+  test("바닥글: '이용약관' → /terms, '개인정보처리방침'(굵게) → /privacy, 도움말은 /help 링크, 공지 · 문의는 글자만", async ({
     page,
   }) => {
     await page.goto("/?st=101&crop=apple");
     const list = page.getByRole("contentinfo").getByTestId("footer-notices");
-    const terms = list.getByRole("link", { name: "약관", exact: true });
+    // 같은 문서를 두 이름으로 부르지 않는다 — 예전 글자 '약관'은 없다 (이슈 #285)
+    await expect(
+      list.getByRole("link", { name: "약관", exact: true }),
+    ).toHaveCount(0);
+    const terms = list.getByRole("link", { name: "이용약관", exact: true });
     const privacy = list.getByRole("link", {
       name: "개인정보처리방침",
       exact: true,
@@ -52,7 +56,7 @@ test.describe("데스크톱 1440", () => {
     expect(w).toBeGreaterThan(500);
   });
 
-  test("데스크톱에서도 두 문서 바꾸기 · 예시 글 배지 · 운영자 줄이 있다", async ({
+  test("데스크톱에서도 두 문서 바꾸기 · 운영자 줄이 있고 '예시 글' 배지는 없다", async ({
     page,
   }) => {
     await page.goto("/privacy");
@@ -61,8 +65,28 @@ test.describe("데스크톱 1440", () => {
         .getByRole("navigation", { name: "문서 바꾸기" })
         .getByRole("link", { name: "개인정보처리방침" }),
     ).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("예시 글", { exact: true })).toBeVisible();
+    await expect(page.getByText("예시 글")).toHaveCount(0);
     await expect(page.getByTestId("legal-operator")).toBeVisible();
+  });
+
+  test("/terms 제3조: 바닥글 이름은 「이용약관」 · 제9조: 소셜 연결도 함께 끊는다", async ({
+    page,
+  }) => {
+    await page.goto("/terms");
+    await expect(page.getByText("웹사이트 cropmon.kr")).toBeVisible();
+    await expect(page.getByText("farmos-cropmon.vercel.app")).toHaveCount(0);
+    await expect(page.getByText('바닥글 "이용약관"')).toBeVisible();
+    await expect(page.getByText("연결도 함께 끊습니다")).toBeVisible();
+  });
+
+  test("/privacy: 6번 위탁 표에 카카오 행, 4번 3항에 「연결도 함께 끊습니다」", async ({
+    page,
+  }) => {
+    await page.goto("/privacy");
+    await expect(
+      page.locator("tr", { hasText: "주식회사 카카오" }),
+    ).toContainText("주소 검색");
+    await expect(page.getByText("연결도 함께 끊습니다")).toBeVisible();
   });
 });
 
@@ -78,7 +102,7 @@ test.describe("공개 주소 (로그인 · 브라우저 없이)", () => {
       expect(res.status()).toBe(200);
       const html = await res.text();
       expect(html).toContain(marker);
-      expect(html).toContain("예시 글");
+      expect(html).not.toContain("예시 글");
       expect(html).not.toContain("<!--  본문");
     });
   }

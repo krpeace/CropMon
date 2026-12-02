@@ -17,7 +17,7 @@ const read = (name: string) =>
   readFileSync(path.resolve(process.cwd(), "content/legal", name), "utf-8");
 
 describe("문서 정보", () => {
-  it("두 문서: 판 번호 · 시행일 · 제1판 · 예시 글(draft) · 이전 판 없음", () => {
+  it("두 문서: 판 번호 · 시행일 · 제1판 · 확정본(draft 아님) · 이전 판 없음", () => {
     expect(LEGAL_IDS).toEqual(["terms", "privacy"]);
     expect(LEGAL_DOCS.terms).toEqual({
       id: "terms",
@@ -25,7 +25,7 @@ describe("문서 정보", () => {
       version: "terms-2027-01-01",
       effectiveDate: "2027-01-01",
       edition: 1,
-      draft: true,
+      draft: false,
       previous: [],
       acceptedBefore: [],
     });
@@ -35,7 +35,7 @@ describe("문서 정보", () => {
       version: "privacy-2027-01-01",
       effectiveDate: "2027-01-01",
       edition: 1,
-      draft: true,
+      draft: false,
       previous: [],
       acceptedBefore: [],
     });
@@ -86,9 +86,10 @@ describe("예시 글 배지 (사용자 결정 11/19) — draft 한 줄로 켜고
     expect(draftNotice({ draft: false })).toBeNull();
   });
 
-  it("지금 두 문서는 모두 예시 글이다", () => {
+  it("확정본이라 지금 두 문서는 예시 글이 아니다 (이슈 #285)", () => {
     for (const id of LEGAL_IDS) {
-      expect(draftNotice(LEGAL_DOCS[id])).not.toBeNull();
+      expect(LEGAL_DOCS[id].draft).toBe(false);
+      expect(draftNotice(LEGAL_DOCS[id])).toBeNull();
     }
   });
 });
@@ -118,6 +119,46 @@ describe("글 파일 검사 (전문가 확인을 거친 글이 통째로 들어 
     expect(
       p.trimEnd().endsWith("이전 처리방침은 바닥글에서 볼 수 있게 합니다."),
     ).toBe(true);
+  });
+
+  it("확정본 반영(이슈 #285): 방침 4곳 · 약관 제3조 1항 · 제9조 3항", () => {
+    const p = privacy();
+    // ① 2번 표 「내 농장 정보」 수집 방법
+    expect(p).toContain(
+      "| 회원 입력(주소를 넣으면 카카오 주소 검색으로 좌표·법정동 코드를 찾고, 가장 가까운 기상청 지점을 자동으로 정함) |",
+    );
+    expect(p).not.toContain("좌표·법정동 코드·기상청 지점은 자동으로 정함");
+    // ② 4번 3항
+    expect(p).toContain(
+      '3. 회원탈퇴를 하면 회사는 가입에 쓴 소셜 계정(카카오·네이버·구글)과 CropMon의 연결도 함께 끊습니다. 소셜 계정 쪽 사정으로 "연결된 서비스" 목록에 CropMon이 남아 있으면 각 소셜 계정의 설정 메뉴에서 직접 해제할 수 있습니다.\n',
+    );
+    // ③ 6번 위탁 표의 마지막 행
+    const six = p.slice(p.indexOf("### 6."), p.indexOf("### 7."));
+    const rows = six.split("\n").filter((l) => l.startsWith("|"));
+    expect(rows.at(-1)).toBe(
+      "| 주식회사 카카오 | 회원이 입력한 농장 주소를 좌표·법정동 코드로 바꾸는 주소 검색 |",
+    );
+    expect(rows).toHaveLength(2 + 4);
+    // ④ 12번 1항
+    expect(p).toContain(
+      "1. 회사는 로그인 상태를 유지하기 위해 쿠키를 씁니다. 또 회원 기능이 켜져 있는지와 로그인했는지만 담는 화면 표시용 쿠키 1개를 씁니다. 이 쿠키에는 이름·이메일 같은 개인 정보가 들어 있지 않습니다. 쿠키를 막으면 로그인이 필요한 기능을 쓸 수 없습니다.\n",
+    );
+
+    const t = terms();
+    // 제3조 1항 (바닥글 이름이 「이용약관」으로 바뀜)
+    expect(t).toContain(
+      '1. 회사는 이 약관을 서비스 화면(바닥글 "이용약관")에 게시합니다.\n',
+    );
+    expect(t).not.toContain('바닥글 "약관"');
+    // 제1조 웹사이트 주소 (옛 주소 → cropmon.kr)
+    expect(t).toContain("웹사이트 cropmon.kr");
+    for (const body of [t, p]) {
+      expect(body).not.toContain("farmos-cropmon.vercel.app");
+    }
+    // 제9조 3항
+    expect(t).toContain(
+      '3. 탈퇴한 뒤 같은 소셜 계정으로 다시 로그인하면 새 회원으로 가입되며, 지워진 자료는 되살아나지 않습니다. 탈퇴하면 회사는 소셜 계정과 CropMon의 연결도 함께 끊습니다. 그래도 소셜 계정의 "연결된 서비스" 목록에 CropMon이 남아 있으면 각 소셜 계정의 설정 메뉴에서 직접 해제할 수 있습니다.\n',
+    );
   });
 
   it("두 파일 모두 안내 문구 · 표시 줄 · HTML 태그가 없다 (줄 끝 CRLF · 보이지 않는 글자도 없다)", () => {
