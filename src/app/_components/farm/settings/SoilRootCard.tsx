@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { farmTotalTons, formatNumber } from "@/domain/display";
+import type { HelpKey } from "@/domain/help-copy";
 import {
   type AreaUnit,
   areaLabel,
@@ -18,6 +19,7 @@ import {
 import type { FarmDictionary } from "@/services/farm-view";
 
 import { useTween } from "../../ui/use-tween";
+import { InfoTip } from "../../ui/InfoTip";
 import { CardHead } from "../CardHead";
 import { setBowlBasis, useBowlBasis } from "./bowl-basis-store";
 import { Chooser } from "../inline-open";
@@ -240,7 +242,11 @@ export function SoilRootCard({
         )}
       </div>
 
-      <Choice label="흙의 종류" changed={input.soilSource !== "default"}>
+      <Choice
+        label="흙의 종류"
+        tip="soilType"
+        changed={input.soilSource !== "default"}
+      >
         <Chooser
           name="흙의 종류"
           value={soil?.name ?? input.soilCode}
@@ -254,7 +260,7 @@ export function SoilRootCard({
         />
       </Choice>
       {crop && (
-        <Choice label="뿌리 깊이" changed={input.zrM !== null}>
+        <Choice label="뿌리 깊이" tip="rootDepth" changed={input.zrM !== null}>
           <Chooser
             name="뿌리 깊이"
             value={zrText(input.zrM ?? crop.zrM)}
@@ -269,12 +275,14 @@ export function SoilRootCard({
       <dl className="m-0 flex flex-wrap gap-2">
         <Value
           label="최대 수분 보유량 (포장용수량)"
+          tip="fieldCapacity"
           value={
             soil ? `${formatNumber(Math.round(soil.fc * 1000) / 10)}%` : "—"
           }
         />
         <Value
           label="건조 한계선 (위조점)"
+          tip="wiltingPoint"
           value={
             soil ? `${formatNumber(Math.round(soil.wp * 1000) / 10)}%` : "—"
           }
@@ -406,10 +414,13 @@ function BasisLine({
 /** 고르는 칸 하나: 이름 + 「바꿈 · 기본」(작물 · 흙 기본값에서 바꿨는지) + 칸. */
 function Choice({
   label,
+  tip,
   changed,
   children,
 }: {
   label: string;
+  /** 용어 옆 ⓘ (문구 파일이 비면 그려지지 않는다, #274). */
+  tip?: HelpKey;
   changed: boolean;
   children: ReactNode;
 }) {
@@ -417,6 +428,7 @@ function Choice({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
         <span className="text-16 font-bold">{label}</span>
+        {tip && <InfoTip k={tip} />}
         <span
           className={`fz-cap text-12 rounded-full px-2 py-0.5 font-bold whitespace-nowrap ${
             changed ? "bg-lime/30 text-brand-ink" : "bg-fill/14 text-gray-ink"
@@ -435,15 +447,21 @@ function Value({
   label,
   note,
   value,
+  tip,
 }: {
   label: string;
   note?: string;
   value: string;
+  /** 용어 옆 ⓘ (문구 파일이 비면 그려지지 않는다, #274). */
+  tip?: HelpKey;
 }) {
   return (
     <div className="rounded-row bg-tile flex min-w-26 flex-1 basis-0 flex-col gap-0.5 px-3 py-2.5">
       <dt className="flex flex-col gap-0.5">
-        <span className="text-13 text-ink-2/85 leading-snug">{label}</span>
+        <span className="text-13 text-ink-2/85 leading-snug">
+          {label}
+          {tip && <InfoTip k={tip} className="ml-0.5" />}
+        </span>
         {note && (
           <span className="text-12 text-ink-2/75 leading-snug">{note}</span>
         )}

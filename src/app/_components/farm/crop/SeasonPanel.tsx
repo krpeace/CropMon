@@ -35,6 +35,7 @@ import { initialStage } from "@/domain/stage-guide";
 import type { CropFarmView, CropSettingsView } from "@/services/crop-view";
 
 import { refreshFarmContext } from "../../shell/farm-context-store";
+import { InfoTip } from "../../ui/InfoTip";
 import { CardHead } from "../CardHead";
 import type { PanelHandle } from "../settings/FieldPanel";
 import { GuestCard } from "../GuestCard";
@@ -327,7 +328,11 @@ function CropForm({
             aria-label="올해 작기"
             className="rounded-card bg-card flex flex-col gap-3 p-5"
           >
-            <CardHead title="올해 작기" unsaved={itemsKey !== ""} />
+            <CardHead
+              title="올해 작기"
+              unsaved={itemsKey !== ""}
+              aside={<InfoTip k="season" />}
+            />
             {current ? (
               <>
                 <StartField
