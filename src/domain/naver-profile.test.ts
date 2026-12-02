@@ -19,12 +19,38 @@ describe("flattenNaverProfile — 네이버 /v1/nid/me 응답을 평평하게 (�
     expect(flattenNaverProfile(OK)).toEqual({
       sub: "naver-user-id-1",
       email: "farmer@example.com",
-      // 네이버가 인증 여부를 알려 주지 않으므로 인증된 이메일로 다루지 않는다 — 같은 이메일의 다른 계정에 자동으로 이어 붙지 않게
+      // 네이버 밖 주소는 네이버가 인증 여부를 알려 주지 않으므로 인증된 이메일로 다루지 않는다 — 같은 이메일의 다른 계정에 자동으로 이어 붙지 않게
       email_verified: false,
       name: "홍길동",
       preferred_username: "사과농부",
       picture: "https://phinf.pstatic.net/a.png",
     });
+  });
+
+  it("@naver.com 주소는 네이버가 주인을 확인한 주소라 인증됨(true)으로 준다", () => {
+    for (const email of ["nong@naver.com", "Nong@NAVER.com"]) {
+      const out = flattenNaverProfile({
+        ...OK,
+        response: { ...OK.response, email },
+      });
+      expect(out?.email).toBe(email);
+      expect(out?.email_verified).toBe(true);
+    }
+  });
+
+  it("naver.com 비슷한 다른 주소는 인증됨으로 주지 않는다", () => {
+    for (const email of [
+      "a@naver.com.evil.kr",
+      "a@evilnaver.com",
+      "a@sub.naver.com",
+      "a@naver.co",
+    ]) {
+      const out = flattenNaverProfile({
+        ...OK,
+        response: { ...OK.response, email },
+      });
+      expect(out?.email_verified).toBe(false);
+    }
   });
 
   it("이름이 없으면 별명을 이름으로 쓴다", () => {
