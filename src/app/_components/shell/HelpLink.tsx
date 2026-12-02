@@ -18,9 +18,7 @@ export function HelpLink({ selection }: { selection: Selection | null }) {
       href={withSelection("/help", selection)}
       aria-label="도움말"
       aria-current={active ? "page" : undefined}
-      className={`bg-fill/12 text-ink flex size-11 flex-none items-center justify-center rounded-full ${
-        active ? "ring-lime ring-2" : ""
-      }`}
+      className="bg-fill/12 text-ink flex size-11 flex-none items-center justify-center rounded-full"
     >
       <Icon name="help" size={23} strokeWidth={2.1} />
     </Link>
