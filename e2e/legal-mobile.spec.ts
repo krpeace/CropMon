@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./fixtures";
 
 // 약관 · 개인정보처리방침 화면 /terms · /privacy (이슈 #173, 결정 0057). 휴대폰 390.
-// 로그인 없이 열리는 공개 주소. 본문은 저장소의 글 파일(content/legal)이고 "예시 글" 배지가 붙는다.
+// 로그인 없이 열리는 공개 주소. 본문은 저장소의 글 파일(content/legal). 확정본이라 "예시 글" 배지는 없다(이슈 #285).
 
 const OPERATOR_LINE =
   "주식회사 파모스 · 대표 이세용 · 사업자등록번호 281-87-02364 · 경기도 안양시 동안구 시민대로248번길 25, 503호(관양동, 경기창조산업안양센터) · 031-360-4152";
@@ -20,7 +20,7 @@ test.describe("약관 · 개인정보처리방침 (휴대폰)", () => {
     page,
   }) => {
     await open(page, "/more?st=101&crop=apple");
-    const row = page.getByRole("link", { name: /^약관/ });
+    const row = page.getByRole("link", { name: /^이용약관/ });
     await expect(row).not.toContainText("준비 중");
     await expect(row).toHaveAttribute("href", "/terms");
     await row.click();
@@ -60,31 +60,36 @@ test.describe("약관 · 개인정보처리방침 (휴대폰)", () => {
     ).toBeVisible();
   });
 
-  test("'예시 글' 배지 · 안내 · 시행일 줄이 본문 위에 있다", async ({
+  test("'예시 글' 배지 · 안내는 없고 시행일 줄이 본문 위에 있다 (확정본, 이슈 #285)", async ({
     page,
   }) => {
     for (const path of ["/terms", "/privacy"]) {
       await open(page, path);
+      await expect(main(page).getByText("예시 글")).toHaveCount(0);
       await expect(
-        main(page).getByText("예시 글", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        main(page).getByText(
-          "전문가 확인을 거친 초안이에요. 2027년 1월 1일 시행 전에 바뀔 수 있어요.",
-        ),
-      ).toBeVisible();
+        main(page).getByText("전문가 확인을 거친 초안이에요"),
+      ).toHaveCount(0);
       const eff = main(page).getByText("시행일 2027년 1월 1일 · 제1판");
       await expect(eff).toBeVisible();
-      const badgeY = (await main(page)
-        .getByText("예시 글", { exact: true })
-        .boundingBox())!.y;
       const effY = (await eff.boundingBox())!.y;
       const bodyY = (await main(page)
         .getByRole("heading", { level: 2 })
         .boundingBox())!.y;
-      expect(badgeY).toBeLessThan(effY); // 배지는 시행일 줄 위
       expect(effY).toBeLessThan(bodyY); // 시행일 줄은 본문 위
     }
+  });
+
+  test("방침 6번 위탁 표: 마지막 행이 주식회사 카카오(주소 검색)", async ({
+    page,
+  }) => {
+    await open(page, "/privacy");
+    const table = main(page).locator("table", { hasText: "위탁받는 자" });
+    await expect(table).toHaveCount(1);
+    await expect(table.locator("tbody tr")).toHaveCount(4);
+    await expect(table.locator("tbody tr").last()).toContainText(
+      "주식회사 카카오",
+    );
+    await expect(table.locator("tbody tr").last()).toContainText("주소 검색");
   });
 
   test("약관 본문: 조 제목 · 번호는 원문 그대로 · 굵은 글씨", async ({
@@ -216,7 +221,7 @@ test.describe("약관 · 개인정보처리방침 (휴대폰)", () => {
     await context.close();
   });
 
-  test("다크 모드: 배지와 표 선이 바탕과 구분된다", async ({ browser }) => {
+  test("다크 모드: 표 선이 바탕과 구분된다", async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -229,13 +234,6 @@ test.describe("약관 · 개인정보처리방침 (휴대폰)", () => {
     );
     await open(page, "/privacy");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    const badge = main(page).getByText("예시 글", { exact: true });
-    const colors = await badge.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { bg: s.backgroundColor, fg: s.color };
-    });
-    expect(colors.bg).not.toBe(colors.fg);
-    expect(colors.bg).not.toBe("rgba(0, 0, 0, 0)"); // 배지에 바탕이 있다
     const line = main(page)
       .locator("table")
       .first()

@@ -29,7 +29,7 @@ const MORE_NAMES = [
   "공지",
   "문의",
   "도움말",
-  "약관",
+  "이용약관",
   "화면 구성",
   "글씨 크기",
   "다크 모드",
@@ -127,7 +127,7 @@ for (const scheme of ["dark", "light"] as const) {
 
       // 기본 층 a:hover(초록)가 메뉴 줄에는 걸리지 않는다 (시안의 줄은 버튼이라 호버로 색이 바뀌지 않는다)
       const terms = page.locator("main").locator(ROW_SELECTOR, {
-        hasText: "약관",
+        hasText: "이용약관",
       });
       await terms.hover();
       const hovered = await terms
