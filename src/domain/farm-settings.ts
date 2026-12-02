@@ -3,7 +3,7 @@
  * 계산(물수지 · 최대 저장량)은 하지 않는다 — 입력 검사, 단위 바꾸기, DB 에 쓸 줄 만들기, 어떤 DB 값을 보여 줄지 고르기만 한다.
  */
 import { monthDay } from "./datetime";
-import { formatNumber, valueUnit, waterTons } from "./display";
+import { farmTotalTons, formatNumber, valueUnit, waterTons } from "./display";
 import { nearestStations, type NearbyMatch, type WithCoords } from "./nearby";
 import { isSoilCode, type SoilCode } from "./selection";
 
@@ -487,11 +487,43 @@ export function compareToSavedText(
   savedTaw: number,
   taw: number,
   lead = "지금 저장된",
+  /** mm → 톤 글자. 기본은 1,000㎡당(`waterTons`), 관수 면적 기준이면 `bowlUnit().tons`. */
+  tons: (mm: number) => string = waterTons,
 ): string {
-  const head = `${lead} ${name}(${waterTons(savedTaw)})`;
+  const head = `${lead} ${name}(${tons(savedTaw)})`;
   const diff = taw - savedTaw;
   if (Math.round(diff * 10) === 0) return `${head} 그대로예요`;
-  return `${head}보다 ${waterTons(Math.abs(diff))} ${diff < 0 ? "적어요" : "많아요"}`;
+  return `${head}보다 ${tons(Math.abs(diff))} ${diff < 0 ? "적어요" : "많아요"}`;
+}
+
+// ── 큰 숫자의 기준 (이슈 #271, 대표님 결정 12/2) ──────────────────────
+
+/** 흙과 뿌리 카드의 큰 숫자 기준: 관수 면적(`farm`, 회원의 기본) · 1,000㎡당(`unit`). 이 기기에만 기억한다. */
+export type BowlBasis = "farm" | "unit";
+export const BOWL_BASIS_KEY = "cropmon-bowl-basis";
+
+/** 기억한 값 → 기준. 없거나 모르는 값이면 관수 면적 기준. */
+export const parseBowlBasis = (value: string | null): BowlBasis =>
+  value === "unit" ? "unit" : "farm";
+
+/**
+ * 카드의 물 양을 어느 기준의 톤으로 보일지 (이름 글자 · mm → 톤). **새 계산이 아니다** — 보이는 mm(= 1,000㎡당 톤)에
+ * 저장한 면적을 곱해 톤으로 바꾸는 표시일 뿐이다(`farmTotalTons`). 면적을 모르면(비회원 · 등록 전) 고른 기준과 상관없이 1,000㎡당.
+ */
+export function bowlUnit(i: {
+  areaM2: number | null;
+  areaUnit: AreaUnit;
+  choice: BowlBasis;
+}): { farm: boolean; label: string; tons: (mm: number) => string } {
+  const area = i.areaM2;
+  if (i.choice === "farm" && area !== null && area > 0) {
+    return {
+      farm: true,
+      label: `내 밭 ${areaLabel(area, i.areaUnit)}`,
+      tons: (mm) => farmTotalTons(mm, area) ?? waterTons(mm),
+    };
+  }
+  return { farm: false, label: "1,000㎡당", tons: waterTons };
 }
 
 /** 물그릇 숫자가 언제 계산된 값인지 (프로젝트 규칙 6). `date` 는 한국 날짜 "YYYY-MM-DD". */

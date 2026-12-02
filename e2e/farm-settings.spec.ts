@@ -49,6 +49,14 @@ test.beforeEach(async ({ request }) => {
   await request.post(`${FAKE}/scenario`, { data: { sameUser: true } });
 });
 
+// 큰 숫자 기준은 기기에 기억한다(#271). 이 파일의 시험은 1,000㎡당 숫자를 보므로 기본을 「1,000㎡ 기준」으로 둔다 —
+// 관수 면적 기준(회원의 기본)은 아래 따로 쓴 시험이 확인한다.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("cropmon-bowl-basis", "unit"),
+  );
+});
+
 async function signIn(page: Page, next: string) {
   await page.goto(
     `/auth/login?provider=kakao&next=${encodeURIComponent(next)}`,
@@ -852,4 +860,108 @@ test("가까운 관측 지점이 30 km 넘게 멀면 거리와 함께 경고한�
   await page.getByRole("button", { name: "바꾸기", exact: true }).click();
   await findAddress(page, "춘천시 신북읍 천전리");
   await expect(page.getByTestId("farm-station-far")).toHaveCount(0);
+});
+
+const FARM_CALC = {
+  requested_at: "2026-08-12T00:00:00Z",
+  done_at: "2026-08-12T00:10:00Z",
+  result: "ok",
+};
+const basisGroup = (page: Page) =>
+  soilRoot(page).getByRole("group", { name: "물 양 기준" });
+
+test("회원의 큰 숫자는 관수 면적 기준이 기본 — 최대 저장량 · 관수 시작점 · 저장된 값과의 차이가 모두 톤 × 면적 (#271-5)", async ({
+  page,
+  request,
+}, info) => {
+  await page.addInitScript(() => localStorage.removeItem("cropmon-bowl-basis"));
+  await seed(request, {
+    farm: FARM_ROW,
+    water: { taw_mm: 104, raw_mm: 52 },
+    calc: FARM_CALC,
+  });
+  await openSettings(page);
+  await expect(
+    basisGroup(page).getByRole("button", { pressed: true }),
+  ).toHaveText("관수 면적 기준");
+  // 104 mm × 3,300㎡ ÷ 1,000 = 343.2톤, 52 mm → 171.6톤
+  await expect(bowlTaw(page)).toHaveText("343.2톤");
+  await expect(bowl(page)).toContainText(
+    "토양수분 최대 저장량 (내 밭 3,300㎡)",
+  );
+  await expect(bowl(page)).toContainText("관수 시작점 (내 밭 3,300㎡) 171.6톤");
+  // 「내 밭 전체」 보조 줄과 1,000㎡당 이름은 없다
+  await expect(bowl(page)).not.toContainText("내 밭 전체");
+  await expect(bowl(page)).not.toContainText("1,000㎡당");
+  await shot(page, info, "basis-farm");
+
+  // 흙을 바꾼 미리보기도 같은 면적으로: 104 − 70 = 34 mm → 112.2톤 적음
+  await pick(page, "흙의 종류").click();
+  await choices(page, "흙의 종류")
+    .getByRole("option", { name: /^사양토/ })
+    .click();
+  await expect(bowlTaw(page)).toHaveText("231톤");
+  await expect(page.getByTestId("bowl-saved")).toHaveText(
+    "지금 저장된 양토(343.2톤)보다 112.2톤 적어요",
+  );
+  // 저장 전 면적을 바꾸면 미리보기 숫자도 그 면적으로 (6,600㎡ → 두 배)
+  await soilRoot(page).getByRole("button", { name: "모두 기본값으로" }).click();
+  await page.getByRole("textbox", { name: "관수 면적" }).fill("6600");
+  await expect(bowlTaw(page)).toHaveText("686.4톤");
+  await expect(bowl(page)).toContainText(
+    "토양수분 최대 저장량 (내 밭 6,600㎡)",
+  );
+});
+
+test("「1,000㎡ 기준」으로 바꾸면 지금 모양, 이 기기가 기억하고 다시 누르면 돌아온다 (#271-5)", async ({
+  page,
+  request,
+}, info) => {
+  // 처음 열 때만 지운다 (새로 고친 뒤에는 기기에 남은 값을 그대로 읽어야 한다)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("basis-reset")) return;
+    sessionStorage.setItem("basis-reset", "1");
+    localStorage.removeItem("cropmon-bowl-basis");
+  });
+  await seed(request, {
+    farm: FARM_ROW,
+    water: { taw_mm: 104, raw_mm: 52 },
+    calc: FARM_CALC,
+  });
+  await openSettings(page);
+  await basisGroup(page).getByRole("button", { name: "1,000㎡ 기준" }).click();
+  await expect(bowlTaw(page)).toHaveText("104톤");
+  await expect(bowl(page)).toContainText("토양수분 최대 저장량 (1,000㎡당)");
+  await expect(bowl(page)).toContainText("관수 시작점 (1,000㎡당) 52톤");
+  await expect(bowl(page)).toContainText("내 밭 전체 (3,300㎡) 343.2톤");
+  await shot(page, info, "basis-unit");
+  // 기기에 남는다 (새로 고쳐도)
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(
+    basisGroup(page).getByRole("button", { pressed: true }),
+  ).toHaveText("1,000㎡ 기준");
+  await expect(bowlTaw(page)).toHaveText("104톤");
+  await basisGroup(page)
+    .getByRole("button", { name: "관수 면적 기준" })
+    .click();
+  await expect(bowlTaw(page)).toHaveText("343.2톤");
+  expect(
+    await page.evaluate(() => localStorage.getItem("cropmon-bowl-basis")),
+  ).toBe("farm");
+});
+
+test("비회원 · 등록 전은 지금처럼 1,000㎡ 기준이고 기준 고르기도 없다 (#271-5)", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.removeItem("cropmon-bowl-basis"));
+  await page.goto(`${SETTINGS}?st=101&crop=apple`);
+  await expect(heading(page, "농장/작기 설정")).toBeVisible();
+  await expect(bowlTaw(page)).toHaveText("130톤");
+  await expect(bowl(page)).toContainText("토양수분 최대 저장량 (1,000㎡당)");
+  await expect(basisGroup(page)).toHaveCount(0);
+  await openSettings(page); // 로그인했지만 아직 등록 전
+  await expect(heading(page, "농장 등록")).toBeVisible();
+  // 등록 전에는 면적이 없어 기준 고르기도 없다 (숫자는 작목을 고른 뒤 1,000㎡당)
+  await expect(basisGroup(page)).toHaveCount(0);
 });
