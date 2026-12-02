@@ -73,6 +73,9 @@ export function AddressField({
       keepTyped();
     } else if (result.results.length === 0) {
       setSearch({ kind: "empty" });
+    } else if (result.results.length === 1) {
+      // 후보가 하나뿐이면 바로 고른다 — 눌러야 하는 줄을 못 알아봐 막히는 일이 없게(틀리면 「바꾸기」, 이슈 #269)
+      choose(result.results[0]);
     } else {
       setSearch({ kind: "results", results: result.results });
     }
@@ -168,27 +171,39 @@ export function AddressField({
           </>
         )}
         {search.kind === "results" && (
-          <ul aria-label="찾은 주소" className="m-0 list-none p-0">
-            {search.results.map((c, i) => (
-              <li
-                key={`${c.jibun}-${i}`}
-                className="border-ink-2/12 border-b-(length:--hairline) last:border-b-0"
-              >
-                <button
-                  type="button"
-                  onClick={() => choose(c)}
-                  className="flex min-h-13 w-full cursor-pointer flex-col gap-0.5 py-2 text-left"
-                >
-                  <span className="text-16 font-bold">{c.road ?? c.jibun}</span>
-                  {c.road && c.jibun && (
-                    <span className="text-14 text-ink-2/80">
-                      지번 {c.jibun}
+          <>
+            <p className="text-15 text-brand-ink m-0 font-bold">
+              내 주소를 눌러 골라 주세요
+            </p>
+            <ul aria-label="찾은 주소" className="m-0 list-none p-0">
+              {search.results.map((c, i) => (
+                <li key={`${c.jibun}-${i}`} className="mb-1.5 last:mb-0">
+                  <button
+                    type="button"
+                    onClick={() => choose(c)}
+                    className="rounded-row bg-tile flex min-h-13 w-full cursor-pointer items-center gap-2 py-2 pr-3 pl-3.5 text-left"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-16 font-bold">
+                        {c.road ?? c.jibun}
+                      </span>
+                      {c.road && c.jibun && (
+                        <span className="text-14 text-ink-2/80">
+                          지번 {c.jibun}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+                    <span
+                      aria-hidden="true"
+                      className="text-15 text-brand-ink flex-none font-bold"
+                    >
+                      고르기 ›
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </div>

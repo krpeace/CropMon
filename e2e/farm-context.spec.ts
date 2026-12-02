@@ -310,11 +310,10 @@ test("미등록 회원: 기본값은 그대로, 시트 맨 위 '내 농장 등�
 
   await page.getByRole("textbox", { name: "주소" }).fill("춘천시 신북읍");
   await page.getByRole("button", { name: "찾기" }).click();
-  await page
-    .getByRole("list", { name: "찾은 주소" })
-    .getByRole("button")
-    .first()
-    .click();
+  // 후보가 하나뿐이면 바로 골라진다 (#269)
+  await expect(
+    page.getByRole("button", { name: "바꾸기", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /^작목 · 작형 고르기/ }).click();
   await page
     .getByRole("listbox", { name: "작목 · 작형", exact: true })
