@@ -140,11 +140,24 @@ export async function proxy(request: NextRequest) {
   return withState(redirect, false);
 }
 
+/**
+ * 프록시가 도는 주소 (결정 0095).
+ * 1. 화면 요청(문서 · 화면 이동)은 지금처럼 모든 화면 주소에서 돈다. 정적 파일 · 이미지 · API · robots.txt · Vercel 내부 주소는 뺀다.
+ * 2. **미리 받기(prefetch) 요청**은 공개 메뉴 주소에서만 건너뛴다 — 화면에 보이는 링크마다 브라우저가 미리 받아 두는 요청이라
+ *    종합 한 번 열 때 30번 넘게 프록시를 깨웠다. 이 응답은 빌드 때 만든 정적 조각이고, 실제로 그 화면으로 갈 때의 요청은 1번 규칙으로 프록시를 지난다.
+ *    로그인 필요 · 회원제 전용 주소와 목록에 없는 모든 주소(인코딩한 주소 포함)는 미리 받기도 그대로 프록시를 지난다.
+ */
 export const config = {
   matcher: [
-    /*
-     * 정적 파일과 API를 제외한 모든 화면 주소에 적용한다.
-     */
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|api/).*)",
+    {
+      source:
+        "/((?!_next/static|_next/image|_vercel/|favicon.ico|icon.png|apple-icon.png|robots.txt|brand/|api/).*)",
+      missing: [{ type: "header", key: "next-router-prefetch" }],
+    },
+    {
+      source:
+        "/((?!_next/static|_next/image|_vercel/|favicon.ico|icon.png|apple-icon.png|robots.txt|brand/|api/|(?:water|temperature|sunlight|outlook|soil|market|farminfo|pest|diary|help|more|my-farm|font-size|layout|terms|privacy)?$).*)",
+      has: [{ type: "header", key: "next-router-prefetch" }],
+    },
   ],
 };
