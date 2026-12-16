@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { updateProxySession } from "@/app/_lib/supabase/proxy-client";
+import { isMembersOnly, requiresLogin } from "@/domain/auth";
 
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 // 세션 갱신(Supabase 를 부르는 곳)은 가짜로 바꾼다. 얼마나 불렸는지가 이 시험의 핵심이다.
 vi.mock("@/app/_lib/supabase/proxy-client", () => ({
@@ -430,5 +432,96 @@ describe("proxy — 스위치 끔: 로그인 필요 목록은 없는 주소로 �
     const res = await proxy(get("/account", withState("in")));
     expect(rewritten(res)).not.toBe("");
     expect(res.headers.get("set-cookie") ?? "").toContain(`${STATE}=;`);
+  });
+
+  // 이슈 #291: Next 가 프록시 쿠키를 화면 그리기에 옮겨 실을 때 `Max-Age=0` 만 있으면 빈 값의 세션 쿠키(`cm_m=`)로 다시 내보낸다.
+  // 지난 날짜(Expires)를 같이 실어야 그 다시 내보낸 쿠키도 지워진다(e2e members-off 「남은 표시 쿠키」).
+  it("남은 표시 쿠키를 지울 때 지난 날짜(Expires)도 싣는다", async () => {
+    const res = await proxy(get("/water", withState("in")));
+    const cookie = res.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain(`${STATE}=;`);
+    expect(cookie).toContain("Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+  });
+});
+
+// ── 프록시가 도는 주소 (이슈 #291, 결정 0095) ──
+describe("matcher — 미리 받기(prefetch) 요청은 공개 메뉴에서만 건너뛴다", () => {
+  const PREFETCH = { rsc: "1", "next-router-prefetch": "1" };
+  const runs = (url: string, headers: Record<string, string> = {}) =>
+    unstable_doesMiddlewareMatch({ config, url, headers });
+
+  const PUBLIC_MENU = [
+    "/",
+    "/water",
+    "/temperature",
+    "/sunlight",
+    "/outlook",
+    "/soil",
+    "/market",
+    "/farminfo",
+    "/pest",
+    "/diary",
+    "/help",
+    "/more",
+    "/my-farm",
+    "/font-size",
+    "/layout",
+    "/terms",
+    "/privacy",
+  ];
+  const GATED = [
+    "/account",
+    "/account/withdraw",
+    "/consent",
+    "/farm/settings",
+    "/farm/crop",
+    "/notifications",
+    "/notifications/settings",
+    "/%61ccount",
+    "/farm",
+  ];
+
+  it("문서 요청과 화면 이동 요청은 모든 화면 주소에서 지금처럼 돈다", () => {
+    for (const path of [...PUBLIC_MENU, ...GATED, "/waterx"]) {
+      expect(runs(path), path).toBe(true);
+      expect(runs(path, { rsc: "1" }), `${path} (화면 이동)`).toBe(true);
+    }
+    expect(runs("/water?st=116&crop=apple")).toBe(true);
+  });
+
+  it("공개 메뉴 주소의 미리 받기 요청은 건너뛴다 (검색어가 붙어도)", () => {
+    for (const path of PUBLIC_MENU) {
+      expect(runs(path, PREFETCH), path).toBe(false);
+    }
+    expect(runs("/water?st=101&crop=apple", PREFETCH)).toBe(false);
+  });
+
+  it("로그인 필요 · 회원제 전용 · 목록 밖 주소는 미리 받기여도 돈다", () => {
+    for (const path of [...GATED, "/waterx", "/water/x", "/help2"]) {
+      expect(runs(path, PREFETCH), path).toBe(true);
+    }
+  });
+
+  it("건너뛰는 공개 메뉴에는 로그인 필요 · 회원제 전용 주소가 없다", () => {
+    for (const path of PUBLIC_MENU) {
+      expect(requiresLogin(path), path).toBe(false);
+      expect(isMembersOnly(path), path).toBe(false);
+    }
+  });
+
+  it("정적 파일 · API · robots.txt · Vercel 내부 주소에서는 돌지 않는다", () => {
+    for (const path of [
+      "/_next/static/chunks/a.js",
+      "/_next/image",
+      "/favicon.ico",
+      "/icon.png",
+      "/apple-icon.png",
+      "/brand/mon.png",
+      "/api/health",
+      "/robots.txt",
+      "/_vercel/insights/script.js",
+    ]) {
+      expect(runs(path), path).toBe(false);
+    }
   });
 });
