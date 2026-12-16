@@ -123,7 +123,7 @@
 ## 6. 운영에서 켜는 순서 (L3 · O3에서)
 
 1. Supabase 대시보드에서 공급자 설정과 Redirect URLs(2-3)를 운영 Supabase에 한다. 직접 설치(Docker)면 `auth` 서비스의 `environment:`에 `GOTRUE_SITE_URL` · `GOTRUE_URI_ALLOW_LIST` · 공급자별 `GOTRUE_EXTERNAL_<공급자>_*`를 넣는다(`.env`에만 넣으면 컨테이너에 들어가지 않는다).
-2. 먼저 **미리보기(Preview) 환경에만** `MEMBERS_ENABLED=true`로 켜서 실제 공급자로 로그인 → 돌아옴 → 로그아웃을 해 본다. 미리보기는 `demo` 가지만 자동으로 만들어진다(결정 0095) — 시험할 코드를 `demo` 에 합쳐 올린다.
+2. 먼저 **미리보기(Preview) 환경에만** `MEMBERS_ENABLED=true`로 켜서 실제 공급자로 로그인 → 돌아옴 → 로그아웃을 해 본다. 미리보기는 자동으로 만들어지지 않는다(결정 0095, `main` 만 자동 배포) — 시험할 때만 그 가지를 `vercel.json` 의 `deploymentEnabled` 에 잠깐 더하거나 Vercel 에서 직접 배포한다.
 3. 문제가 없으면 운영(Production)에 `MEMBERS_ENABLED=true`를 넣고 서버를 다시 배포한다. 되돌리려면 값을 비우거나 `false`로 하고 다시 배포한다(알파와 똑같이 돌아간다).
 
 ## 7. 이 저장소의 파일
