@@ -29,6 +29,8 @@ Vercel Hobby 의 Fluid Active CPU(30일 4시간)를 3시간 7분 썼다. cropmon
 2. `/help` 의 「그동안 물 판정 보기」 링크는 지역 · 작물을 **브라우저가** 주소창에서 읽는다(`HelpWaterLink`). 서버가 `searchParams` 를 읽지 않아 본문이 정적 조각이 된다.
 3. `vercel.json` 의 `git.deploymentEnabled` 로 **`main`(운영) · `demo`(직원 시연 · 회원제 시험)만 자동 배포**한다. 사람이 보지 않는 PR 가지 · `captures/*` 미리보기는 만들지 않는다(빌드 시간 · 저장 공간). 병합 필수 검사는 GitHub Actions `quality` 뿐이라 PR 병합과 무관하다. PR 을 미리보기로 봐야 하면 그 가지를 `demo` 에 합쳐 올린다.
 
+4. 회원제를 켰다가 끈 뒤 남은 표시 쿠키(`cm_m`)를 지울 때 `Max-Age=0` 에 **지난 날짜(`Expires`)도** 싣는다. Next 는 프록시가 쓴 쿠키를 화면 그리기에 옮겨 실으며 `Max-Age=0` 을 잃고 빈 값의 세션 쿠키(`cm_m=`)로 한 번 더 내보낸다. 예전에는 뒤따르는 미리 받기 요청이 프록시를 지나며 그것을 다시 지워 가려져 있었다(e2e `members-off` 「남은 표시 쿠키」가 찾음).
+
 matcher 의 `source` 는 Next 가 빌드 때 글자 그대로 읽으므로 상수 · 템플릿 문자열을 쓸 수 없다. 규칙은 `src/proxy.test.ts` 가 Next 공식 `unstable_doesMiddlewareMatch` 로 표 시험한다(옛 matcher 에서는 2개가 실패).
 
 ## 하지 않은 것
