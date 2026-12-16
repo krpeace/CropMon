@@ -99,7 +99,12 @@ export async function proxy(request: NextRequest) {
         secure: https,
       });
     } else if (action.kind === "clear") {
-      response.cookies.set(MEMBERS_STATE_COOKIE, "", { path: "/", maxAge: 0 });
+      // 지난 날짜도 싣는다: Max-Age=0 만 있으면 Next 가 화면 그리기에 옮겨 실으며 빈 세션 쿠키로 다시 내보낸다(이슈 #291)
+      response.cookies.set(MEMBERS_STATE_COOKIE, "", {
+        path: "/",
+        maxAge: 0,
+        expires: new Date(0),
+      });
     }
     return response;
   };
